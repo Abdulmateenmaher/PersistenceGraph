@@ -1,0 +1,70 @@
+using Microsoft.Build.Locator;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.MSBuild;
+
+namespace PersistenceGraph.Extractor;
+
+/// <summary>An open MSBuild workspace together with the loaded solution and the selected root project.</summary>
+public sealed record WorkspaceSession : IDisposable
+{
+    public required MSBuildWorkspace Workspace { get; init; }
+
+    public required Solution Solution { get; init; }
+
+    public required ProjectId RootProjectId { get; init; }
+
+    public void Dispose() => Workspace.Dispose();
+}
+
+/// <summary>
+/// Loads an MSBuild project or solution through MSBuildWorkspace. MSBuildLocator must run before any MSBuild assembly
+/// is loaded, so RegisterDefaults is invoked from a single static entry point before the workspace is created.
+/// </summary>
+public sealed class WorkspaceLoader
+{
+    private static readonly object Gate = new();
+    private static bool _registered;
+
+    public static void EnsureLocator()
+    {
+        lock (Gate)
+        {
+            if (!_registered)
+            {
+                MSBuildLocator.RegisterDefaults();
+                _registered = true;
+            }
+        }
+    }
+
+    public async Task<WorkspaceSession> LoadAsync(string projectOrSolution, string? rootProjectName)
+    {
+        EnsureLocator();
+        var workspace = MSBuildWorkspace.Create();
+        workspace.SkipUnrecognizedProjects = false;
+        workspace.LoadMetadataForReferencedProjects = true;
+        Solution solution;
+        ProjectId rootId;
+        if (projectOrSolution.EndsWith(".sln", StringComparison.OrdinalIgnoreCase))
+        {
+            solution = await workspace.OpenSolutionAsync(projectOrSolution);
+            Project? root = null;
+            if (!string.IsNullOrWhiteSpace(rootProjectName))
+            {
+                root = solution.Projects.FirstOrDefault(p => string.Equals(p.Name, rootProjectName, StringComparison.OrdinalIgnoreCase))
+                    ?? solution.Projects.FirstOrDefault(p => p.FilePath?.EndsWith(rootProjectName, StringComparison.OrdinalIgnoreCase) == true);
+            }
+            root ??= solution.Projects.FirstOrDefault();
+            if (root is null) throw new InvalidOperationException("The solution contains no project.");
+            rootId = root.Id;
+        }
+        else
+        {
+            var project = await workspace.OpenProjectAsync(projectOrSolution);
+            solution = project.Solution;
+            rootId = project.Id;
+        }
+
+        return new WorkspaceSession { Workspace = workspace, Solution = solution, RootProjectId = rootId };
+    }
+}
