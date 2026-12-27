@@ -1,0 +1,4168 @@
+================================================================================
+PERSISTENCE GRAPH - CODE COLLECTION REPORT
+Generated: 2026-12-26 12:57:32
+Root directory: D:\xps\Documents\Thesis\PersistenceGraph
+================================================================================
+
+--------------------------------------------------------------------------------
+PART 1: FOLDER & FILE HIERARCHY
+--------------------------------------------------------------------------------
+
+[DIR] PersistenceGraph/
+    [FILE] LICENSE
+    [FILE] PROGRESS.md
+    [FILE] PersistenceGraph.sln
+    [FILE] PersistenceGraph_Implementation_Plan.md
+    [FILE] README.md
+    [FILE] collect_code.py
+    [FILE] collected_code.txt
+[DIR] analysis/
+    [FILE] check_environment.py
+    [FILE] requirements.lock.txt
+    [FILE] requirements.txt
+[DIR] artifacts/
+    [DIR] dev/
+        [DIR] features/
+            [FILE] calls.jsonl
+            [FILE] classes.jsonl
+            [FILE] manifest.json
+            [FILE] unresolved.jsonl
+        [DIR] synthetic/
+            [FILE] calls.jsonl
+            [FILE] classes.jsonl
+            [FILE] manifest.json
+            [FILE] unresolved.jsonl
+        [DIR] synthetic-sln/
+            [FILE] calls.jsonl
+            [FILE] classes.jsonl
+            [FILE] manifest.json
+            [FILE] unresolved.jsonl
+[DIR] docs/
+[DIR] protocol/
+[DIR] src/
+    [DIR] PersistenceGraph.Cli/
+        [FILE] PersistenceGraph.Cli.csproj
+        [FILE] Program.cs
+    [DIR] PersistenceGraph.Core/
+        [FILE] CallSiteRecord.cs
+        [FILE] ClassId.cs
+        [FILE] ClassRecord.cs
+        [FILE] Manifest.cs
+        [FILE] PersistenceGraph.Core.csproj
+        [FILE] SiteId.cs
+        [FILE] SourceLocation.cs
+        [FILE] UnresolvedRecord.cs
+    [DIR] PersistenceGraph.Extractor/
+        [FILE] CallSiteWalker.cs
+        [FILE] ExtractionService.cs
+        [FILE] PersistenceGraph.Extractor.csproj
+        [FILE] ProductionClassScanner.cs
+        [FILE] WorkspaceLoader.cs
+[DIR] tests/
+    [DIR] Fixtures/
+        [DIR] Calls/
+            [FILE] A.Part1.cs
+            [FILE] A.Part2.cs
+            [FILE] B.cs
+            [FILE] C.cs
+            [FILE] Calls.csproj
+            [FILE] Calls.sln
+        [DIR] Features/
+            [FILE] Constructors.cs
+            [FILE] Exclusions.cs
+            [FILE] Features.csproj
+            [FILE] Properties.cs
+            [FILE] SelfExternal.cs
+            [FILE] Virtual.cs
+    [DIR] PersistenceGraph.Core.Tests/
+        [FILE] CoreRecordTests.cs
+        [FILE] PersistenceGraph.Core.Tests.csproj
+    [DIR] PersistenceGraph.Extractor.Tests/
+        [FILE] CallsFixtureTests.cs
+        [FILE] FeaturesFixtureTests.cs
+        [FILE] PersistenceGraph.Extractor.Tests.csproj
+
+Total directories: 19
+Total files (included): 54
+Total files (skipped): 1
+
+--------------------------------------------------------------------------------
+PART 2: FILE CONTENTS
+--------------------------------------------------------------------------------
+
+================================================================================
+FILE: LICENSE
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\LICENSE
+================================================================================
+
+MIT License
+
+Copyright (c) 2026 Abdulmateen Maher
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+================================================================================
+FILE: PROGRESS.md
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\PROGRESS.md
+================================================================================
+
+# PROGRESS — PersistenceGraph stages 0 and 1
+
+Stage: 0 (reproducible setup) and 1 (extract direct dependencies), implemented 2026-12-26 in one coding session.
+Protocol: PersistenceGraph_Implementation_Plan.md, start-here first prompt, stages 0 and 1 only.
+Accepted PDF `Abdulmatin_Maher_MSCS_Proposal_v3_Final(1).pdf` was not present on this machine (only older drafts in D:\xps\Documents\Thesis). Sections 4-6 / Appendices A-C were therefore not cross-checked; stage 0/1 work followed the plan's own checklists. Older drafts were not used as protocol.
+
+## Environment (recorded, dotnet --info / systeminfo / git --version)
+- .NET SDKs installed: 7.0.410, 8.0.425, 10.0.402; `dotnet --version` = 10.0.402; runtime 10.0.13; MSBuild 18.9.15; RID win-x64.
+- OS: Windows 11 Pro 10.0.26300 x64, 1 socket, 24 logical processors, ~32 GB RAM (33752997888 bytes total physical).
+- git 2.56.0.windows.2. Python 3.12.10 installed via winget (Python.Python.3.12 3.12.10) because only 3.15.2 was present; plan pins CPython 3.12.
+- analysis/.venv created with python312; igraph==0.11.9 installed from PyPI (wheel igraph-0.11.9-cp39-abi3-win_amd64.whl); underlying C library version recorded by analysis/check_environment.py: python_igraph=0.11.9, igraph_c_library=0.10.16, leiden_available=True.
+- Python lock: analysis/requirements.txt (igraph==0.11.9), analysis/requirements.lock.txt (igraph==0.11.9, texttable==1.7.6).
+- C# pins (dotnet list package, actual resolved): Microsoft.Build.Locator 1.11.2; Microsoft.CodeAnalysis 5.13.0; Microsoft.CodeAnalysis.CSharp 5.13.0; Microsoft.CodeAnalysis.CSharp.Workspaces 5.13.0; Microsoft.CodeAnalysis.Workspaces.MSBuild 5.13.0; Microsoft.Build.Framework/StringTools/Utilities.Core 18.7.1 (ExcludeAssets=runtime, PrivateAssets=all per MSBL001); tests Microsoft.NET.Test.Sdk 18.13.0, xunit 2.9.3, xunit.runner.visualstudio 2.8.2.
+
+## Files changed (this session)
+src/PersistenceGraph.Core (ClassId.cs SiteId.cs SourceLocation.cs ClassRecord.cs CallSiteRecord.cs UnresolvedRecord.cs Manifest.cs + csproj), src/PersistenceGraph.Extractor (WorkspaceLoader.cs ProductionClassScanner.cs CallSiteWalker.cs ExtractionService.cs + csproj), src/PersistenceGraph.Cli (Program.cs + csproj), tests fixtures tests/Fixtures/Calls (A.Part1.cs A.Part2.cs B.cs C.cs Calls.csproj Calls.sln), tests/Fixtures/Features (Exclusions.cs Properties.cs Constructors.cs Virtual.cs SelfExternal.cs Features.csproj), tests/PersistenceGraph.Core.Tests/CoreRecordTests.cs, tests/PersistenceGraph.Extractor.Tests (CallsFixtureTests.cs FeaturesFixtureTests.cs), PersistenceGraph.sln, .gitignore, README.md, analysis/requirements*.txt analysis/check_environment.py, PROGRESS.md. Existing README/LICENSE/.gitignore preserved; PersistenceGraph_Implementation_Plan.md left untracked (researcher saves it; no commit was requested).
+
+## Exact commands (actual, exit status)
+- `winget install --id Python.Python.3.12 --version 3.12.10 -e --accept-source-agreements` -> Successfully installed (exit 0).
+- `python312 -m venv analysis/.venv` exit 0; `analysis/.venv/Scripts/python.exe -m pip install --quiet igraph==0.11.9` exit 0.
+- `analysis/.venv/Scripts/python.exe analysis/check_environment.py` exit 0, output above.
+- `dotnet restore PersistenceGraph.sln` exit 0 (all projects restored).
+- `dotnet build PersistenceGraph.sln` -> first run FAILED 3 errors MSBL001 (Microsoft.Build.Framework 18.7.1 without ExcludeAssets=runtime PrivateAssets=all) in Cli/Extractor/Extractor.Tests; fixed by pinning Microsoft.Build.Framework 18.7.1, Microsoft.NET.StringTools 18.7.1, Microsoft.Build.Utilities.Core 18.7.1 with ExcludeAssets=runtime PrivateAssets=all; then CS0102 Unresolved duplicate, CS0115 VisitAssignment/VisitUnary no override (renamed VisitSimpleAssignment/VisitCompoundAssignment/VisitCoalesceAssignment/VisitDeconstructionAssignment/VisitIncrementOrDecrement/VisitUnaryOperator), CS0841 test local ordering -> all fixed; final build 0 warnings 0 errors exit 0.
+- `dotnet restore tests/Fixtures/Calls/Calls.csproj` exit 0 before first extract.
+- Contract `dotnet run --project src/PersistenceGraph.Cli -- extract --project tests/Fixtures/Calls/Calls.csproj --case synthetic --out artifacts/dev/synthetic` exit 0 output: `case=synthetic classes=3 sites=3 unresolved=1 compileErrors=0` + `unresolved[interface]=1`.
+- `dotnet run --project src/PersistenceGraph.Cli -- extract --project tests/Fixtures/Calls/Calls.sln --root Calls --case synthetic-sln --out artifacts/dev/synthetic-sln` exit 0 same counts; calls.jsonl byte-identical to the csproj run (Compare-Object IDENTICAL).
+- `dotnet run --project src/PersistenceGraph.Cli -- extract --project tests/Fixtures/Features/Features.csproj --case features --out artifacts/dev/features` exit 0 output classes=11 sites=12 unresolved=2 (`unresolved[externalTarget]=1`, `unresolved[sender]=1`).
+- `dotnet test PersistenceGraph.sln` -> Passed! Failed:0 Passed:12 (Core.Tests) + Passed:12 (Extractor.Tests), Total 24, Skipped 0. First Extractor.Tests compile error CS0841 fixed; rerun all green.
+- Incomplete-build probe (temp project outside workspace, C:\Users\MOF\AppData\Local\Temp\kilo\broken with undefined_call): extract exit 1, console `compileErrors=1`, manifest Notes="incompleteBuild"; temp dirs not part of the repository.
+
+## Evidence paths and input hashes
+artifacts/dev/synthetic/{manifest.json,classes.jsonl,calls.jsonl,unresolved.jsonl}; artifacts/dev/synthetic-sln; artifacts/dev/features. Repo HEAD at run time 0b170c8c976c99c9731849f6c832597a291f19e0 recorded in manifest Commit; Licence "MIT License" read from LICENSE first line; BuildRoot D:\xps\Documents\Thesis\PersistenceGraph; Versions dotnetRuntime 10.0.13 roslyn 5.13.0.0.
+
+## One example I can explain
+Class A (partial) merges two declarations: classes.jsonl row ClassId Calls|PersistenceGraph.Fixtures.Calls.A with Declarations tests/Fixtures/Calls/A.Part1.cs 3:1-10:2 and A.Part2.cs 3:1-8:2 found by ProductionClassScanner over INamedTypeSymbol DeclaringSyntaxReferences sorted by file/line. Direct call: calls.jsonl site-0003 Caller B Target A Method Delta Dispatch static CallKind invoke File tests/Fixtures/Calls/B.cs Span 13:9-13:18 Line 13, i.e. `A.Delta();` inside B.Gamma(IFoo foo); found by CallSiteWalker.SiteVisitor.VisitInvocation reading IInvocationOperation.TargetMethod semantic symbol and mapping containing type to the production class map.
+
+## Limitations and decisions requiring review
+- Accepted PDF missing; protocol sections not cross-checked this session.
+- No commits were made (agent policy: commit only when asked); stage-0 pass "a clean checkout builds" therefore still requires the researcher to commit this working tree before evaluation.
+- Exclusions automated for interface, recordStruct, generated ([GeneratedCode]/DebuggerNonUserCode or *.g.cs/*.designer.cs/*.generated.cs/AssemblyInfo.cs), external (no source declarations), startupSeeding (name Startup/Program), testProject (name Tests or Microsoft.NET.Test.Sdk in csproj). Migrations rule implemented by base-type string match only; not exercised by a fixture without EF Core packages. Test-project exclusion not covered by an automated test.
+- ISender.Send detection is heuristic: interface method named Send on a type whose name contains Sender -> reason sender; other interface members -> interface.
+- Coalesce assignment `x.P ??= v` records propget and propset even though the setter runs conditionally; compound assignments record propget+propset per plan.
+- User-defined operator invocations and delegate Invoke targets are not recorded as invoke sites (skipped silently); calls whose TargetMethod symbol is null (semantic errors) are skipped, the build is flagged incompleteBuild instead.
+- Program/Startup name exclusion may over-exclude entry-point classes in real cases; review before stage 5.
+- operations.jsonl and writers.csv begin at stage 2 and are not implemented; no inferred request-to-handler links were produced (kept outside G0 by absence).
+- BuildRoot recorded as absolute Windows path; symbols omit global:: prefix (FullyQualifiedFormat with Omitted global namespace style).
+
+## Next stage and entry conditions
+Stage 2 (EF Core operations) after researcher review of stage 0/1 pass criteria. Entry: rerun `dotnet restore PersistenceGraph.sln && dotnet test PersistenceGraph.sln` (24 tests green), re-run the extract contract, then stage-2 checklist Table C6 rules; operations.jsonl/writers.csv exports begin then.
+
+
+================================================================================
+FILE: PersistenceGraph.sln
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\PersistenceGraph.sln
+================================================================================
+
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PersistenceGraph.Core", "src\PersistenceGraph.Core\PersistenceGraph.Core.csproj", "{A3ABF969-B4D8-4171-B88D-494BCAE715B0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PersistenceGraph.Extractor", "src\PersistenceGraph.Extractor\PersistenceGraph.Extractor.csproj", "{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PersistenceGraph.Cli", "src\PersistenceGraph.Cli\PersistenceGraph.Cli.csproj", "{9D1A27BD-F714-43D6-8C84-FA7C664425F7}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PersistenceGraph.Core.Tests", "tests\PersistenceGraph.Core.Tests\PersistenceGraph.Core.Tests.csproj", "{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PersistenceGraph.Extractor.Tests", "tests\PersistenceGraph.Extractor.Tests\PersistenceGraph.Extractor.Tests.csproj", "{4270B54B-599B-44AD-951D-DFB39DD17F33}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Fixtures", "Fixtures", "{F12727AA-ABEF-07AF-E6F0-CD96E3D9A8AF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Calls", "tests\Fixtures\Calls\Calls.csproj", "{CC581A7F-5D68-49D0-B956-79FB7C96AEED}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Features", "tests\Fixtures\Features\Features.csproj", "{8086219A-5381-4530-98DC-7E3B0725A7F0}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Debug|x64 = Debug|x64
+		Debug|x86 = Debug|x86
+		Release|Any CPU = Release|Any CPU
+		Release|x64 = Release|x64
+		Release|x86 = Release|x86
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Debug|x64.Build.0 = Debug|Any CPU
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Debug|x86.Build.0 = Debug|Any CPU
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Release|x64.ActiveCfg = Release|Any CPU
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Release|x64.Build.0 = Release|Any CPU
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Release|x86.ActiveCfg = Release|Any CPU
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Release|x86.Build.0 = Release|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Debug|x64.Build.0 = Debug|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Debug|x86.Build.0 = Debug|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Release|x64.ActiveCfg = Release|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Release|x64.Build.0 = Release|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Release|x86.ActiveCfg = Release|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Release|x86.Build.0 = Release|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Debug|x64.Build.0 = Debug|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Debug|x86.Build.0 = Debug|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Release|x64.ActiveCfg = Release|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Release|x64.Build.0 = Release|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Release|x86.ActiveCfg = Release|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Release|x86.Build.0 = Release|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Debug|x64.Build.0 = Debug|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Debug|x86.Build.0 = Debug|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Release|x64.ActiveCfg = Release|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Release|x64.Build.0 = Release|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Release|x86.ActiveCfg = Release|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Release|x86.Build.0 = Release|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Debug|x64.Build.0 = Debug|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Debug|x86.Build.0 = Debug|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Release|x64.ActiveCfg = Release|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Release|x64.Build.0 = Release|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Release|x86.ActiveCfg = Release|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Release|x86.Build.0 = Release|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Debug|x64.Build.0 = Debug|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Debug|x86.Build.0 = Debug|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Release|x64.ActiveCfg = Release|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Release|x64.Build.0 = Release|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Release|x86.ActiveCfg = Release|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Release|x86.Build.0 = Release|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Debug|x64.Build.0 = Debug|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Debug|x86.Build.0 = Debug|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Release|x64.ActiveCfg = Release|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Release|x64.Build.0 = Release|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Release|x86.ActiveCfg = Release|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Release|x86.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{4270B54B-599B-44AD-951D-DFB39DD17F33} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{F12727AA-ABEF-07AF-E6F0-CD96E3D9A8AF} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED} = {F12727AA-ABEF-07AF-E6F0-CD96E3D9A8AF}
+		{8086219A-5381-4530-98DC-7E3B0725A7F0} = {F12727AA-ABEF-07AF-E6F0-CD96E3D9A8AF}
+	EndGlobalSection
+EndGlobal
+
+
+================================================================================
+FILE: PersistenceGraph_Implementation_Plan.md
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\PersistenceGraph_Implementation_Plan.md
+================================================================================
+
+# PersistenceGraph implementation plan
+
+**Abdulmatin Maher · Bakhtar University MSCS**
+
+*A Persistence-Aware Weighted Graph Framework for Microservice Boundary Identification in .NET Monolithic Applications*
+
+Use the accepted **Abdulmatin_Maher_MSCS_Proposal_v3_Final(1).pdf**, Sections 4–6 and Appendices A–C, as the research protocol. It takes precedence over older drafts. PersistenceGraph, folder names and commands are suggested engineering choices. This document specifies work to do. It contains no measured research results.
+
+## Start here
+
+Save this file in your repository and provide the coding agent with the accepted PDF privately. Paste this first prompt.
+
+> Read PersistenceGraph_Implementation_Plan.md and the accepted PDF. Inspect the existing workspace. Implement stages 0 and 1 only. Use a synthetic C# project. Create working code, automated tests and a short README. Run the tests. Show me one class and one direct call with the source line, and explain how they were found. Preserve existing work. Record actual commands, versions, tests, failures and next steps in PROGRESS.md. Stop before external applications, pilot work or formal evaluation. Never invent successful builds, source observations, labels or results.
+
+For later sessions, replace N with the next stage.
+
+> Read the plan, accepted proposal and PROGRESS.md. Implement stage N only. Run earlier regression tests and the stage checks. Preserve previous evidence. Report changed files, exact reproduction commands, actual output, unresolved risks and my next review task. Update PROGRESS.md. Do not hard-code benchmark names to force a result, tune against final cases or change the study design without my agreement.
+
+**Researcher responsibilities** — Confirm departmental requirements under Section 4.12 before the formal pilot. Make the independent manual annotations and architectural assignments, review discrepancies, approve protocol changes and interpret the outcomes. The agent can prepare blank forms and score locked labels. Keep its predictions hidden during the independent review.
+
+## Stage 0 — Reproducible setup
+
+Use a C# command-line extractor and a Python analysis package connected through versioned data files. Start with a local console workflow. No production database or runtime instrumentation is required.
+
+| Directory | Purpose |
+|---|---|
+| src/PersistenceGraph.Cli | Arguments, diagnostics and exports |
+| src/PersistenceGraph.Core | Stable identifiers, record types and validation |
+| src/PersistenceGraph.Extractor | Roslyn and EF Core analysis |
+| analysis | Python graph layers, Leiden, evaluation and reporting |
+| tests | Synthetic C# solutions, unit tests, integration tests and expected outputs |
+| protocol | Case manifest, extraction rules, exclusions, seeds and amendment history |
+| review | Private source inventory, blank forms and locked labels |
+| artifacts/<version>/<case> | Build logs, evidence, graphs, partitions, metrics and reports |
+| docs | Setup, design decisions, limitations and defense notes |
+
+- [ ] Check Git and .NET 10 SDK availability. Record dotnet --info, installed SDKs, OS, processor and RAM. Check each project's SDK constraints. Pin compatible Roslyn, Microsoft.Build.Locator and Microsoft.CodeAnalysis.Workspaces.MSBuild packages.
+- [ ] Create a CPython 3.12 virtual environment. Install igraph==0.11.9 and record the underlying C library version. Lock C# and Python dependencies.
+- [ ] Add build, test and clean replay instructions. Exclude personal PDFs, credentials, raw third-party repositories, private labels and generated output from public Git history. Archive research evidence separately.
+- [ ] Run external builds in isolation without credentials. Refuse to overwrite prior runs. Record input hashes, UTC times, commands, exit status and errors.
+
+**Pass** — A clean checkout builds, C# tests run, and Python imports the pinned igraph version.
+
+## Stage 1 — Extract direct dependencies
+
+Use MSBuildLocator before loading MSBuild assemblies. Load a .csproj with MSBuildWorkspace and its production references. Add .sln support with a selected root. Keep workspace and compilation diagnostics. Flag incomplete builds.
+
+- [ ] Identify production classes and record classes by project and fully qualified symbol. Merge partial declarations, retain paths and preserve isolated nodes. Exclude interfaces, record structs, tests, generated code, external libraries, migrations and startup seeding.
+- [ ] Resolve direct calls through semantic symbols and Roslyn operations. Include explicit constructors and source property accessors. Compound assignments can invoke both getter and setter. Deduplicate by site, target and call kind. Use declared virtual targets.
+- [ ] Preserve directed site records. Exclude self-calls and external targets from graph weights. Log unresolved interfaces and ISender.Send separately. Keep inferred request-to-handler links outside G0.
+- [ ] Use deterministic ordering, relative paths, source spans and readable line numbers.
+
+| Export | Required evidence |
+|---|---|
+| manifest.json | Case, commit, licence, build root, versions, exclusions and counts |
+| classes.jsonl | Class ID, project, symbol and declaration locations |
+| calls.jsonl | Site ID, caller, target, method, dispatch, call kind, file, span and line |
+| unresolved.jsonl | Location, reason and available symbol evidence |
+| operations.jsonl | Class, context, mapped type, operation, signature, category, support and source evidence |
+| writers.csv | Rule, context, entity, writer class and supporting site IDs |
+
+The last two files begin in stage 2. Implement this suggested command contract.
+
+~~~bash
+dotnet run --project src/PersistenceGraph.Cli -- extract \
+  --project tests/Fixtures/Calls/Calls.csproj --case synthetic \
+  --out artifacts/dev/synthetic
+dotnet test
+~~~
+
+**Pass** — A synthetic partial class A calls B twice, B calls A once, C is isolated and an interface call is unresolved. Use static methods to avoid extra constructors. Expect three nodes, three direct sites, one unordered A–B edge of raw weight 3 and an interface diagnostic. Add tests for properties, constructors and exclusions.
+
+## Stage 2 — EF Core operations
+
+Implement Table C6 by resolved API signature and mapped type. Identify entities by context plus mapped type. A writer is a class, regardless of how many sites it contains.
+
+| Category | Detection rule |
+|---|---|
+| Read | Find and FindAsync, plus traceable terminal queries including ToList, ToArray, ToHashSet, First, FirstOrDefault, Single, SingleOrDefault, Any, Count and their async forms. Emit each distinct mapped type in joined queries at the terminal span. |
+| A | Explicit Add, Update, Remove and supported async/range variants, entry states Added/Modified/Deleted, ExecuteUpdate/Delete and async variants |
+| B | Tracking lookup, mapped property assignment and a later save on the same context and feasible path |
+| U | Ambiguous mapping, tracking, generic binding or save path. Keep source evidence and any resolved read. |
+| Unsupported | Confirmed manual write outside supported families, such as raw SQL. Count against overall coverage. |
+
+- [ ] For B inspect aliases, guard branches, order, no-tracking, detachment and reassignment. Keep all assignment sites in one episode per method, local, entity and save span.
+- [ ] A save alone, Attach alone, an unrelated list Add or a filter alone gives no write. Count underlying repository operations once.
+- [ ] Rule E retains reads and A. Rule T retains the same reads and A plus B. Deduplicate writer pairs without losing sites.
+- [ ] Test successful updates, different contexts, missing saves, detached entities, joined reads, bulk operations, state changes and uncertain bindings.
+
+**Pass** — Synthetic ground truth matches both rules. Two writes by the same class to one entity yield two sites and one writer.
+
+## Stage 3 — Weighted graph construction
+
+For each unordered pair i < j, count direct call sites in both directions as c. For each class form A, the set of accessed entities, and W, the subset written. Compute p as Jaccard similarity of access sets and q as Jaccard similarity of writer sets. Jaccard equals intersection size divided by union size, with zero for an empty union. Use inverted entity indexes and sparse call maps.
+
+Divide each raw layer by its sum over unordered pairs to produce S = N(c), P = N(p), Q = N(q). A zero-total layer is unavailable. Do not redistribute weight. Skip only configurations requiring missing layers and record why. Preserve every node and only positive edges.
+
+| Graph | Formula | Purpose |
+|---|---|---|
+| G0 | S | Shared structural baseline |
+| G1 | 0.50 S + 0.50 P | General access |
+| G2 | 0.50 S + 0.25 P + 0.25 Q | Write emphasis |
+| G3 | 0.75 S + 0.125 P + 0.125 Q | Low persistence |
+| G4 | 0.25 S + 0.375 P + 0.375 Q | High persistence |
+
+- [ ] Export raw and normalized edges. Audit G1−G0, G2−G1 and G2−G0 over the union of positive pairs. Absent weights are zero. Count increases, decreases and unchanged pairs with tolerance 1e−12 and repeat at 1e−13 and 1e−11. Report sum, mean and maximum absolute differences. Preserve unrounded values.
+- [ ] Test G2−G1 = 0.25(Q−P). Both share edge support. P = Q implies identical graphs. When all extra B writes already have corresponding reads, E and T must yield identical G1.
+- [ ] Freeze writer inventories by rule before clustering. Record every writer's G0 degree, weighted strength, component ID (lowest class ID), component size, isolation and reachability to other writers.
+
+**Numeric acceptance test** — X and Y write Order, Z only reads Order. Each accesses only Order. The only call is X to Z. In pair order XY, XZ, YZ expect S = (0,1,0), P = (1/3,1/3,1/3), Q = (1,0,0), G1 = (1/6,2/3,1/6), G2 = (1/3,7/12,1/12). Absolute differences sum to 1/3.
+
+## Stage 4 — Reproducible partitioning
+
+Build an undirected igraph graph with explicit vertex count, ordinal class order, sorted endpoints and unrounded weights. Use Python 3.12 and igraph 0.11.9.
+
+~~~python
+import random
+import igraph as ig
+
+def partition(g, seed):
+    ig.set_random_number_generator(random.Random(seed))
+    return g.community_leiden(
+        objective_function="modularity", weights="weight",
+        resolution=1.0, beta=0.01, n_iterations=-1,
+        initial_membership=list(range(g.vcount()))
+    ).membership
+~~~
+
+**Pass** — Replay synthetic fixtures in fresh processes. Compare co-membership, ignoring arbitrary group IDs. Identical inputs and seeds must agree. Confirm every class appears once, isolated nodes stay singleton and collapses are flagged.
+
+## Stage 5 — Pilot and freeze
+
+Use only MyMeetings for development on real code. Reserve Todo and Jellyfin for evaluation. Appendix C, Table C4 specifies these revisions.
+
+| Case | Repository | Required Git commit | Build target |
+|---|---|---|---|
+| Pilot | [MyMeetings](https://github.com/kgrzybek/modular-monolith-with-ddd) | 91c8ef24b4cb6ef558c95d8267fa07d68c7059f8 | src/API/CompanyName.MyMeetings.API/CompanyName.MyMeetings.API.csproj |
+| A | [Todo](https://github.com/jasontaylordev/CleanArchitecture) | daf46a6d250f85cf27e0489229f05cd3ccdde891 | src/Web/Web.csproj |
+| B | [Jellyfin](https://github.com/jellyfin/jellyfin) | 17c3d43ebed013d8f4463dcc45dd5fa616d9f9ab | Jellyfin.Server/Jellyfin.Server.csproj |
+
+For each case at its appropriate stage, use a clean checkout. Confirm the hash exactly. Do not silently substitute a newer version. Verify licensing and required SDKs. Capture the following Bash replay in a new dated log. Set project and expected_commit from the table.
+
+~~~bash
+set -euo pipefail
+test "$(git rev-parse HEAD)" = "$expected_commit"
+git rev-parse HEAD
+dotnet --info
+dotnet restore "$project"
+case "$project" in
+  src/API/*) set -- ;;
+  *) set -- -p:OpenApiGenerateDocuments=false ;;
+esac
+dotnet build "$project" -c Release --no-restore "$@"
+dotnet build "$project" -c Release --no-restore "$@"
+~~~
+
+- [ ] Verify the pilot example MeetingMemberCommentLikeRepository.cs, AddAsync at line 23 and Remove at line 54. Expect two sites and one writer. Investigate mismatches without hard-coding.
+- [ ] Time manual review of up to four files per stratum in ordinal path order. Assign context references first, other repositories/services second and remaining files third. Record active minutes, pauses, operation counts and negative files. Calculate median nonzero duration m.
+- [ ] Freeze the signature list, file exclusions, known examples, annotation guide, tests, tool versions, run manifest, seeds, ordering and sampling budget. Tag the protocol version before evaluation.
+- [ ] Demonstrate two traceable source examples and a reproducible pilot partition. Keep preliminary records separate from dated replays. Never claim missing original logs were recovered.
+
+**Pass** — Researcher reviews feasibility, runtime, blind forms, frozen configuration and pilot discrepancies. If pilot timing is unavailable, resolve it before choosing the sample size.
+
+## Stage 6 — Evaluation data and independent review
+
+Build A and B using the recorded revisions. Save predictions before manual annotation. Keep all previously inspected files outside independent estimates. Do not tune against evaluation outcomes.
+
+1. **Todo census.** Review every eligible application request handler. Tables C3, C5 and C8 provide known examples. Check the three tracked updates and the weather handler negative. The preliminary TodoItem writer count is 2 under E and 4 under T. TodoList has 2 and 3. Report actual discrepancies rather than forcing agreement.
+2. **Jellyfin checks.** Trace the UserDataManager state assignment, insert and bulk update, LinkedChildrenService bulk update/delete and insert, ItemPersistenceService shared writer and NextUpService joined read. Cross-check Tables C3 and C7 without double counting.
+3. **Jellyfin sample.** List compiled production C# files in the server and transitive application projects. Apply exclusions and remove all development and known files. Deduplicate and sort relative paths ordinally. Search case-insensitively for DbContext, DbSet, SaveChanges, EntityFrameworkCore or mapped set names. A positive prediction means either rule found a read or write.
+4. **Draw.** Form four cells in order — hit/positive, hit/negative, outside/positive, outside/negative. Record k nonempty cells and actual review budget B in minutes (900 proposed). Common cap = min(15, floor(B/(k × m))). Take at most that many from each cell, up to 60 total. If k = 0 no independent estimate is available. If the cap is below one, revisit the budget before drawing.
+5. **Blind review.** Use a dedicated Python random.Random(13013) with Fisher–Yates in cell order, without replacement. Archive the ordered frame, selection, counts and inclusion probabilities privately. Present shuffled complete files without cells or predictions. Record negatives. Lock original labels before matching. If available, a second reviewer checks every fifth file and disputes. Retain both decisions.
+6. **Architectural evidence.** Before viewing partitions, assign documented functional responsibilities using versioned sources and reasons. Leave shared, ambiguous or undocumented classes unassigned. Lock labels separately. Never use them in graph construction, weight selection or clustering.
+
+**Pass** — Record exposure history, labelled coverage, sample size, unknowns and source-level discrepancies. If an evaluation case loses eligibility, follow Section 4.3 before comparing outcomes. A single writer pattern supports illustration only.
+
+## Stage 7 — Metrics and validity controls
+
+Implement and test these calculations on synthetic inputs before opening formal results. Every rate must include its numerator and denominator. An undefined rate is unavailable with a reason.
+
+| Measure | Calculation |
+|---|---|
+| Writer separation | Entities with writers in multiple groups divided by entities with at least two writer classes |
+| Reader separation | Among entities with readers and writers, share with a reader outside every writer community |
+| Structural crossings | Crossing original direct call sites divided by all original resolved interclass sites |
+| Partition shape | Full size vector, count, minimum, median, maximum, singleton count and largest share. Flag a single collapsed group. |
+| External separation | Fraction of labelled same-module pairs placed apart |
+| External mixing | Fraction of labelled different-module pairs placed together |
+| Membership change | Fraction of unordered class pairs whose co-membership differs |
+| Operation accuracy | Match file, span, class, context, mapped type and operation. Wrong labels give a false positive and a miss. |
+| Writer accuracy | Deduplicate class–entity pairs within review scope. Compute precision and recall without file weights. |
+| Exact writer recovery | Compare predicted and confirmed sets only for fully reviewed entities with a predicted or confirmed writer. Mark partial sets separately. |
+
+- [ ] Report connected, disconnected and all eligible writers by entity. A flag for isolated writers overlaps the disconnected group. Do not add it twice.
+- [ ] For Jellyfin independent site precision and recall, weight each sampled file's TP, FP and FN by N/n within its cell before computing ratios. Keep known files and Todo separate. Exclude indeterminate labels and report counts. Separate supported recall from overall coverage including unsupported positives.
+- [ ] Score each fixed partition against E, T and reviewed writers. Report entities entering and leaving eligibility and compare the common subset. Compare rebuilt E and T partitions against the same reviewed inventory.
+- [ ] For each primary partition, shuffle memberships 1,000 times using Fisher–Yates, keeping group sizes, calls, writer sets and module labels fixed. Use a separate generator with seed 1000000 + 10000a + 100g + s where a is 1 for Todo or 2 for Jellyfin, g is 0, 1 or 2 and s is the Leiden seed.
+- [ ] Recompute splits, crossings, external separation and mixing. Report observed, shuffled mean, observed minus mean, empirical 2.5th and 97.5th percentiles and sample SD divided by sqrt(1000). These are random allocation summaries. Do not interpret them as population confidence intervals.
+- [ ] Use sparse edges and contingency counts for large graphs. Verify optimized calculations against brute-force fixtures. Test empty denominators, collapsed groups, identical graphs, permutations preserving size, overlapping writers and cluster ID renaming.
+
+**Pass** — For a fixture with two eligible entities and one split, the rate is 1/2. A collapsed partition has zero splits and crossings with positive denominators and must be flagged. Empty denominators never become zeros.
+
+## Stage 8 — Formal runs and analysis
+
+Generate the complete run ledger before executing it. Mirror Tables C11a–C11g. Use seeds 1 through 10 in each row.
+
+| Rule and graphs | Attempts per case | Both cases |
+|---|---:|---:|
+| Shared G0 | 10 | 20 |
+| T, G1 and G2 | 20 | 40 |
+| T, G3 and G4 | 20 | 40 |
+| E, G1 and G2 | 20 | 40 |
+| Total | 70 | 140 |
+
+- [ ] Store G0 once per case and seed. Apply size controls to the 30 primary partitions per case. For 60 successful primary partitions this yields 60,000 shuffled allocations outside the 140 attempts.
+- [ ] Keep run ID, protocol version, commit, input hashes, rule, graph, seed, attempt, status, duration, errors and membership. Example A01-SG0-01. Append retries and preserve failures. Use first successful attempt under the frozen protocol. A changed rule requires a new version and rerunning affected conditions.
+- [ ] Pair only matched successful case/seed runs. Compare G1−G0, G2−G1 and G2−G0. Report percentage-point differences, matched counts, individual changes, medians, ranges, increases, decreases and ties by application.
+- [ ] Report writer pair co-membership across seeds, direction reversals across weights, and leave-one-entity-out rescoring of fixed partitions. Keep optional mediator and graph reconstruction checks separate.
+- [ ] Interpret writer separation and crossings as internal diagnostics. Without independent module evidence, do not claim better architecture. Report null or adverse outcomes, collapse and trade-offs. Seeds and shuffles do not increase the number of applications.
+
+**Pass** — All 140 initial IDs are accounted for with honest status, unavailability or errors. A separate clean replay reproduces selected partitions and summary counts. Reconcile discrepancies before reporting.
+
+## Stage 9 — Deliver and defend
+
+- [ ] Package source, dependency locks, setup commands, licence notes, case hashes, configuration, tests, input reconstruction instructions and failure history.
+- [ ] Produce per-case tables and figures for extraction errors, graph changes, connectivity, group sizes, primary contrasts, size controls, external agreement and stability. Link each result to its run IDs and underlying source records.
+- [ ] Explain one split that changed and one that persisted where available. Show how shared entity access, structural calls or group size could explain the result.
+- [ ] Map RQ1 to boundary trade-offs, RQ2 to extraction accuracy and RQ3 to robustness. Identify what remains unsupported. Record AI assistance accurately.
+- [ ] Provide a short demo using a synthetic sample. Keep private records and restricted data out of any public package.
+
+## Progress record for every agent session
+
+~~~text
+Stage and protocol version
+Files changed
+Exact build, test and replay commands
+Test totals and failures
+Evidence paths and input hashes
+One example I can explain
+Limitations and decisions requiring review
+Next stage and its entry conditions
+~~~
+
+**Definition of done** — Another researcher can rebuild the framework, reconstruct permitted inputs, repeat runs, audit a reported boundary down to source evidence and understand unsuccessful cases. The thesis does not require G2 to win.
+
+
+
+================================================================================
+FILE: README.md
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\README.md
+================================================================================
+
+# PersistenceGraph
+A persistence-aware weighted graph framework for identifying microservice boundaries in monolithic .NET applications using Roslyn, EF Core, and Leiden community detection.
+
+## Setup
+- .NET 10 SDK (`dotnet --list-sdks`); pinned packages in `src/PersistenceGraph.Extractor/PersistenceGraph.Extractor.csproj`.
+- Python 3.12 venv: `analysis/.venv` with `igraph==0.11.9` (`analysis/requirements.txt`, lock `analysis/requirements.lock.txt`).
+- Check: `analysis\.venv\Scripts\python.exe analysis/check_environment.py`.
+
+## Build, test and replay
+```bash
+dotnet restore PersistenceGraph.sln
+dotnet build PersistenceGraph.sln
+dotnet test PersistenceGraph.sln
+dotnet run --project src/PersistenceGraph.Cli -- extract --project tests/Fixtures/Calls/Calls.csproj --case synthetic --out artifacts/dev/synthetic
+dotnet test
+```
+Outputs land under `artifacts/` (git-ignored). PROGRESS.md records actual commands, versions, failures and next steps.
+
+
+================================================================================
+FILE: collect_code.py
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\collect_code.py
+================================================================================
+
+#!/usr/bin/env python3
+"""
+collect_code.py
+
+Collects all folders, file names, hierarchy, and their code content
+into a single .txt file.
+
+Ignores unnecessary files/folders:
+  - Virtual environments (.venv, venv, env, .env)
+  - Build artifacts (bin, obj, __pycache__)
+  - Git directory (.git)
+  - NuGet/packages folders
+  - Binary files (.exe, .dll, .pdb, .so, .pyc, .png, .jpg, etc.)
+  - Lock/cache files
+  - Large files (> 2 MB)
+"""
+
+import os
+import sys
+from datetime import datetime
+
+
+# ==================== CONFIGURATION ====================
+
+ROOT_DIR = os.path.dirname(os.path.abspath(__file__))   # folder this script lives in
+OUTPUT_FILE = "collected_code.txt"                       # output file name
+MAX_FILE_SIZE = 2 * 1024 * 1024                          # skip files larger than 2 MB
+
+# Directory names to skip entirely (case-insensitive)
+SKIP_DIRS = {
+    ".git", ".svn", ".hg",
+    ".venv", "venv", "env", ".env",
+    "__pycache__", ".ipy",
+    "bin", "obj",
+    "packages", ".nuget",
+    "node_modules",
+    ".vscode", ".idea",
+    "dist", "build",
+    ".github",
+}
+
+# File extensions to skip (binary / non-source / unnecessary)
+SKIP_EXTENSIONS = {
+    ".exe", ".dll", ".pdb", ".so", ".dylib", ".obj", ".o", ".a", ".lib",
+    ".pyc", ".pyd", ".pyo", ".class",
+    ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".ico", ".svg", ".webp",
+    ".mp3", ".mp4", ".wav", ".avi", ".mov", ".zip", ".tar", ".gz", ".rar", ".7z",
+    ".nupkg", ".snupkg",
+    ".lock", ".log", ".cache", ".tmp", ".temp",
+    ".pdf", ".docx", ".xlsx",
+}
+
+# Specific filenames to skip (exact match, case-insensitive)
+SKIP_FILENAMES = {
+    ".gitignore", ".gitattributes", "Thumbs.db", "DS_Store",
+    "project.assets.json", "project.nuget.cache", "nuget.config",
+    "packages.lock.json",
+}
+
+
+def should_skip_dir(dirname: str) -> bool:
+    lower = dirname.lower()
+    if lower in SKIP_DIRS:
+        return True
+    if lower.startswith("."):
+        return True
+    return False
+
+
+def should_skip_file(filename: str, filepath: str) -> bool:
+    lower = filename.lower()
+    if lower in SKIP_FILENAMES:
+        return True
+    _, ext = os.path.splitext(filename)
+    if ext.lower() in SKIP_EXTENSIONS:
+        return True
+    try:
+        if os.path.getsize(filepath) > MAX_FILE_SIZE:
+            return True
+    except OSError:
+        return True
+    return False
+
+
+def is_text_file(filepath: str) -> bool:
+    try:
+        with open(filepath, "rb") as f:
+            chunk = f.read(512)
+        if b"\x00" in chunk:
+            return False
+        chunk.decode("utf-8")
+        return True
+    except (UnicodeDecodeError, OSError):
+        return False
+
+
+def read_file_content(filepath: str) -> str:
+    try:
+        with open(filepath, "r", encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except Exception as e:
+        return f"<<<ERROR READING FILE: {e}>>>"
+
+def collect_tree(root_dir: str, output_file: str):
+    """Walk the directory tree and write hierarchy + code to output_file."""
+    file_count = 0
+    dir_count = 0
+    skipped_count = 0
+
+    with open(output_file, "w", encoding="utf-8") as out:
+        out.write("=" * 80 + "\n")
+        out.write("PERSISTENCE GRAPH - CODE COLLECTION REPORT\n")
+        out.write(f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
+        out.write(f"Root directory: {root_dir}\n")
+        out.write("=" * 80 + "\n\n")
+
+        # PART 1: Directory & File Hierarchy
+        out.write("-" * 80 + "\n")
+        out.write("PART 1: FOLDER & FILE HIERARCHY\n")
+        out.write("-" * 80 + "\n\n")
+
+        for dirpath, dirnames, filenames in os.walk(root_dir):
+            dirnames[:] = [d for d in dirnames if not should_skip_dir(d)]
+            dirnames.sort()
+            filenames.sort()
+
+            rel_path = os.path.relpath(dirpath, root_dir)
+            if rel_path == ".":
+                rel_path = "ROOT"
+
+            depth = rel_path.count(os.sep)
+            indent = "    " * depth
+
+            out.write(f"{indent}[DIR] {os.path.basename(dirpath) or rel_path}/\n")
+            dir_count += 1
+
+            for filename in filenames:
+                filepath = os.path.join(dirpath, filename)
+                if should_skip_file(filename, filepath):
+                    skipped_count += 1
+                    continue
+                out.write(f"{indent}    [FILE] {filename}\n")
+                file_count += 1
+
+        out.write(f"\nTotal directories: {dir_count}\n")
+        out.write(f"Total files (included): {file_count}\n")
+        out.write(f"Total files (skipped): {skipped_count}\n\n")
+
+        # PART 2: File Contents
+        out.write("-" * 80 + "\n")
+        out.write("PART 2: FILE CONTENTS\n")
+        out.write("-" * 80 + "\n\n")
+
+        content_count = 0
+        for dirpath, dirnames, filenames in os.walk(root_dir):
+            dirnames[:] = [d for d in dirnames if not should_skip_dir(d)]
+            dirnames.sort()
+            filenames.sort()
+
+            for filename in filenames:
+                filepath = os.path.join(dirpath, filename)
+                if should_skip_file(filename, filepath):
+                    continue
+                if not is_text_file(filepath):
+                    continue
+
+                rel_path = os.path.relpath(filepath, root_dir)
+
+                out.write("=" * 80 + "\n")
+                out.write(f"FILE: {rel_path}\n")
+                out.write(f"FULL PATH: {filepath}\n")
+                out.write("=" * 80 + "\n\n")
+
+                content = read_file_content(filepath)
+                out.write(content)
+                if not content.endswith("\n"):
+                    out.write("\n")
+                out.write("\n\n")
+                content_count += 1
+
+        out.write("-" * 80 + "\n")
+        out.write(f"END OF REPORT - {content_count} file(s) included.\n")
+        out.write("-" * 80 + "\n")
+
+    print(f"Done! Report written to: {output_file}")
+    print(f"Directories: {dir_count} | Files included: {file_count} | Files skipped: {skipped_count}")
+
+
+if __name__ == "__main__":
+    root = sys.argv[1] if len(sys.argv) > 1 else ROOT_DIR
+    output = sys.argv[2] if len(sys.argv) > 2 else OUTPUT_FILE
+
+    if not os.path.isdir(root):
+        print(f"Error: '{root}' is not a valid directory.")
+        sys.exit(1)
+
+    collect_tree(root, output)
+
+
+================================================================================
+FILE: collected_code.txt
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\collected_code.txt
+================================================================================
+
+================================================================================
+PERSISTENCE GRAPH - CODE COLLECTION REPORT
+Generated: 2026-12-26 12:57:32
+Root directory: D:\xps\Documents\Thesis\PersistenceGraph
+================================================================================
+
+--------------------------------------------------------------------------------
+PART 1: FOLDER & FILE HIERARCHY
+--------------------------------------------------------------------------------
+
+[DIR] PersistenceGraph/
+    [FILE] LICENSE
+    [FILE] PROGRESS.md
+    [FILE] PersistenceGraph.sln
+    [FILE] PersistenceGraph_Implementation_Plan.md
+    [FILE] README.md
+    [FILE] collect_code.py
+    [FILE] collected_code.txt
+[DIR] analysis/
+    [FILE] check_environment.py
+    [FILE] requirements.lock.txt
+    [FILE] requirements.txt
+[DIR] artifacts/
+    [DIR] dev/
+        [DIR] features/
+            [FILE] calls.jsonl
+            [FILE] classes.jsonl
+            [FILE] manifest.json
+            [FILE] unresolved.jsonl
+        [DIR] synthetic/
+            [FILE] calls.jsonl
+            [FILE] classes.jsonl
+            [FILE] manifest.json
+            [FILE] unresolved.jsonl
+        [DIR] synthetic-sln/
+            [FILE] calls.jsonl
+            [FILE] classes.jsonl
+            [FILE] manifest.json
+            [FILE] unresolved.jsonl
+[DIR] docs/
+[DIR] protocol/
+[DIR] src/
+    [DIR] PersistenceGraph.Cli/
+        [FILE] PersistenceGraph.Cli.csproj
+        [FILE] Program.cs
+    [DIR] PersistenceGraph.Core/
+        [FILE] CallSiteRecord.cs
+        [FILE] ClassId.cs
+        [FILE] ClassRecord.cs
+        [FILE] Manifest.cs
+        [FILE] PersistenceGraph.Core.csproj
+        [FILE] SiteId.cs
+        [FILE] SourceLocation.cs
+        [FILE] UnresolvedRecord.cs
+    [DIR] PersistenceGraph.Extractor/
+        [FILE] CallSiteWalker.cs
+        [FILE] ExtractionService.cs
+        [FILE] PersistenceGraph.Extractor.csproj
+        [FILE] ProductionClassScanner.cs
+        [FILE] WorkspaceLoader.cs
+[DIR] tests/
+    [DIR] Fixtures/
+        [DIR] Calls/
+            [FILE] A.Part1.cs
+            [FILE] A.Part2.cs
+            [FILE] B.cs
+            [FILE] C.cs
+            [FILE] Calls.csproj
+            [FILE] Calls.sln
+        [DIR] Features/
+            [FILE] Constructors.cs
+            [FILE] Exclusions.cs
+            [FILE] Features.csproj
+            [FILE] Properties.cs
+            [FILE] SelfExternal.cs
+            [FILE] Virtual.cs
+    [DIR] PersistenceGraph.Core.Tests/
+        [FILE] CoreRecordTests.cs
+        [FILE] PersistenceGraph.Core.Tests.csproj
+    [DIR] PersistenceGraph.Extractor.Tests/
+        [FILE] CallsFixtureTests.cs
+        [FILE] FeaturesFixtureTests.cs
+        [FILE] PersistenceGraph.Extractor.Tests.csproj
+
+Total directories: 19
+Total files (included): 54
+Total files (skipped): 1
+
+--------------------------------------------------------------------------------
+PART 2: FILE CONTENTS
+--------------------------------------------------------------------------------
+
+================================================================================
+FILE: LICENSE
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\LICENSE
+================================================================================
+
+MIT License
+
+Copyright (c) 2026 Abdulmateen Maher
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+================================================================================
+FILE: PROGRESS.md
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\PROGRESS.md
+================================================================================
+
+# PROGRESS — PersistenceGraph stages 0 and 1
+
+Stage: 0 (reproducible setup) and 1 (extract direct dependencies), implemented 2026-12-26 in one coding session.
+Protocol: PersistenceGraph_Implementation_Plan.md, start-here first prompt, stages 0 and 1 only.
+Accepted PDF `Abdulmatin_Maher_MSCS_Proposal_v3_Final(1).pdf` was not present on this machine (only older drafts in D:\xps\Documents\Thesis). Sections 4-6 / Appendices A-C were therefore not cross-checked; stage 0/1 work followed the plan's own checklists. Older drafts were not used as protocol.
+
+## Environment (recorded, dotnet --info / systeminfo / git --version)
+- .NET SDKs installed: 7.0.410, 8.0.425, 10.0.402; `dotnet --version` = 10.0.402; runtime 10.0.13; MSBuild 18.9.15; RID win-x64.
+- OS: Windows 11 Pro 10.0.26300 x64, 1 socket, 24 logical processors, ~32 GB RAM (33752997888 bytes total physical).
+- git 2.56.0.windows.2. Python 3.12.10 installed via winget (Python.Python.3.12 3.12.10) because only 3.15.2 was present; plan pins CPython 3.12.
+- analysis/.venv created with python312; igraph==0.11.9 installed from PyPI (wheel igraph-0.11.9-cp39-abi3-win_amd64.whl); underlying C library version recorded by analysis/check_environment.py: python_igraph=0.11.9, igraph_c_library=0.10.16, leiden_available=True.
+- Python lock: analysis/requirements.txt (igraph==0.11.9), analysis/requirements.lock.txt (igraph==0.11.9, texttable==1.7.6).
+- C# pins (dotnet list package, actual resolved): Microsoft.Build.Locator 1.11.2; Microsoft.CodeAnalysis 5.13.0; Microsoft.CodeAnalysis.CSharp 5.13.0; Microsoft.CodeAnalysis.CSharp.Workspaces 5.13.0; Microsoft.CodeAnalysis.Workspaces.MSBuild 5.13.0; Microsoft.Build.Framework/StringTools/Utilities.Core 18.7.1 (ExcludeAssets=runtime, PrivateAssets=all per MSBL001); tests Microsoft.NET.Test.Sdk 18.13.0, xunit 2.9.3, xunit.runner.visualstudio 2.8.2.
+
+## Files changed (this session)
+src/PersistenceGraph.Core (ClassId.cs SiteId.cs SourceLocation.cs ClassRecord.cs CallSiteRecord.cs UnresolvedRecord.cs Manifest.cs + csproj), src/PersistenceGraph.Extractor (WorkspaceLoader.cs ProductionClassScanner.cs CallSiteWalker.cs ExtractionService.cs + csproj), src/PersistenceGraph.Cli (Program.cs + csproj), tests fixtures tests/Fixtures/Calls (A.Part1.cs A.Part2.cs B.cs C.cs Calls.csproj Calls.sln), tests/Fixtures/Features (Exclusions.cs Properties.cs Constructors.cs Virtual.cs SelfExternal.cs Features.csproj), tests/PersistenceGraph.Core.Tests/CoreRecordTests.cs, tests/PersistenceGraph.Extractor.Tests (CallsFixtureTests.cs FeaturesFixtureTests.cs), PersistenceGraph.sln, .gitignore, README.md, analysis/requirements*.txt analysis/check_environment.py, PROGRESS.md. Existing README/LICENSE/.gitignore preserved; PersistenceGraph_Implementation_Plan.md left untracked (researcher saves it; no commit was requested).
+
+## Exact commands (actual, exit status)
+- `winget install --id Python.Python.3.12 --version 3.12.10 -e --accept-source-agreements` -> Successfully installed (exit 0).
+- `python312 -m venv analysis/.venv` exit 0; `analysis/.venv/Scripts/python.exe -m pip install --quiet igraph==0.11.9` exit 0.
+- `analysis/.venv/Scripts/python.exe analysis/check_environment.py` exit 0, output above.
+- `dotnet restore PersistenceGraph.sln` exit 0 (all projects restored).
+- `dotnet build PersistenceGraph.sln` -> first run FAILED 3 errors MSBL001 (Microsoft.Build.Framework 18.7.1 without ExcludeAssets=runtime PrivateAssets=all) in Cli/Extractor/Extractor.Tests; fixed by pinning Microsoft.Build.Framework 18.7.1, Microsoft.NET.StringTools 18.7.1, Microsoft.Build.Utilities.Core 18.7.1 with ExcludeAssets=runtime PrivateAssets=all; then CS0102 Unresolved duplicate, CS0115 VisitAssignment/VisitUnary no override (renamed VisitSimpleAssignment/VisitCompoundAssignment/VisitCoalesceAssignment/VisitDeconstructionAssignment/VisitIncrementOrDecrement/VisitUnaryOperator), CS0841 test local ordering -> all fixed; final build 0 warnings 0 errors exit 0.
+- `dotnet restore tests/Fixtures/Calls/Calls.csproj` exit 0 before first extract.
+- Contract `dotnet run --project src/PersistenceGraph.Cli -- extract --project tests/Fixtures/Calls/Calls.csproj --case synthetic --out artifacts/dev/synthetic` exit 0 output: `case=synthetic classes=3 sites=3 unresolved=1 compileErrors=0` + `unresolved[interface]=1`.
+- `dotnet run --project src/PersistenceGraph.Cli -- extract --project tests/Fixtures/Calls/Calls.sln --root Calls --case synthetic-sln --out artifacts/dev/synthetic-sln` exit 0 same counts; calls.jsonl byte-identical to the csproj run (Compare-Object IDENTICAL).
+- `dotnet run --project src/PersistenceGraph.Cli -- extract --project tests/Fixtures/Features/Features.csproj --case features --out artifacts/dev/features` exit 0 output classes=11 sites=12 unresolved=2 (`unresolved[externalTarget]=1`, `unresolved[sender]=1`).
+- `dotnet test PersistenceGraph.sln` -> Passed! Failed:0 Passed:12 (Core.Tests) + Passed:12 (Extractor.Tests), Total 24, Skipped 0. First Extractor.Tests compile error CS0841 fixed; rerun all green.
+- Incomplete-build probe (temp project outside workspace, C:\Users\MOF\AppData\Local\Temp\kilo\broken with undefined_call): extract exit 1, console `compileErrors=1`, manifest Notes="incompleteBuild"; temp dirs not part of the repository.
+
+## Evidence paths and input hashes
+artifacts/dev/synthetic/{manifest.json,classes.jsonl,calls.jsonl,unresolved.jsonl}; artifacts/dev/synthetic-sln; artifacts/dev/features. Repo HEAD at run time 0b170c8c976c99c9731849f6c832597a291f19e0 recorded in manifest Commit; Licence "MIT License" read from LICENSE first line; BuildRoot D:\xps\Documents\Thesis\PersistenceGraph; Versions dotnetRuntime 10.0.13 roslyn 5.13.0.0.
+
+## One example I can explain
+Class A (partial) merges two declarations: classes.jsonl row ClassId Calls|PersistenceGraph.Fixtures.Calls.A with Declarations tests/Fixtures/Calls/A.Part1.cs 3:1-10:2 and A.Part2.cs 3:1-8:2 found by ProductionClassScanner over INamedTypeSymbol DeclaringSyntaxReferences sorted by file/line. Direct call: calls.jsonl site-0003 Caller B Target A Method Delta Dispatch static CallKind invoke File tests/Fixtures/Calls/B.cs Span 13:9-13:18 Line 13, i.e. `A.Delta();` inside B.Gamma(IFoo foo); found by CallSiteWalker.SiteVisitor.VisitInvocation reading IInvocationOperation.TargetMethod semantic symbol and mapping containing type to the production class map.
+
+## Limitations and decisions requiring review
+- Accepted PDF missing; protocol sections not cross-checked this session.
+- No commits were made (agent policy: commit only when asked); stage-0 pass "a clean checkout builds" therefore still requires the researcher to commit this working tree before evaluation.
+- Exclusions automated for interface, recordStruct, generated ([GeneratedCode]/DebuggerNonUserCode or *.g.cs/*.designer.cs/*.generated.cs/AssemblyInfo.cs), external (no source declarations), startupSeeding (name Startup/Program), testProject (name Tests or Microsoft.NET.Test.Sdk in csproj). Migrations rule implemented by base-type string match only; not exercised by a fixture without EF Core packages. Test-project exclusion not covered by an automated test.
+- ISender.Send detection is heuristic: interface method named Send on a type whose name contains Sender -> reason sender; other interface members -> interface.
+- Coalesce assignment `x.P ??= v` records propget and propset even though the setter runs conditionally; compound assignments record propget+propset per plan.
+- User-defined operator invocations and delegate Invoke targets are not recorded as invoke sites (skipped silently); calls whose TargetMethod symbol is null (semantic errors) are skipped, the build is flagged incompleteBuild instead.
+- Program/Startup name exclusion may over-exclude entry-point classes in real cases; review before stage 5.
+- operations.jsonl and writers.csv begin at stage 2 and are not implemented; no inferred request-to-handler links were produced (kept outside G0 by absence).
+- BuildRoot recorded as absolute Windows path; symbols omit global:: prefix (FullyQualifiedFormat with Omitted global namespace style).
+
+## Next stage and entry conditions
+Stage 2 (EF Core operations) after researcher review of stage 0/1 pass criteria. Entry: rerun `dotnet restore PersistenceGraph.sln && dotnet test PersistenceGraph.sln` (24 tests green), re-run the extract contract, then stage-2 checklist Table C6 rules; operations.jsonl/writers.csv exports begin then.
+
+
+================================================================================
+FILE: PersistenceGraph.sln
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\PersistenceGraph.sln
+================================================================================
+
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PersistenceGraph.Core", "src\PersistenceGraph.Core\PersistenceGraph.Core.csproj", "{A3ABF969-B4D8-4171-B88D-494BCAE715B0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PersistenceGraph.Extractor", "src\PersistenceGraph.Extractor\PersistenceGraph.Extractor.csproj", "{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PersistenceGraph.Cli", "src\PersistenceGraph.Cli\PersistenceGraph.Cli.csproj", "{9D1A27BD-F714-43D6-8C84-FA7C664425F7}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PersistenceGraph.Core.Tests", "tests\PersistenceGraph.Core.Tests\PersistenceGraph.Core.Tests.csproj", "{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PersistenceGraph.Extractor.Tests", "tests\PersistenceGraph.Extractor.Tests\PersistenceGraph.Extractor.Tests.csproj", "{4270B54B-599B-44AD-951D-DFB39DD17F33}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Fixtures", "Fixtures", "{F12727AA-ABEF-07AF-E6F0-CD96E3D9A8AF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Calls", "tests\Fixtures\Calls\Calls.csproj", "{CC581A7F-5D68-49D0-B956-79FB7C96AEED}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Features", "tests\Fixtures\Features\Features.csproj", "{8086219A-5381-4530-98DC-7E3B0725A7F0}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Debug|x64 = Debug|x64
+		Debug|x86 = Debug|x86
+		Release|Any CPU = Release|Any CPU
+		Release|x64 = Release|x64
+		Release|x86 = Release|x86
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Debug|x64.Build.0 = Debug|Any CPU
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Debug|x86.Build.0 = Debug|Any CPU
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Release|x64.ActiveCfg = Release|Any CPU
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Release|x64.Build.0 = Release|Any CPU
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Release|x86.ActiveCfg = Release|Any CPU
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0}.Release|x86.Build.0 = Release|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Debug|x64.Build.0 = Debug|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Debug|x86.Build.0 = Debug|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Release|x64.ActiveCfg = Release|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Release|x64.Build.0 = Release|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Release|x86.ActiveCfg = Release|Any CPU
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE}.Release|x86.Build.0 = Release|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Debug|x64.Build.0 = Debug|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Debug|x86.Build.0 = Debug|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Release|x64.ActiveCfg = Release|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Release|x64.Build.0 = Release|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Release|x86.ActiveCfg = Release|Any CPU
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7}.Release|x86.Build.0 = Release|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Debug|x64.Build.0 = Debug|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Debug|x86.Build.0 = Debug|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Release|x64.ActiveCfg = Release|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Release|x64.Build.0 = Release|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Release|x86.ActiveCfg = Release|Any CPU
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7}.Release|x86.Build.0 = Release|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Debug|x64.Build.0 = Debug|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Debug|x86.Build.0 = Debug|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Release|x64.ActiveCfg = Release|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Release|x64.Build.0 = Release|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Release|x86.ActiveCfg = Release|Any CPU
+		{4270B54B-599B-44AD-951D-DFB39DD17F33}.Release|x86.Build.0 = Release|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Debug|x64.Build.0 = Debug|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Debug|x86.Build.0 = Debug|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Release|x64.ActiveCfg = Release|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Release|x64.Build.0 = Release|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Release|x86.ActiveCfg = Release|Any CPU
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED}.Release|x86.Build.0 = Release|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Debug|x64.Build.0 = Debug|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Debug|x86.Build.0 = Debug|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Release|x64.ActiveCfg = Release|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Release|x64.Build.0 = Release|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Release|x86.ActiveCfg = Release|Any CPU
+		{8086219A-5381-4530-98DC-7E3B0725A7F0}.Release|x86.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{A3ABF969-B4D8-4171-B88D-494BCAE715B0} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{090E2D2E-A424-43CA-A9EE-952A7F6D38AE} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{9D1A27BD-F714-43D6-8C84-FA7C664425F7} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{489BBD44-43E2-46AA-B8FB-75C3ABD71DF7} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{4270B54B-599B-44AD-951D-DFB39DD17F33} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{F12727AA-ABEF-07AF-E6F0-CD96E3D9A8AF} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{CC581A7F-5D68-49D0-B956-79FB7C96AEED} = {F12727AA-ABEF-07AF-E6F0-CD96E3D9A8AF}
+		{8086219A-5381-4530-98DC-7E3B0725A7F0} = {F12727AA-ABEF-07AF-E6F0-CD96E3D9A8AF}
+	EndGlobalSection
+EndGlobal
+
+
+================================================================================
+FILE: PersistenceGraph_Implementation_Plan.md
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\PersistenceGraph_Implementation_Plan.md
+================================================================================
+
+# PersistenceGraph implementation plan
+
+**Abdulmatin Maher · Bakhtar University MSCS**
+
+*A Persistence-Aware Weighted Graph Framework for Microservice Boundary Identification in .NET Monolithic Applications*
+
+Use the accepted **Abdulmatin_Maher_MSCS_Proposal_v3_Final(1).pdf**, Sections 4–6 and Appendices A–C, as the research protocol. It takes precedence over older drafts. PersistenceGraph, folder names and commands are suggested engineering choices. This document specifies work to do. It contains no measured research results.
+
+## Start here
+
+Save this file in your repository and provide the coding agent with the accepted PDF privately. Paste this first prompt.
+
+> Read PersistenceGraph_Implementation_Plan.md and the accepted PDF. Inspect the existing workspace. Implement stages 0 and 1 only. Use a synthetic C# project. Create working code, automated tests and a short README. Run the tests. Show me one class and one direct call with the source line, and explain how they were found. Preserve existing work. Record actual commands, versions, tests, failures and next steps in PROGRESS.md. Stop before external applications, pilot work or formal evaluation. Never invent successful builds, source observations, labels or results.
+
+For later sessions, replace N with the next stage.
+
+> Read the plan, accepted proposal and PROGRESS.md. Implement stage N only. Run earlier regression tests and the stage checks. Preserve previous evidence. Report changed files, exact reproduction commands, actual output, unresolved risks and my next review task. Update PROGRESS.md. Do not hard-code benchmark names to force a result, tune against final cases or change the study design without my agreement.
+
+**Researcher responsibilities** — Confirm departmental requirements under Section 4.12 before the formal pilot. Make the independent manual annotations and architectural assignments, review discrepancies, approve protocol changes and interpret the outcomes. The agent can prepare blank forms and score locked labels. Keep its predictions hidden during the independent review.
+
+## Stage 0 — Reproducible setup
+
+Use a C# command-line extractor and a Python analysis package connected through versioned data files. Start with a local console workflow. No production database or runtime instrumentation is required.
+
+| Directory | Purpose |
+|---|---|
+| src/PersistenceGraph.Cli | Arguments, diagnostics and exports |
+| src/PersistenceGraph.Core | Stable identifiers, record types and validation |
+| src/PersistenceGraph.Extractor | Roslyn and EF Core analysis |
+| analysis | Python graph layers, Leiden, evaluation and reporting |
+| tests | Synthetic C# solutions, unit tests, integration tests and expected outputs |
+| protocol | Case manifest, extraction rules, exclusions, seeds and amendment history |
+| review | Private source inventory, blank forms and locked labels |
+| artifacts/<version>/<case> | Build logs, evidence, graphs, partitions, metrics and reports |
+| docs | Setup, design decisions, limitations and defense notes |
+
+- [ ] Check Git and .NET 10 SDK availability. Record dotnet --info, installed SDKs, OS, processor and RAM. Check each project's SDK constraints. Pin compatible Roslyn, Microsoft.Build.Locator and Microsoft.CodeAnalysis.Workspaces.MSBuild packages.
+- [ ] Create a CPython 3.12 virtual environment. Install igraph==0.11.9 and record the underlying C library version. Lock C# and Python dependencies.
+- [ ] Add build, test and clean replay instructions. Exclude personal PDFs, credentials, raw third-party repositories, private labels and generated output from public Git history. Archive research evidence separately.
+- [ ] Run external builds in isolation without credentials. Refuse to overwrite prior runs. Record input hashes, UTC times, commands, exit status and errors.
+
+**Pass** — A clean checkout builds, C# tests run, and Python imports the pinned igraph version.
+
+## Stage 1 — Extract direct dependencies
+
+Use MSBuildLocator before loading MSBuild assemblies. Load a .csproj with MSBuildWorkspace and its production references. Add .sln support with a selected root. Keep workspace and compilation diagnostics. Flag incomplete builds.
+
+- [ ] Identify production classes and record classes by project and fully qualified symbol. Merge partial declarations, retain paths and preserve isolated nodes. Exclude interfaces, record structs, tests, generated code, external libraries, migrations and startup seeding.
+- [ ] Resolve direct calls through semantic symbols and Roslyn operations. Include explicit constructors and source property accessors. Compound assignments can invoke both getter and setter. Deduplicate by site, target and call kind. Use declared virtual targets.
+- [ ] Preserve directed site records. Exclude self-calls and external targets from graph weights. Log unresolved interfaces and ISender.Send separately. Keep inferred request-to-handler links outside G0.
+- [ ] Use deterministic ordering, relative paths, source spans and readable line numbers.
+
+| Export | Required evidence |
+|---|---|
+| manifest.json | Case, commit, licence, build root, versions, exclusions and counts |
+| classes.jsonl | Class ID, project, symbol and declaration locations |
+| calls.jsonl | Site ID, caller, target, method, dispatch, call kind, file, span and line |
+| unresolved.jsonl | Location, reason and available symbol evidence |
+| operations.jsonl | Class, context, mapped type, operation, signature, category, support and source evidence |
+| writers.csv | Rule, context, entity, writer class and supporting site IDs |
+
+The last two files begin in stage 2. Implement this suggested command contract.
+
+~~~bash
+dotnet run --project src/PersistenceGraph.Cli -- extract \
+  --project tests/Fixtures/Calls/Calls.csproj --case synthetic \
+  --out artifacts/dev/synthetic
+dotnet test
+~~~
+
+**Pass** — A synthetic partial class A calls B twice, B calls A once, C is isolated and an interface call is unresolved. Use static methods to avoid extra constructors. Expect three nodes, three direct sites, one unordered A–B edge of raw weight 3 and an interface diagnostic. Add tests for properties, constructors and exclusions.
+
+## Stage 2 — EF Core operations
+
+Implement Table C6 by resolved API signature and mapped type. Identify entities by context plus mapped type. A writer is a class, regardless of how many sites it contains.
+
+| Category | Detection rule |
+|---|---|
+| Read | Find and FindAsync, plus traceable terminal queries including ToList, ToArray, ToHashSet, First, FirstOrDefault, Single, SingleOrDefault, Any, Count and their async forms. Emit each distinct mapped type in joined queries at the terminal span. |
+| A | Explicit Add, Update, Remove and supported async/range variants, entry states Added/Modified/Deleted, ExecuteUpdate/Delete and async variants |
+| B | Tracking lookup, mapped property assignment and a later save on the same context and feasible path |
+| U | Ambiguous mapping, tracking, generic binding or save path. Keep source evidence and any resolved read. |
+| Unsupported | Confirmed manual write outside supported families, such as raw SQL. Count against overall coverage. |
+
+- [ ] For B inspect aliases, guard branches, order, no-tracking, detachment and reassignment. Keep all assignment sites in one episode per method, local, entity and save span.
+- [ ] A save alone, Attach alone, an unrelated list Add or a filter alone gives no write. Count underlying repository operations once.
+- [ ] Rule E retains reads and A. Rule T retains the same reads and A plus B. Deduplicate writer pairs without losing sites.
+- [ ] Test successful updates, different contexts, missing saves, detached entities, joined reads, bulk operations, state changes and uncertain bindings.
+
+**Pass** — Synthetic ground truth matches both rules. Two writes by the same class to one entity yield two sites and one writer.
+
+## Stage 3 — Weighted graph construction
+
+For each unordered pair i < j, count direct call sites in both directions as c. For each class form A, the set of accessed entities, and W, the subset written. Compute p as Jaccard similarity of access sets and q as Jaccard similarity of writer sets. Jaccard equals intersection size divided by union size, with zero for an empty union. Use inverted entity indexes and sparse call maps.
+
+Divide each raw layer by its sum over unordered pairs to produce S = N(c), P = N(p), Q = N(q). A zero-total layer is unavailable. Do not redistribute weight. Skip only configurations requiring missing layers and record why. Preserve every node and only positive edges.
+
+| Graph | Formula | Purpose |
+|---|---|---|
+| G0 | S | Shared structural baseline |
+| G1 | 0.50 S + 0.50 P | General access |
+| G2 | 0.50 S + 0.25 P + 0.25 Q | Write emphasis |
+| G3 | 0.75 S + 0.125 P + 0.125 Q | Low persistence |
+| G4 | 0.25 S + 0.375 P + 0.375 Q | High persistence |
+
+- [ ] Export raw and normalized edges. Audit G1−G0, G2−G1 and G2−G0 over the union of positive pairs. Absent weights are zero. Count increases, decreases and unchanged pairs with tolerance 1e−12 and repeat at 1e−13 and 1e−11. Report sum, mean and maximum absolute differences. Preserve unrounded values.
+- [ ] Test G2−G1 = 0.25(Q−P). Both share edge support. P = Q implies identical graphs. When all extra B writes already have corresponding reads, E and T must yield identical G1.
+- [ ] Freeze writer inventories by rule before clustering. Record every writer's G0 degree, weighted strength, component ID (lowest class ID), component size, isolation and reachability to other writers.
+
+**Numeric acceptance test** — X and Y write Order, Z only reads Order. Each accesses only Order. The only call is X to Z. In pair order XY, XZ, YZ expect S = (0,1,0), P = (1/3,1/3,1/3), Q = (1,0,0), G1 = (1/6,2/3,1/6), G2 = (1/3,7/12,1/12). Absolute differences sum to 1/3.
+
+## Stage 4 — Reproducible partitioning
+
+Build an undirected igraph graph with explicit vertex count, ordinal class order, sorted endpoints and unrounded weights. Use Python 3.12 and igraph 0.11.9.
+
+~~~python
+import random
+import igraph as ig
+
+def partition(g, seed):
+    ig.set_random_number_generator(random.Random(seed))
+    return g.community_leiden(
+        objective_function="modularity", weights="weight",
+        resolution=1.0, beta=0.01, n_iterations=-1,
+        initial_membership=list(range(g.vcount()))
+    ).membership
+~~~
+
+**Pass** — Replay synthetic fixtures in fresh processes. Compare co-membership, ignoring arbitrary group IDs. Identical inputs and seeds must agree. Confirm every class appears once, isolated nodes stay singleton and collapses are flagged.
+
+## Stage 5 — Pilot and freeze
+
+Use only MyMeetings for development on real code. Reserve Todo and Jellyfin for evaluation. Appendix C, Table C4 specifies these revisions.
+
+| Case | Repository | Required Git commit | Build target |
+|---|---|---|---|
+| Pilot | [MyMeetings](https://github.com/kgrzybek/modular-monolith-with-ddd) | 91c8ef24b4cb6ef558c95d8267fa07d68c7059f8 | src/API/CompanyName.MyMeetings.API/CompanyName.MyMeetings.API.csproj |
+| A | [Todo](https://github.com/jasontaylordev/CleanArchitecture) | daf46a6d250f85cf27e0489229f05cd3ccdde891 | src/Web/Web.csproj |
+| B | [Jellyfin](https://github.com/jellyfin/jellyfin) | 17c3d43ebed013d8f4463dcc45dd5fa616d9f9ab | Jellyfin.Server/Jellyfin.Server.csproj |
+
+For each case at its appropriate stage, use a clean checkout. Confirm the hash exactly. Do not silently substitute a newer version. Verify licensing and required SDKs. Capture the following Bash replay in a new dated log. Set project and expected_commit from the table.
+
+~~~bash
+set -euo pipefail
+test "$(git rev-parse HEAD)" = "$expected_commit"
+git rev-parse HEAD
+dotnet --info
+dotnet restore "$project"
+case "$project" in
+  src/API/*) set -- ;;
+  *) set -- -p:OpenApiGenerateDocuments=false ;;
+esac
+dotnet build "$project" -c Release --no-restore "$@"
+dotnet build "$project" -c Release --no-restore "$@"
+~~~
+
+- [ ] Verify the pilot example MeetingMemberCommentLikeRepository.cs, AddAsync at line 23 and Remove at line 54. Expect two sites and one writer. Investigate mismatches without hard-coding.
+- [ ] Time manual review of up to four files per stratum in ordinal path order. Assign context references first, other repositories/services second and remaining files third. Record active minutes, pauses, operation counts and negative files. Calculate median nonzero duration m.
+- [ ] Freeze the signature list, file exclusions, known examples, annotation guide, tests, tool versions, run manifest, seeds, ordering and sampling budget. Tag the protocol version before evaluation.
+- [ ] Demonstrate two traceable source examples and a reproducible pilot partition. Keep preliminary records separate from dated replays. Never claim missing original logs were recovered.
+
+**Pass** — Researcher reviews feasibility, runtime, blind forms, frozen configuration and pilot discrepancies. If pilot timing is unavailable, resolve it before choosing the sample size.
+
+## Stage 6 — Evaluation data and independent review
+
+Build A and B using the recorded revisions. Save predictions before manual annotation. Keep all previously inspected files outside independent estimates. Do not tune against evaluation outcomes.
+
+1. **Todo census.** Review every eligible application request handler. Tables C3, C5 and C8 provide known examples. Check the three tracked updates and the weather handler negative. The preliminary TodoItem writer count is 2 under E and 4 under T. TodoList has 2 and 3. Report actual discrepancies rather than forcing agreement.
+2. **Jellyfin checks.** Trace the UserDataManager state assignment, insert and bulk update, LinkedChildrenService bulk update/delete and insert, ItemPersistenceService shared writer and NextUpService joined read. Cross-check Tables C3 and C7 without double counting.
+3. **Jellyfin sample.** List compiled production C# files in the server and transitive application projects. Apply exclusions and remove all development and known files. Deduplicate and sort relative paths ordinally. Search case-insensitively for DbContext, DbSet, SaveChanges, EntityFrameworkCore or mapped set names. A positive prediction means either rule found a read or write.
+4. **Draw.** Form four cells in order — hit/positive, hit/negative, outside/positive, outside/negative. Record k nonempty cells and actual review budget B in minutes (900 proposed). Common cap = min(15, floor(B/(k × m))). Take at most that many from each cell, up to 60 total. If k = 0 no independent estimate is available. If the cap is below one, revisit the budget before drawing.
+5. **Blind review.** Use a dedicated Python random.Random(13013) with Fisher–Yates in cell order, without replacement. Archive the ordered frame, selection, counts and inclusion probabilities privately. Present shuffled complete files without cells or predictions. Record negatives. Lock original labels before matching. If available, a second reviewer checks every fifth file and disputes. Retain both decisions.
+6. **Architectural evidence.** Before viewing partitions, assign documented functional responsibilities using versioned sources and reasons. Leave shared, ambiguous or undocumented classes unassigned. Lock labels separately. Never use them in graph construction, weight selection or clustering.
+
+**Pass** — Record exposure history, labelled coverage, sample size, unknowns and source-level discrepancies. If an evaluation case loses eligibility, follow Section 4.3 before comparing outcomes. A single writer pattern supports illustration only.
+
+## Stage 7 — Metrics and validity controls
+
+Implement and test these calculations on synthetic inputs before opening formal results. Every rate must include its numerator and denominator. An undefined rate is unavailable with a reason.
+
+| Measure | Calculation |
+|---|---|
+| Writer separation | Entities with writers in multiple groups divided by entities with at least two writer classes |
+| Reader separation | Among entities with readers and writers, share with a reader outside every writer community |
+| Structural crossings | Crossing original direct call sites divided by all original resolved interclass sites |
+| Partition shape | Full size vector, count, minimum, median, maximum, singleton count and largest share. Flag a single collapsed group. |
+| External separation | Fraction of labelled same-module pairs placed apart |
+| External mixing | Fraction of labelled different-module pairs placed together |
+| Membership change | Fraction of unordered class pairs whose co-membership differs |
+| Operation accuracy | Match file, span, class, context, mapped type and operation. Wrong labels give a false positive and a miss. |
+| Writer accuracy | Deduplicate class–entity pairs within review scope. Compute precision and recall without file weights. |
+| Exact writer recovery | Compare predicted and confirmed sets only for fully reviewed entities with a predicted or confirmed writer. Mark partial sets separately. |
+
+- [ ] Report connected, disconnected and all eligible writers by entity. A flag for isolated writers overlaps the disconnected group. Do not add it twice.
+- [ ] For Jellyfin independent site precision and recall, weight each sampled file's TP, FP and FN by N/n within its cell before computing ratios. Keep known files and Todo separate. Exclude indeterminate labels and report counts. Separate supported recall from overall coverage including unsupported positives.
+- [ ] Score each fixed partition against E, T and reviewed writers. Report entities entering and leaving eligibility and compare the common subset. Compare rebuilt E and T partitions against the same reviewed inventory.
+- [ ] For each primary partition, shuffle memberships 1,000 times using Fisher–Yates, keeping group sizes, calls, writer sets and module labels fixed. Use a separate generator with seed 1000000 + 10000a + 100g + s where a is 1 for Todo or 2 for Jellyfin, g is 0, 1 or 2 and s is the Leiden seed.
+- [ ] Recompute splits, crossings, external separation and mixing. Report observed, shuffled mean, observed minus mean, empirical 2.5th and 97.5th percentiles and sample SD divided by sqrt(1000). These are random allocation summaries. Do not interpret them as population confidence intervals.
+- [ ] Use sparse edges and contingency counts for large graphs. Verify optimized calculations against brute-force fixtures. Test empty denominators, collapsed groups, identical graphs, permutations preserving size, overlapping writers and cluster ID renaming.
+
+**Pass** — For a fixture with two eligible entities and one split, the rate is 1/2. A collapsed partition has zero splits and crossings with positive denominators and must be flagged. Empty denominators never become zeros.
+
+## Stage 8 — Formal runs and analysis
+
+Generate the complete run ledger before executing it. Mirror Tables C11a–C11g. Use seeds 1 through 10 in each row.
+
+| Rule and graphs | Attempts per case | Both cases |
+|---|---:|---:|
+| Shared G0 | 10 | 20 |
+| T, G1 and G2 | 20 | 40 |
+| T, G3 and G4 | 20 | 40 |
+| E, G1 and G2 | 20 | 40 |
+| Total | 70 | 140 |
+
+- [ ] Store G0 once per case and seed. Apply size controls to the 30 primary partitions per case. For 60 successful primary partitions this yields 60,000 shuffled allocations outside the 140 attempts.
+- [ ] Keep run ID, protocol version, commit, input hashes, rule, graph, seed, attempt, status, duration, errors and membership. Example A01-SG0-01. Append retries and preserve failures. Use first successful attempt under the frozen protocol. A changed rule requires a new version and rerunning affected conditions.
+- [ ] Pair only matched successful case/seed runs. Compare G1−G0, G2−G1 and G2−G0. Report percentage-point differences, matched counts, individual changes, medians, ranges, increases, decreases and ties by application.
+- [ ] Report writer pair co-membership across seeds, direction reversals across weights, and leave-one-entity-out rescoring of fixed partitions. Keep optional mediator and graph reconstruction checks separate.
+- [ ] Interpret writer separation and crossings as internal diagnostics. Without independent module evidence, do not claim better architecture. Report null or adverse outcomes, collapse and trade-offs. Seeds and shuffles do not increase the number of applications.
+
+**Pass** — All 140 initial IDs are accounted for with honest status, unavailability or errors. A separate clean replay reproduces selected partitions and summary counts. Reconcile discrepancies before reporting.
+
+## Stage 9 — Deliver and defend
+
+- [ ] Package source, dependency locks, setup commands, licence notes, case hashes, configuration, tests, input reconstruction instructions and failure history.
+- [ ] Produce per-case tables and figures for extraction errors, graph changes, connectivity, group sizes, primary contrasts, size controls, external agreement and stability. Link each result to its run IDs and underlying source records.
+- [ ] Explain one split that changed and one that persisted where available. Show how shared entity access, structural calls or group size could explain the result.
+- [ ] Map RQ1 to boundary trade-offs, RQ2 to extraction accuracy and RQ3 to robustness. Identify what remains unsupported. Record AI assistance accurately.
+- [ ] Provide a short demo using a synthetic sample. Keep private records and restricted data out of any public package.
+
+## Progress record for every agent session
+
+~~~text
+Stage and protocol version
+Files changed
+Exact build, test and replay commands
+Test totals and failures
+Evidence paths and input hashes
+One example I can explain
+Limitations and decisions requiring review
+Next stage and its entry conditions
+~~~
+
+**Definition of done** — Another researcher can rebuild the framework, reconstruct permitted inputs, repeat runs, audit a reported boundary down to source evidence and understand unsuccessful cases. The thesis does not require G2 to win.
+
+
+
+================================================================================
+FILE: README.md
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\README.md
+================================================================================
+
+# PersistenceGraph
+A persistence-aware weighted graph framework for identifying microservice boundaries in monolithic .NET applications using Roslyn, EF Core, and Leiden community detection.
+
+## Setup
+- .NET 10 SDK (`dotnet --list-sdks`); pinned packages in `src/PersistenceGraph.Extractor/PersistenceGraph.Extractor.csproj`.
+- Python 3.12 venv: `analysis/.venv` with `igraph==0.11.9` (`analysis/requirements.txt`, lock `analysis/requirements.lock.txt`).
+- Check: `analysis\.venv\Scripts\python.exe analysis/check_environment.py`.
+
+## Build, test and replay
+```bash
+dotnet restore PersistenceGraph.sln
+dotnet build PersistenceGraph.sln
+dotnet test PersistenceGraph.sln
+dotnet run --project src/PersistenceGraph.Cli -- extract --project tests/Fixtures/Calls/Calls.csproj --case synthetic --out artifacts/dev/synthetic
+dotnet test
+```
+Outputs land under `artifacts/` (git-ignored). PROGRESS.md records actual commands, versions, failures and next steps.
+
+
+================================================================================
+FILE: collect_code.py
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\collect_code.py
+================================================================================
+
+#!/usr/bin/env python3
+"""
+collect_code.py
+
+Collects all folders, file names, hierarchy, and their code content
+into a single .txt file.
+
+Ignores unnecessary files/folders:
+  - Virtual environments (.venv, venv, env, .env)
+  - Build artifacts (bin, obj, __pycache__)
+  - Git directory (.git)
+  - NuGet/packages folders
+  - Binary files (.exe, .dll, .pdb, .so, .pyc, .png, .jpg, etc.)
+  - Lock/cache files
+  - Large files (> 2 MB)
+"""
+
+import os
+import sys
+from datetime import datetime
+
+
+# ==================== CONFIGURATION ====================
+
+ROOT_DIR = os.path.dirname(os.path.abspath(__file__))   # folder this script lives in
+OUTPUT_FILE = "collected_code.txt"                       # output file name
+MAX_FILE_SIZE = 2 * 1024 * 1024                          # skip files larger than 2 MB
+
+# Directory names to skip entirely (case-insensitive)
+SKIP_DIRS = {
+    ".git", ".svn", ".hg",
+    ".venv", "venv", "env", ".env",
+    "__pycache__", ".ipy",
+    "bin", "obj",
+    "packages", ".nuget",
+    "node_modules",
+    ".vscode", ".idea",
+    "dist", "build",
+    ".github",
+}
+
+# File extensions to skip (binary / non-source / unnecessary)
+SKIP_EXTENSIONS = {
+    ".exe", ".dll", ".pdb", ".so", ".dylib", ".obj", ".o", ".a", ".lib",
+    ".pyc", ".pyd", ".pyo", ".class",
+    ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".ico", ".svg", ".webp",
+    ".mp3", ".mp4", ".wav", ".avi", ".mov", ".zip", ".tar", ".gz", ".rar", ".7z",
+    ".nupkg", ".snupkg",
+    ".lock", ".log", ".cache", ".tmp", ".temp",
+    ".pdf", ".docx", ".xlsx",
+}
+
+# Specific filenames to skip (exact match, case-insensitive)
+SKIP_FILENAMES = {
+    ".gitignore", ".gitattributes", "Thumbs.db", "DS_Store",
+    "project.assets.json", "project.nuget.cache", "nuget.config",
+    "packages.lock.json",
+}
+
+
+def should_skip_dir(dirname: str) -> bool:
+    lower = dirname.lower()
+    if lower in SKIP_DIRS:
+        return True
+    if lower.startswith("."):
+        return True
+    return False
+
+
+def should_skip_file(filename: str, filepath: str) -> bool:
+    lower = filename.lower()
+    if lower in SKIP_FILENAMES:
+        return True
+    _, ext = os.path.splitext(filename)
+    if ext.lower() in SKIP_EXTENSIONS:
+        return True
+    try:
+        if os.path.getsize(filepath) > MAX_FILE_SIZE:
+            return True
+    except OSError:
+        return True
+    return False
+
+
+def is_text_file(filepath: str) -> bool:
+    try:
+        with open(filepath, "rb") as f:
+            chunk = f.read(512)
+        if b"\x00" in chunk:
+            return False
+        chunk.decode("utf-8")
+        return True
+    except (UnicodeDecodeError, OSError):
+        return False
+
+
+def read_file_content(filepath: str) -> str:
+    try:
+        with open(filepath, "r", encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except Exception as e:
+        return f"<<<ERROR READING FILE: {e}>>>"
+
+def collect_tree(root_dir: str, output_file: str):
+    """Walk the directory tree and write hierarchy + code to output_file."""
+    file_count = 0
+    dir_count = 0
+    skipped_count = 0
+
+    with open(output_file, "w", encoding="utf-8") as out:
+        out.write("=" * 80 + "\n")
+        out.write("PERSISTENCE GRAPH - CODE COLLECTION REPORT\n")
+        out.write(f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
+        out.write(f"Root directory: {root_dir}\n")
+        out.write("=" * 80 + "\n\n")
+
+        # PART 1: Directory & File Hierarchy
+        out.write("-" * 80 + "\n")
+        out.write("PART 1: FOLDER & FILE HIERARCHY\n")
+        out.write("-" * 80 + "\n\n")
+
+        for dirpath, dirnames, filenames in os.walk(root_dir):
+            dirnames[:] = [d for d in dirnames if not should_skip_dir(d)]
+            dirnames.sort()
+            filenames.sort()
+
+            rel_path = os.path.relpath(dirpath, root_dir)
+            if rel_path == ".":
+                rel_path = "ROOT"
+
+            depth = rel_path.count(os.sep)
+            indent = "    " * depth
+
+            out.write(f"{indent}[DIR] {os.path.basename(dirpath) or rel_path}/\n")
+            dir_count += 1
+
+            for filename in filenames:
+                filepath = os.path.join(dirpath, filename)
+                if should_skip_file(filename, filepath):
+                    skipped_count += 1
+                    continue
+                out.write(f"{indent}    [FILE] {filename}\n")
+                file_count += 1
+
+        out.write(f"\nTotal directories: {dir_count}\n")
+        out.write(f"Total files (included): {file_count}\n")
+        out.write(f"Total files (skipped): {skipped_count}\n\n")
+
+        # PART 2: File Contents
+        out.write("-" * 80 + "\n")
+        out.write("PART 2: FILE CONTENTS\n")
+        out.write("-" * 80 + "\n\n")
+
+        content_count = 0
+        for dirpath, dirnames, filenames in os.walk(root_dir):
+            dirnames[:] = [d for d in dirnames if not should_skip_dir(d)]
+            dirnames.sort()
+            filenames.sort()
+
+            for filename in filenames:
+                filepath = os.path.join(dirpath, filename)
+                if should_skip_file(filename, filepath):
+                    continue
+                if not is_text_file(filepath):
+                    continue
+
+                rel_path = os.path.relpath(filepath, root_dir)
+
+                out.write("=" * 80 + "\n")
+                out.write(f"FILE: {rel_path}\n")
+                out.write(f"FULL PATH: {filepath}\n")
+                out.write("=" * 80 + "\n\n")
+
+                content = read_file_content(filepath)
+                out.write(content)
+                if not content.endswith("\n"):
+                    out.write("\n")
+                out.write("\n\n")
+                content_count += 1
+
+        out.write("-" * 80 + "\n")
+        out.write(f"END OF REPORT - {content_count} file(s) included.\n")
+        out.write("-" * 80 + "\n")
+
+    print(f"Done! Report written to: {output_file}")
+    print(f"Directories: {dir_count} | Files included: {file_count} | Files skipped: {skipped_count}")
+
+
+if __name__ == "__main__":
+    root = sys.argv[1] if len(sys.argv) > 1 else ROOT_DIR
+    output = sys.argv[2] if len(sys.argv) > 2 else OUTPUT_FILE
+
+    if not os.path.isdir(root):
+        print(f"Error: '{root}' is not a valid directory.")
+        sys.exit(1)
+
+    collect_tree(root, output)
+
+
+================================================================================
+FILE: collected_code.txt
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\collected_code.txt
+================================================================================
+
+
+
+================================================================================
+FILE: analysis\check_environment.py
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\analysis\check_environment.py
+================================================================================
+
+"""Stage 0 environment check: import the pinned igraph and report versions."""
+
+import igraph as ig
+
+
+def main() -> int:
+    print(f"python_igraph={ig.__version__}")
+    print(f"igraph_c_library={ig.__igraph_version__}")
+    print(f"leiden_available={hasattr(ig.Graph, 'community_leiden')}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+
+
+================================================================================
+FILE: analysis\requirements.lock.txt
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\analysis\requirements.lock.txt
+================================================================================
+
+igraph==0.11.9
+texttable==1.7.6
+
+
+================================================================================
+FILE: analysis\requirements.txt
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\analysis\requirements.txt
+================================================================================
+
+igraph==0.11.9
+
+
+================================================================================
+FILE: artifacts\dev\features\calls.jsonl
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\artifacts\dev\features\calls.jsonl
+================================================================================
+
+{
+  "SiteId": "site-0001",
+  "Caller": "Features|PersistenceGraph.Fixtures.Features.Widget",
+  "Target": "Features|PersistenceGraph.Fixtures.Features.Widget",
+  "Method": "Size",
+  "Dispatch": "instance",
+  "CallKind": "propset",
+  "File": "tests/Fixtures/Features/Constructors.cs",
+  "Span": "11:9-11:13",
+  "Line": 11
+}
+{
+  "SiteId": "site-0002",
+  "Caller": "Features|PersistenceGraph.Fixtures.Features.Factory",
+  "Target": "Features|PersistenceGraph.Fixtures.Features.Widget",
+  "Method": ".ctor",
+  "Dispatch": "instance",
+  "CallKind": "ctor",
+  "File": "tests/Fixtures/Features/Constructors.cs",
+  "Span": "21:16-21:28",
+  "Line": 21
+}
+{
+  "SiteId": "site-0003",
+  "Caller": "Features|PersistenceGraph.Fixtures.Features.Factory",
+  "Target": "Features|PersistenceGraph.Fixtures.Features.Widget",
+  "Method": ".ctor",
+  "Dispatch": "instance",
+  "CallKind": "ctor",
+  "File": "tests/Fixtures/Features/Constructors.cs",
+  "Span": "26:16-26:29",
+  "Line": 26
+}
+{
+  "SiteId": "site-0004",
+  "Caller": "Features|PersistenceGraph.Fixtures.Features.Meter",
+  "Target": "Features|PersistenceGraph.Fixtures.Features.Meter",
+  "Method": "Value",
+  "Dispatch": "instance",
+  "CallKind": "propget",
+  "File": "tests/Fixtures/Features/Properties.cs",
+  "Span": "7:27-7:32",
+  "Line": 7
+}
+{
+  "SiteId": "site-0005",
+  "Caller": "Features|PersistenceGraph.Fixtures.Features.Registry",
+  "Target": "Features|PersistenceGraph.Fixtures.Features.Meter",
+  "Method": "Value",
+  "Dispatch": "instance",
+  "CallKind": "propset",
+  "File": "tests/Fixtures/Features/Properties.cs",
+  "Span": "14:9-14:20",
+  "Line": 14
+}
+{
+  "SiteId": "site-0006",
+  "Caller": "Features|PersistenceGraph.Fixtures.Features.Registry",
+  "Target": "Features|PersistenceGraph.Fixtures.Features.Meter",
+  "Method": "Value",
+  "Dispatch": "instance",
+  "CallKind": "propget",
+  "File": "tests/Fixtures/Features/Properties.cs",
+  "Span": "15:9-15:20",
+  "Line": 15
+}
+{
+  "SiteId": "site-0007",
+  "Caller": "Features|PersistenceGraph.Fixtures.Features.Registry",
+  "Target": "Features|PersistenceGraph.Fixtures.Features.Meter",
+  "Method": "Value",
+  "Dispatch": "instance",
+  "CallKind": "propset",
+  "File": "tests/Fixtures/Features/Properties.cs",
+  "Span": "15:9-15:20",
+  "Line": 15
+}
+{
+  "SiteId": "site-0008",
+  "Caller": "Features|PersistenceGraph.Fixtures.Features.Registry",
+  "Target": "Features|PersistenceGraph.Fixtures.Features.Meter",
+  "Method": "Value",
+  "Dispatch": "instance",
+  "CallKind": "propget",
+  "File": "tests/Fixtures/Features/Properties.cs",
+  "Span": "16:20-16:31",
+  "Line": 16
+}
+{
+  "SiteId": "site-0009",
+  "Caller": "Features|PersistenceGraph.Fixtures.Features.Registry",
+  "Target": "Features|PersistenceGraph.Fixtures.Features.Meter",
+  "Method": "Doubled",
+  "Dispatch": "instance",
+  "CallKind": "propget",
+  "File": "tests/Fixtures/Features/Properties.cs",
+  "Span": "17:23-17:36",
+  "Line": 17
+}
+{
+  "SiteId": "site-0010",
+  "Caller": "Features|PersistenceGraph.Fixtures.Features.Solo",
+  "Target": "Features|PersistenceGraph.Fixtures.Features.Solo",
+  "Method": "B",
+  "Dispatch": "instance",
+  "CallKind": "invoke",
+  "File": "tests/Fixtures/Features/SelfExternal.cs",
+  "Span": "7:9-7:12",
+  "Line": 7
+}
+{
+  "SiteId": "site-0011",
+  "Caller": "Features|PersistenceGraph.Fixtures.Features.InvokerDerived",
+  "Target": "Features|PersistenceGraph.Fixtures.Features.VirtBase",
+  "Method": "M",
+  "Dispatch": "virtual",
+  "CallKind": "invoke",
+  "File": "tests/Fixtures/Features/Virtual.cs",
+  "Span": "21:9-21:20",
+  "Line": 21
+}
+{
+  "SiteId": "site-0012",
+  "Caller": "Features|PersistenceGraph.Fixtures.Features.Invoker",
+  "Target": "Features|PersistenceGraph.Fixtures.Features.VirtBase",
+  "Method": "M",
+  "Dispatch": "virtual",
+  "CallKind": "invoke",
+  "File": "tests/Fixtures/Features/Virtual.cs",
+  "Span": "29:9-29:19",
+  "Line": 29
+}
+
+
+================================================================================
+FILE: artifacts\dev\features\classes.jsonl
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\artifacts\dev\features\classes.jsonl
+================================================================================
+
+{
+  "ClassId": "Features|PersistenceGraph.Fixtures.Features.Factory",
+  "Project": "Features",
+  "Symbol": "PersistenceGraph.Fixtures.Features.Factory",
+  "Declarations": [
+    {
+      "File": "tests/Fixtures/Features/Constructors.cs",
+      "StartLine": 17,
+      "StartColumn": 1,
+      "EndLine": 28,
+      "EndColumn": 2
+    }
+  ]
+}
+{
+  "ClassId": "Features|PersistenceGraph.Fixtures.Features.Invoker",
+  "Project": "Features",
+  "Symbol": "PersistenceGraph.Fixtures.Features.Invoker",
+  "Declarations": [
+    {
+      "File": "tests/Fixtures/Features/Virtual.cs",
+      "StartLine": 25,
+      "StartColumn": 1,
+      "EndLine": 31,
+      "EndColumn": 2
+    }
+  ]
+}
+{
+  "ClassId": "Features|PersistenceGraph.Fixtures.Features.InvokerDerived",
+  "Project": "Features",
+  "Symbol": "PersistenceGraph.Fixtures.Features.InvokerDerived",
+  "Declarations": [
+    {
+      "File": "tests/Fixtures/Features/Virtual.cs",
+      "StartLine": 17,
+      "StartColumn": 1,
+      "EndLine": 23,
+      "EndColumn": 2
+    }
+  ]
+}
+{
+  "ClassId": "Features|PersistenceGraph.Fixtures.Features.Mailer",
+  "Project": "Features",
+  "Symbol": "PersistenceGraph.Fixtures.Features.Mailer",
+  "Declarations": [
+    {
+      "File": "tests/Fixtures/Features/Exclusions.cs",
+      "StartLine": 37,
+      "StartColumn": 1,
+      "EndLine": 50,
+      "EndColumn": 2
+    }
+  ]
+}
+{
+  "ClassId": "Features|PersistenceGraph.Fixtures.Features.Meter",
+  "Project": "Features",
+  "Symbol": "PersistenceGraph.Fixtures.Features.Meter",
+  "Declarations": [
+    {
+      "File": "tests/Fixtures/Features/Properties.cs",
+      "StartLine": 3,
+      "StartColumn": 1,
+      "EndLine": 8,
+      "EndColumn": 2
+    }
+  ]
+}
+{
+  "ClassId": "Features|PersistenceGraph.Fixtures.Features.Outside",
+  "Project": "Features",
+  "Symbol": "PersistenceGraph.Fixtures.Features.Outside",
+  "Declarations": [
+    {
+      "File": "tests/Fixtures/Features/SelfExternal.cs",
+      "StartLine": 15,
+      "StartColumn": 1,
+      "EndLine": 21,
+      "EndColumn": 2
+    }
+  ]
+}
+{
+  "ClassId": "Features|PersistenceGraph.Fixtures.Features.Registry",
+  "Project": "Features",
+  "Symbol": "PersistenceGraph.Fixtures.Features.Registry",
+  "Declarations": [
+    {
+      "File": "tests/Fixtures/Features/Properties.cs",
+      "StartLine": 10,
+      "StartColumn": 1,
+      "EndLine": 19,
+      "EndColumn": 2
+    }
+  ]
+}
+{
+  "ClassId": "Features|PersistenceGraph.Fixtures.Features.Solo",
+  "Project": "Features",
+  "Symbol": "PersistenceGraph.Fixtures.Features.Solo",
+  "Declarations": [
+    {
+      "File": "tests/Fixtures/Features/SelfExternal.cs",
+      "StartLine": 3,
+      "StartColumn": 1,
+      "EndLine": 13,
+      "EndColumn": 2
+    }
+  ]
+}
+{
+  "ClassId": "Features|PersistenceGraph.Fixtures.Features.VirtBase",
+  "Project": "Features",
+  "Symbol": "PersistenceGraph.Fixtures.Features.VirtBase",
+  "Declarations": [
+    {
+      "File": "tests/Fixtures/Features/Virtual.cs",
+      "StartLine": 3,
+      "StartColumn": 1,
+      "EndLine": 8,
+      "EndColumn": 2
+    }
+  ]
+}
+{
+  "ClassId": "Features|PersistenceGraph.Fixtures.Features.VirtDerived",
+  "Project": "Features",
+  "Symbol": "PersistenceGraph.Fixtures.Features.VirtDerived",
+  "Declarations": [
+    {
+      "File": "tests/Fixtures/Features/Virtual.cs",
+      "StartLine": 10,
+      "StartColumn": 1,
+      "EndLine": 15,
+      "EndColumn": 2
+    }
+  ]
+}
+{
+  "ClassId": "Features|PersistenceGraph.Fixtures.Features.Widget",
+  "Project": "Features",
+  "Symbol": "PersistenceGraph.Fixtures.Features.Widget",
+  "Declarations": [
+    {
+      "File": "tests/Fixtures/Features/Constructors.cs",
+      "StartLine": 3,
+      "StartColumn": 1,
+      "EndLine": 15,
+      "EndColumn": 2
+    }
+  ]
+}
+
+
+================================================================================
+FILE: artifacts\dev\features\manifest.json
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\artifacts\dev\features\manifest.json
+================================================================================
+
+{
+  "Case": "features",
+  "Commit": "0b170c8c976c99c9731849f6c832597a291f19e0",
+  "Licence": "MIT License",
+  "BuildRoot": "D:\\xps\\Documents\\Thesis\\PersistenceGraph",
+  "Versions": {
+    "dotnetRuntime": "10.0.13",
+    "roslyn": "5.13.0.0"
+  },
+  "Exclusions": [
+    "interface",
+    "recordStruct",
+    "testProject",
+    "generated",
+    "external",
+    "migrations",
+    "startupSeeding"
+  ],
+  "Counts": {
+    "productionClasses": 11,
+    "callSites": 12,
+    "unresolvedSites": 2,
+    "compileErrors": 0
+  },
+  "Notes": null
+}
+
+
+================================================================================
+FILE: artifacts\dev\features\unresolved.jsonl
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\artifacts\dev\features\unresolved.jsonl
+================================================================================
+
+{
+  "Location": "tests/Fixtures/Features/Exclusions.cs:48",
+  "Reason": "sender",
+  "Evidence": "PersistenceGraph.Fixtures.Features.ISender.Send(string) on PersistenceGraph.Fixtures.Features.ISender"
+}
+{
+  "Location": "tests/Fixtures/Features/SelfExternal.cs:19",
+  "Reason": "externalTarget",
+  "Evidence": "System.Console.WriteLine(string?) on System.Console"
+}
+
+
+================================================================================
+FILE: artifacts\dev\synthetic\calls.jsonl
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\artifacts\dev\synthetic\calls.jsonl
+================================================================================
+
+{
+  "SiteId": "site-0001",
+  "Caller": "Calls|PersistenceGraph.Fixtures.Calls.A",
+  "Target": "Calls|PersistenceGraph.Fixtures.Calls.B",
+  "Method": "One",
+  "Dispatch": "static",
+  "CallKind": "invoke",
+  "File": "tests/Fixtures/Calls/A.Part1.cs",
+  "Span": "7:9-7:16",
+  "Line": 7
+}
+{
+  "SiteId": "site-0002",
+  "Caller": "Calls|PersistenceGraph.Fixtures.Calls.A",
+  "Target": "Calls|PersistenceGraph.Fixtures.Calls.B",
+  "Method": "Two",
+  "Dispatch": "static",
+  "CallKind": "invoke",
+  "File": "tests/Fixtures/Calls/A.Part1.cs",
+  "Span": "8:9-8:16",
+  "Line": 8
+}
+{
+  "SiteId": "site-0003",
+  "Caller": "Calls|PersistenceGraph.Fixtures.Calls.B",
+  "Target": "Calls|PersistenceGraph.Fixtures.Calls.A",
+  "Method": "Delta",
+  "Dispatch": "static",
+  "CallKind": "invoke",
+  "File": "tests/Fixtures/Calls/B.cs",
+  "Span": "13:9-13:18",
+  "Line": 13
+}
+
+
+================================================================================
+FILE: artifacts\dev\synthetic\classes.jsonl
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\artifacts\dev\synthetic\classes.jsonl
+================================================================================
+
+{
+  "ClassId": "Calls|PersistenceGraph.Fixtures.Calls.A",
+  "Project": "Calls",
+  "Symbol": "PersistenceGraph.Fixtures.Calls.A",
+  "Declarations": [
+    {
+      "File": "tests/Fixtures/Calls/A.Part1.cs",
+      "StartLine": 3,
+      "StartColumn": 1,
+      "EndLine": 10,
+      "EndColumn": 2
+    },
+    {
+      "File": "tests/Fixtures/Calls/A.Part2.cs",
+      "StartLine": 3,
+      "StartColumn": 1,
+      "EndLine": 8,
+      "EndColumn": 2
+    }
+  ]
+}
+{
+  "ClassId": "Calls|PersistenceGraph.Fixtures.Calls.B",
+  "Project": "Calls",
+  "Symbol": "PersistenceGraph.Fixtures.Calls.B",
+  "Declarations": [
+    {
+      "File": "tests/Fixtures/Calls/B.cs",
+      "StartLine": 8,
+      "StartColumn": 1,
+      "EndLine": 23,
+      "EndColumn": 2
+    }
+  ]
+}
+{
+  "ClassId": "Calls|PersistenceGraph.Fixtures.Calls.C",
+  "Project": "Calls",
+  "Symbol": "PersistenceGraph.Fixtures.Calls.C",
+  "Declarations": [
+    {
+      "File": "tests/Fixtures/Calls/C.cs",
+      "StartLine": 3,
+      "StartColumn": 1,
+      "EndLine": 8,
+      "EndColumn": 2
+    }
+  ]
+}
+
+
+================================================================================
+FILE: artifacts\dev\synthetic\manifest.json
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\artifacts\dev\synthetic\manifest.json
+================================================================================
+
+{
+  "Case": "synthetic",
+  "Commit": "0b170c8c976c99c9731849f6c832597a291f19e0",
+  "Licence": "MIT License",
+  "BuildRoot": "D:\\xps\\Documents\\Thesis\\PersistenceGraph",
+  "Versions": {
+    "dotnetRuntime": "10.0.13",
+    "roslyn": "5.13.0.0"
+  },
+  "Exclusions": [
+    "interface",
+    "recordStruct",
+    "testProject",
+    "generated",
+    "external",
+    "migrations",
+    "startupSeeding"
+  ],
+  "Counts": {
+    "productionClasses": 3,
+    "callSites": 3,
+    "unresolvedSites": 1,
+    "compileErrors": 0
+  },
+  "Notes": null
+}
+
+
+================================================================================
+FILE: artifacts\dev\synthetic\unresolved.jsonl
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\artifacts\dev\synthetic\unresolved.jsonl
+================================================================================
+
+{
+  "Location": "tests/Fixtures/Calls/B.cs:12",
+  "Reason": "interface",
+  "Evidence": "PersistenceGraph.Fixtures.Calls.IFoo.Compute() on PersistenceGraph.Fixtures.Calls.IFoo"
+}
+
+
+================================================================================
+FILE: artifacts\dev\synthetic-sln\calls.jsonl
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\artifacts\dev\synthetic-sln\calls.jsonl
+================================================================================
+
+{
+  "SiteId": "site-0001",
+  "Caller": "Calls|PersistenceGraph.Fixtures.Calls.A",
+  "Target": "Calls|PersistenceGraph.Fixtures.Calls.B",
+  "Method": "One",
+  "Dispatch": "static",
+  "CallKind": "invoke",
+  "File": "tests/Fixtures/Calls/A.Part1.cs",
+  "Span": "7:9-7:16",
+  "Line": 7
+}
+{
+  "SiteId": "site-0002",
+  "Caller": "Calls|PersistenceGraph.Fixtures.Calls.A",
+  "Target": "Calls|PersistenceGraph.Fixtures.Calls.B",
+  "Method": "Two",
+  "Dispatch": "static",
+  "CallKind": "invoke",
+  "File": "tests/Fixtures/Calls/A.Part1.cs",
+  "Span": "8:9-8:16",
+  "Line": 8
+}
+{
+  "SiteId": "site-0003",
+  "Caller": "Calls|PersistenceGraph.Fixtures.Calls.B",
+  "Target": "Calls|PersistenceGraph.Fixtures.Calls.A",
+  "Method": "Delta",
+  "Dispatch": "static",
+  "CallKind": "invoke",
+  "File": "tests/Fixtures/Calls/B.cs",
+  "Span": "13:9-13:18",
+  "Line": 13
+}
+
+
+================================================================================
+FILE: artifacts\dev\synthetic-sln\classes.jsonl
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\artifacts\dev\synthetic-sln\classes.jsonl
+================================================================================
+
+{
+  "ClassId": "Calls|PersistenceGraph.Fixtures.Calls.A",
+  "Project": "Calls",
+  "Symbol": "PersistenceGraph.Fixtures.Calls.A",
+  "Declarations": [
+    {
+      "File": "tests/Fixtures/Calls/A.Part1.cs",
+      "StartLine": 3,
+      "StartColumn": 1,
+      "EndLine": 10,
+      "EndColumn": 2
+    },
+    {
+      "File": "tests/Fixtures/Calls/A.Part2.cs",
+      "StartLine": 3,
+      "StartColumn": 1,
+      "EndLine": 8,
+      "EndColumn": 2
+    }
+  ]
+}
+{
+  "ClassId": "Calls|PersistenceGraph.Fixtures.Calls.B",
+  "Project": "Calls",
+  "Symbol": "PersistenceGraph.Fixtures.Calls.B",
+  "Declarations": [
+    {
+      "File": "tests/Fixtures/Calls/B.cs",
+      "StartLine": 8,
+      "StartColumn": 1,
+      "EndLine": 23,
+      "EndColumn": 2
+    }
+  ]
+}
+{
+  "ClassId": "Calls|PersistenceGraph.Fixtures.Calls.C",
+  "Project": "Calls",
+  "Symbol": "PersistenceGraph.Fixtures.Calls.C",
+  "Declarations": [
+    {
+      "File": "tests/Fixtures/Calls/C.cs",
+      "StartLine": 3,
+      "StartColumn": 1,
+      "EndLine": 8,
+      "EndColumn": 2
+    }
+  ]
+}
+
+
+================================================================================
+FILE: artifacts\dev\synthetic-sln\manifest.json
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\artifacts\dev\synthetic-sln\manifest.json
+================================================================================
+
+{
+  "Case": "synthetic-sln",
+  "Commit": "0b170c8c976c99c9731849f6c832597a291f19e0",
+  "Licence": "MIT License",
+  "BuildRoot": "D:\\xps\\Documents\\Thesis\\PersistenceGraph",
+  "Versions": {
+    "dotnetRuntime": "10.0.13",
+    "roslyn": "5.13.0.0"
+  },
+  "Exclusions": [
+    "interface",
+    "recordStruct",
+    "testProject",
+    "generated",
+    "external",
+    "migrations",
+    "startupSeeding"
+  ],
+  "Counts": {
+    "productionClasses": 3,
+    "callSites": 3,
+    "unresolvedSites": 1,
+    "compileErrors": 0
+  },
+  "Notes": null
+}
+
+
+================================================================================
+FILE: artifacts\dev\synthetic-sln\unresolved.jsonl
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\artifacts\dev\synthetic-sln\unresolved.jsonl
+================================================================================
+
+{
+  "Location": "tests/Fixtures/Calls/B.cs:12",
+  "Reason": "interface",
+  "Evidence": "PersistenceGraph.Fixtures.Calls.IFoo.Compute() on PersistenceGraph.Fixtures.Calls.IFoo"
+}
+
+
+================================================================================
+FILE: src\PersistenceGraph.Cli\PersistenceGraph.Cli.csproj
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\src\PersistenceGraph.Cli\PersistenceGraph.Cli.csproj
+================================================================================
+
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>PersistenceGraph.Cli</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>PersistenceGraph.Cli</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Build.Framework" Version="18.7.1" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NET.StringTools" Version="18.7.1" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Build.Utilities.Core" Version="18.7.1" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PersistenceGraph.Core\PersistenceGraph.Core.csproj" />
+    <ProjectReference Include="..\PersistenceGraph.Extractor\PersistenceGraph.Extractor.csproj" />
+  </ItemGroup>
+
+</Project>
+
+
+================================================================================
+FILE: src\PersistenceGraph.Cli\Program.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\src\PersistenceGraph.Cli\Program.cs
+================================================================================
+
+using PersistenceGraph.Extractor;
+
+namespace PersistenceGraph.Cli;
+
+public static class Program
+{
+    public static async Task<int> Main(string[] args)
+    {
+        WorkspaceLoader.EnsureLocator();
+        if (args.Length == 0)
+        {
+            Console.Error.WriteLine("Usage: extract --project <csproj|sln> [--root <project>] --case <name> --out <dir>");
+            return 2;
+        }
+
+        if (args[0] != "extract")
+        {
+            Console.Error.WriteLine($"Unknown command '{args[0]}'. Expected 'extract'.");
+            return 2;
+        }
+
+        string? project = null, rootProject = null, caseName = null, outDir = null;
+        for (var i = 1; i < args.Length - 1; i += 2)
+        {
+            switch (args[i])
+            {
+                case "--project": project = args[i + 1]; break;
+                case "--root": rootProject = args[i + 1]; break;
+                case "--case": caseName = args[i + 1]; break;
+                case "--out": outDir = args[i + 1]; break;
+            }
+        }
+
+        if (project is null || caseName is null || outDir is null)
+        {
+            Console.Error.WriteLine("extract requires --project, --case and --out.");
+            return 2;
+        }
+
+        var commit = ReadCommit(project);
+        var service = new ExtractionService();
+        var result = await service.ExtractAsync(new ExtractionOptions
+        {
+            ProjectOrSolution = project,
+            RootProjectName = rootProject,
+            Case = caseName,
+            OutDirectory = outDir,
+            Commit = commit,
+        });
+
+        Console.WriteLine($"case={result.Manifest.Case} classes={result.Manifest.Counts["productionClasses"]} sites={result.Manifest.Counts["callSites"]} unresolved={result.Manifest.Counts["unresolvedSites"]} compileErrors={result.Manifest.Counts["compileErrors"]}");
+        foreach (var group in result.Unresolved.GroupBy(u => u.Reason).OrderBy(g => g.Key, StringComparer.Ordinal))
+        {
+            Console.WriteLine($"unresolved[{group.Key}]={group.Count()}");
+        }
+
+        return result.Manifest.Counts["compileErrors"] > 0 ? 1 : 0;
+    }
+
+    private static string? ReadCommit(string projectPath)
+    {
+        try
+        {
+            var root = ExtractionService.FindRoot(projectPath);
+            var info = new System.Diagnostics.ProcessStartInfo("git", "rev-parse HEAD")
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                WorkingDirectory = root,
+                UseShellExecute = false,
+            };
+            using var process = System.Diagnostics.Process.Start(info);
+            if (process is null) return null;
+            var output = process.StandardOutput.ReadToEnd().Trim();
+            process.WaitForExit(3000);
+            return process.ExitCode == 0 && output.Length > 0 ? output : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+}
+
+
+================================================================================
+FILE: src\PersistenceGraph.Core\CallSiteRecord.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\src\PersistenceGraph.Core\CallSiteRecord.cs
+================================================================================
+
+namespace PersistenceGraph.Core;
+
+/// <summary>One directed direct-call site record for calls.jsonl.</summary>
+public sealed record CallSiteRecord
+{
+    public required string SiteId { get; init; }
+
+    public required string Caller { get; init; }
+
+    public required string Target { get; init; }
+
+    public required string Method { get; init; }
+
+    public required string Dispatch { get; init; }
+
+    public required string CallKind { get; init; }
+
+    public required string File { get; init; }
+
+    public required string Span { get; init; }
+
+    public required int Line { get; init; }
+}
+
+
+================================================================================
+FILE: src\PersistenceGraph.Core\ClassId.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\src\PersistenceGraph.Core\ClassId.cs
+================================================================================
+
+using System.Text.RegularExpressions;
+
+namespace PersistenceGraph.Core;
+
+/// <summary>Stable identifier for a production class: project name plus fully qualified symbol.</summary>
+public sealed record ClassId
+{
+    private static readonly Regex ProjectPattern = new("^[A-Za-z0-9_.\\-]+$", RegexOptions.Compiled);
+
+    public ClassId(string project, string symbol)
+    {
+        if (string.IsNullOrWhiteSpace(project)) throw new ArgumentException("Project must be non-empty.", nameof(project));
+        if (!ProjectPattern.IsMatch(project)) throw new ArgumentException($"Project '{project}' contains invalid characters.", nameof(project));
+        if (string.IsNullOrWhiteSpace(symbol)) throw new ArgumentException("Symbol must be non-empty.", nameof(symbol));
+        Project = project;
+        Symbol = symbol;
+        Key = project + "|" + symbol;
+    }
+
+    public string Project { get; }
+
+    public string Symbol { get; }
+
+    public string Key { get; }
+
+    public override string ToString() => Key;
+
+    public static ClassId Parse(string key)
+    {
+        var parts = key.Split('|', 2);
+        if (parts.Length != 2) throw new ArgumentException($"ClassId '{key}' must be 'project|symbol'.", nameof(key));
+        return new ClassId(parts[0], parts[1]);
+    }
+}
+
+
+================================================================================
+FILE: src\PersistenceGraph.Core\ClassRecord.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\src\PersistenceGraph.Core\ClassRecord.cs
+================================================================================
+
+using System.Text.Json.Serialization;
+
+namespace PersistenceGraph.Core;
+
+/// <summary>One production class record for classes.jsonl.</summary>
+public sealed record ClassRecord
+{
+    public required string ClassId { get; init; }
+
+    public required string Project { get; init; }
+
+    public required string Symbol { get; init; }
+
+    public required List<DeclarationLocation> Declarations { get; init; } = new();
+
+    [JsonIgnore] public bool IsPartial => Declarations.Count > 1;
+}
+
+public sealed record DeclarationLocation
+{
+    public required string File { get; init; }
+
+    public required int StartLine { get; init; }
+
+    public required int StartColumn { get; init; }
+
+    public required int EndLine { get; init; }
+
+    public required int EndColumn { get; init; }
+}
+
+
+================================================================================
+FILE: src\PersistenceGraph.Core\Manifest.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\src\PersistenceGraph.Core\Manifest.cs
+================================================================================
+
+namespace PersistenceGraph.Core;
+
+/// <summary>manifest.json evidence record.</summary>
+public sealed record Manifest
+{
+    public required string Case { get; init; }
+
+    public string? Commit { get; init; }
+
+    public string? Licence { get; init; }
+
+    public required string BuildRoot { get; init; }
+
+    public required Dictionary<string, string> Versions { get; init; } = new();
+
+    public required List<string> Exclusions { get; init; } = new();
+
+    public required Dictionary<string, int> Counts { get; init; } = new();
+
+    public string? Notes { get; init; }
+}
+
+
+================================================================================
+FILE: src\PersistenceGraph.Core\PersistenceGraph.Core.csproj
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\src\PersistenceGraph.Core\PersistenceGraph.Core.csproj
+================================================================================
+
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>PersistenceGraph.Core</RootNamespace>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+</Project>
+
+
+================================================================================
+FILE: src\PersistenceGraph.Core\SiteId.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\src\PersistenceGraph.Core\SiteId.cs
+================================================================================
+
+using System.Text.RegularExpressions;
+
+namespace PersistenceGraph.Core;
+
+/// <summary>Stable site identifier of the form site-0001, ordered deterministically.</summary>
+public sealed record SiteId
+{
+    private static readonly Regex Pattern = new("^site-[0-9]{4,}$", RegexOptions.Compiled);
+
+    public SiteId(string value)
+    {
+        if (!Pattern.IsMatch(value)) throw new ArgumentException($"SiteId '{value}' must match site-0001.", nameof(value));
+        Value = value;
+    }
+
+    public string Value { get; }
+
+    public override string ToString() => Value;
+
+    public static SiteId Parse(string value) => new(value);
+}
+
+
+================================================================================
+FILE: src\PersistenceGraph.Core\SourceLocation.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\src\PersistenceGraph.Core\SourceLocation.cs
+================================================================================
+
+namespace PersistenceGraph.Core;
+
+/// <summary>A validated source location: relative file path plus 1-based line and column span.</summary>
+public sealed record SourceLocation
+{
+    public SourceLocation(string file, int startLine, int startColumn, int endLine, int endColumn)
+    {
+        if (string.IsNullOrWhiteSpace(file)) throw new ArgumentException("File must be non-empty.", nameof(file));
+        if (startLine < 1) throw new ArgumentException("startLine must be >= 1.", nameof(startLine));
+        if (startColumn < 1) throw new ArgumentException("startColumn must be >= 1.", nameof(startColumn));
+        if (endLine < startLine) throw new ArgumentException("endLine must be >= startLine.", nameof(endLine));
+        if (endLine == startLine && endColumn < startColumn) throw new ArgumentException("endColumn must be >= startColumn on the same line.", nameof(endColumn));
+        File = file.Replace('\\', '/');
+        StartLine = startLine;
+        StartColumn = startColumn;
+        EndLine = endLine;
+        EndColumn = endColumn;
+    }
+
+    public string File { get; }
+
+    public int StartLine { get; }
+
+    public int StartColumn { get; }
+
+    public int EndLine { get; }
+
+    public int EndColumn { get; }
+
+    public int Line => StartLine;
+
+    public override string ToString() => $"{File}:{StartLine}";
+}
+
+
+================================================================================
+FILE: src\PersistenceGraph.Core\UnresolvedRecord.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\src\PersistenceGraph.Core\UnresolvedRecord.cs
+================================================================================
+
+namespace PersistenceGraph.Core;
+
+/// <summary>One unresolved site record for unresolved.jsonl.</summary>
+public sealed record UnresolvedRecord
+{
+    public required string Location { get; init; }
+
+    public required string Reason { get; init; }
+
+    public required string Evidence { get; init; }
+}
+
+
+================================================================================
+FILE: src\PersistenceGraph.Extractor\CallSiteWalker.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\src\PersistenceGraph.Extractor\CallSiteWalker.cs
+================================================================================
+
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
+
+namespace PersistenceGraph.Extractor;
+
+public sealed record RawSite(
+    string File,
+    int StartLine,
+    int StartColumn,
+    int EndLine,
+    int EndColumn,
+    string Caller,
+    string Target,
+    string Method,
+    string Dispatch,
+    string CallKind);
+
+public sealed record UnresolvedSite(string File, int Line, int Column, string Reason, string Evidence);
+
+public sealed class CallSiteWalker
+{
+    private readonly Dictionary<string, ProductionClass> _classes;
+    private readonly ILookup<string, string> _classesBySymbol;
+    private readonly string _rootPath;
+    private readonly HashSet<string> _seen = new();
+    private readonly List<RawSite> _sites = new();
+    private readonly List<UnresolvedSite> _unresolved = new();
+    private readonly Stack<IAssignmentOperation> _assignmentStack = new();
+    private int _skipRead;
+
+    public CallSiteWalker(List<ProductionClass> classes, string rootPath)
+    {
+        _classes = classes.ToDictionary(c => c.ClassId);
+        _rootPath = rootPath;
+        _classesBySymbol = classes.ToLookup(c => ProductionClassScanner.SymbolName(c.Symbol), c => c.ClassId);
+    }
+
+    public IReadOnlyList<RawSite> Sites => _sites;
+
+    public IReadOnlyList<UnresolvedSite> Unresolved => _unresolved;
+
+    public void WalkClass(ProductionClass cls, Compilation compilation)
+    {
+        foreach (var member in cls.Symbol.GetMembers())
+        {
+            WalkMember(cls, member, compilation);
+            if (member is IPropertySymbol property)
+            {
+                if (property.GetMethod is not null) WalkMember(cls, property.GetMethod, compilation);
+                if (property.SetMethod is not null) WalkMember(cls, property.SetMethod, compilation);
+            }
+        }
+    }
+
+    private void WalkMember(ProductionClass cls, ISymbol member, Compilation compilation)
+    {
+        if (member is not IMethodSymbol method) return;
+        var allowed = method.MethodKind switch
+        {
+            MethodKind.Ordinary => true,
+            MethodKind.Constructor => true,
+            MethodKind.StaticConstructor => true,
+            MethodKind.Conversion => true,
+            MethodKind.UserDefinedOperator => true,
+            MethodKind.Destructor => true,
+            MethodKind.PropertyGet => true,
+            MethodKind.PropertySet => true,
+            _ => false,
+        };
+        if (!allowed) return;
+        foreach (var reference in method.DeclaringSyntaxReferences)
+        {
+            var syntax = reference.GetSyntax();
+            var tree = syntax.SyntaxTree;
+            var model = compilation.GetSemanticModel(tree);
+            IOperation? root = null;
+            if (syntax is BaseMethodDeclarationSyntax methodDecl)
+            {
+                root = methodDecl.Body is not null ? model.GetOperation(methodDecl.Body) : model.GetOperation(methodDecl);
+            }
+            else
+            {
+                root = model.GetOperation(syntax);
+            }
+
+            if (root is null) continue;
+            var visitor = new SiteVisitor(this, cls);
+            visitor.Visit(root);
+        }
+    }
+
+    private sealed class SiteVisitor : OperationWalker
+    {
+        private readonly CallSiteWalker _owner;
+        private readonly ProductionClass _caller;
+
+        public SiteVisitor(CallSiteWalker owner, ProductionClass caller)
+        {
+            _owner = owner;
+            _caller = caller;
+        }
+
+        public override void VisitInvocation(IInvocationOperation operation)
+        {
+            _owner.RecordInvocation(operation, _caller);
+            base.VisitInvocation(operation);
+        }
+
+        public override void VisitObjectCreation(IObjectCreationOperation operation)
+        {
+            _owner.RecordObjectCreation(operation, _caller);
+            base.VisitObjectCreation(operation);
+        }
+
+        public override void VisitPropertyReference(IPropertyReferenceOperation operation)
+        {
+            if (_owner._skipRead == 0 && !_owner.IsAssignmentTarget(operation))
+            {
+                _owner.RecordPropertyAccess(operation, _caller, read: true);
+            }
+
+            base.VisitPropertyReference(operation);
+        }
+
+        public override void VisitSimpleAssignment(ISimpleAssignmentOperation operation)
+        {
+            HandleTarget(operation);
+            _owner._assignmentStack.Push(operation);
+            try
+            {
+                base.VisitSimpleAssignment(operation);
+            }
+            finally
+            {
+                _owner._assignmentStack.Pop();
+            }
+        }
+
+        public override void VisitCompoundAssignment(ICompoundAssignmentOperation operation)
+        {
+            HandleTarget(operation);
+            _owner._assignmentStack.Push(operation);
+            try
+            {
+                base.VisitCompoundAssignment(operation);
+            }
+            finally
+            {
+                _owner._assignmentStack.Pop();
+            }
+        }
+
+        public override void VisitCoalesceAssignment(ICoalesceAssignmentOperation operation)
+        {
+            HandleTarget(operation);
+            _owner._assignmentStack.Push(operation);
+            try
+            {
+                base.VisitCoalesceAssignment(operation);
+            }
+            finally
+            {
+                _owner._assignmentStack.Pop();
+            }
+        }
+
+        public override void VisitDeconstructionAssignment(IDeconstructionAssignmentOperation operation)
+        {
+            HandleTarget(operation);
+            _owner._assignmentStack.Push(operation);
+            try
+            {
+                base.VisitDeconstructionAssignment(operation);
+            }
+            finally
+            {
+                _owner._assignmentStack.Pop();
+            }
+        }
+
+        private void HandleTarget(IAssignmentOperation operation)
+        {
+            if (operation.Target is IPropertyReferenceOperation propertyTarget)
+            {
+                _owner.RecordPropertyWrite(propertyTarget, _caller, operation is ICompoundAssignmentOperation || operation is ICoalesceAssignmentOperation);
+            }
+        }
+
+        public override void VisitIncrementOrDecrement(IIncrementOrDecrementOperation operation)
+        {
+            if (operation.Target is IPropertyReferenceOperation propertyTarget)
+            {
+                _owner.RecordPropertyAccess(propertyTarget, _caller, read: true);
+                _owner.RecordPropertyAccess(propertyTarget, _caller, read: false);
+                _owner._skipRead++;
+                try
+                {
+                    base.VisitIncrementOrDecrement(operation);
+                }
+                finally
+                {
+                    _owner._skipRead--;
+                }
+
+                return;
+            }
+
+            base.VisitIncrementOrDecrement(operation);
+        }
+    }
+
+    public bool IsAssignmentTarget(IPropertyReferenceOperation operation)
+    {
+        if (_assignmentStack.Count == 0) return false;
+        var top = _assignmentStack.Peek();
+        return ReferenceEquals(top.Target, operation);
+    }
+
+    private void Record(ProductionClass caller, string targetKey, string method, string dispatch, string callKind, SyntaxNode syntax)
+    {
+        var location = syntax.GetLocation();
+        if (!location.IsInSource) return;
+        var lineSpan = location.GetLineSpan();
+        var file = ProductionClassScanner.Relative(_rootPath, lineSpan.Path);
+        var startLine = lineSpan.StartLinePosition.Line + 1;
+        var startCol = lineSpan.StartLinePosition.Character + 1;
+        var endLine = lineSpan.EndLinePosition.Line + 1;
+        var endCol = lineSpan.EndLinePosition.Character + 1;
+        var key = $"{file}|{startLine}|{startCol}|{targetKey}|{callKind}";
+        if (!_seen.Add(key)) return;
+        _sites.Add(new RawSite(file, startLine, startCol, endLine, endCol, caller.ClassId, targetKey, method, dispatch, callKind));
+    }
+
+    private void RecordUnresolved(string reason, SyntaxNode syntax, string evidence)
+    {
+        var location = syntax.GetLocation();
+        if (!location.IsInSource) return;
+        var lineSpan = location.GetLineSpan();
+        var file = ProductionClassScanner.Relative(_rootPath, lineSpan.Path);
+        var line = lineSpan.StartLinePosition.Line + 1;
+        var col = lineSpan.StartLinePosition.Character + 1;
+        var key = $"{file}|{line}|{col}|{reason}";
+        if (!_seen.Add("U:" + key)) return;
+        _unresolved.Add(new UnresolvedSite(file, line, col, reason, evidence));
+    }
+
+    public void RecordInvocation(IInvocationOperation operation, ProductionClass caller)
+    {
+        var method = operation.TargetMethod;
+        if (method is null) return;
+        var containing = method.ContainingType;
+        if (containing is null) return;
+        if (containing.TypeKind == TypeKind.Interface)
+        {
+            var reason = method.Name == "Send" && containing.Name.Contains("Sender", StringComparison.OrdinalIgnoreCase)
+                ? "sender"
+                : "interface";
+            RecordUnresolved(reason, operation.Syntax, method.ToDisplayString() + " on " + containing.ToDisplayString());
+            return;
+        }
+
+        var root = DeclaredRoot(method);
+        var declaredContaining = root.ContainingType;
+        var targetKey = ClassKey(declaredContaining ?? containing);
+        if (targetKey is null || !_classes.ContainsKey(targetKey))
+        {
+            targetKey = ClassKey(containing);
+            if (targetKey is null || !_classes.ContainsKey(targetKey))
+            {
+                RecordUnresolved("externalTarget", operation.Syntax, method.ToDisplayString() + " on " + containing.ToDisplayString());
+                return;
+            }
+        }
+
+        Record(caller, targetKey, root.Name, DispatchOf(root), "invoke", operation.Syntax);
+    }
+
+    public void RecordObjectCreation(IObjectCreationOperation operation, ProductionClass caller)
+    {
+        var ctor = operation.Constructor;
+        if (ctor is null) return;
+        var containing = ctor.ContainingType;
+        if (containing is null) return;
+        if (containing.TypeKind == TypeKind.Interface)
+        {
+            RecordUnresolved("interface", operation.Syntax, ctor.ToDisplayString());
+            return;
+        }
+
+        var targetKey = ClassKey(containing);
+        if (targetKey is null || !_classes.ContainsKey(targetKey))
+        {
+            RecordUnresolved("externalTarget", operation.Syntax, ctor.ToDisplayString());
+            return;
+        }
+
+        Record(caller, targetKey, ".ctor", ctor.IsStatic ? "static" : "instance", "ctor", operation.Syntax);
+    }
+
+    public void RecordPropertyAccess(IPropertyReferenceOperation operation, ProductionClass caller, bool read)
+    {
+        var property = operation.Property;
+        if (property is null) return;
+        var containing = property.ContainingType;
+        if (containing is null) return;
+        if (containing.TypeKind == TypeKind.Interface)
+        {
+            RecordUnresolved("interface", operation.Syntax, property.ToDisplayString() + " on " + containing.ToDisplayString());
+            return;
+        }
+
+        var targetKey = ClassKey(containing);
+        if (targetKey is null || !_classes.ContainsKey(targetKey))
+        {
+            RecordUnresolved("externalTarget", operation.Syntax, property.ToDisplayString());
+            return;
+        }
+
+        var accessor = read ? property.GetMethod : property.SetMethod;
+        if (accessor is null) return;
+        var root = DeclaredRoot(accessor);
+        var declaredContaining = root.ContainingType;
+        var resolvedKey = ClassKey(declaredContaining ?? containing);
+        if (resolvedKey is null || !_classes.ContainsKey(resolvedKey)) resolvedKey = targetKey;
+        Record(caller, resolvedKey, property.Name, DispatchOf(root), read ? "propget" : "propset", operation.Syntax);
+    }
+
+    public void RecordPropertyWrite(IPropertyReferenceOperation operation, ProductionClass caller, bool compound)
+    {
+        RecordPropertyAccess(operation, caller, read: false);
+        if (compound) RecordPropertyAccess(operation, caller, read: true);
+    }
+
+    private string? ClassKey(INamedTypeSymbol type)
+    {
+        var orig = type.IsGenericType ? type.ConstructedFrom : type;
+        var symbol = ProductionClassScanner.SymbolName(orig);
+        var candidates = _classesBySymbol[symbol].OrderBy(k => k, StringComparer.Ordinal).ToList();
+        return candidates.Count == 0 ? null : candidates[0];
+    }
+
+    private static IMethodSymbol DeclaredRoot(IMethodSymbol method)
+    {
+        var current = method;
+        while (current.IsOverride && current.OverriddenMethod is not null) current = current.OverriddenMethod;
+        return current;
+    }
+
+    private static string DispatchOf(IMethodSymbol method) =>
+        method.IsStatic ? "static" : (method.IsVirtual || method.IsAbstract || method.IsOverride ? "virtual" : "instance");
+}
+
+
+================================================================================
+FILE: src\PersistenceGraph.Extractor\ExtractionService.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\src\PersistenceGraph.Extractor\ExtractionService.cs
+================================================================================
+
+using System.Text.Json;
+using Microsoft.CodeAnalysis;
+
+namespace PersistenceGraph.Extractor;
+
+public sealed class ExtractionOptions
+{
+    public required string ProjectOrSolution { get; init; }
+
+    public string? RootProjectName { get; init; }
+
+    public required string Case { get; init; }
+
+    public required string OutDirectory { get; init; }
+
+    public string? Commit { get; init; }
+}
+
+public sealed class ExtractionResult
+{
+    public required List<Core.ClassRecord> Classes { get; init; }
+
+    public required List<Core.CallSiteRecord> Sites { get; init; }
+
+    public required List<Core.UnresolvedRecord> Unresolved { get; init; }
+
+    public required Core.Manifest Manifest { get; init; }
+
+    public int CompileErrors { get; init; }
+}
+
+public sealed class ExtractionService
+{
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+
+    public async Task<ExtractionResult> ExtractAsync(ExtractionOptions options)
+    {
+        var loader = new WorkspaceLoader();
+        using var session = await loader.LoadAsync(options.ProjectOrSolution, options.RootProjectName);
+        var rootProject = session.Solution.GetProject(session.RootProjectId) ?? throw new InvalidOperationException("Root project missing.");
+        var rootPath = FindRoot(rootProject.FilePath!);
+        var scanner = new ProductionClassScanner();
+        var classes = scanner.Scan(session.Solution, session.RootProjectId, rootPath);
+        var walker = new CallSiteWalker(classes, rootPath);
+        var compilations = new Dictionary<ProjectId, Compilation>();
+        foreach (var cls in classes)
+        {
+            if (!compilations.TryGetValue(cls.Project.Id, out var compilation))
+            {
+                compilation = cls.Project.GetCompilationAsync().GetAwaiter().GetResult() ?? throw new InvalidOperationException("Compilation failed.");
+                compilations[cls.Project.Id] = compilation;
+            }
+
+            walker.WalkClass(cls, compilation);
+        }
+
+        var compileErrors = 0;
+        foreach (var pair in compilations) compileErrors += pair.Value.GetDiagnostics().Count(d => d.Severity == DiagnosticSeverity.Error);
+
+        var sites = OrderSites(walker.Sites);
+        var unresolved = walker.Unresolved.OrderBy(u => u.File, StringComparer.Ordinal).ThenBy(u => u.Line).ThenBy(u => u.Column).ThenBy(u => u.Reason, StringComparer.Ordinal).ToList();
+
+        var classRecords = classes.Select(c => new Core.ClassRecord
+        {
+            ClassId = c.ClassId,
+            Project = c.Project.Name,
+            Symbol = ProductionClassScanner.SymbolName(c.Symbol),
+            Declarations = c.Declarations.Select(d => new Core.DeclarationLocation
+            {
+                File = d.File, StartLine = d.StartLine, StartColumn = d.StartColumn, EndLine = d.EndLine, EndColumn = d.EndColumn,
+            }).ToList(),
+        }).ToList();
+
+        var siteRecords = sites.Select((s, i) => new Core.CallSiteRecord
+        {
+            SiteId = $"site-{(i + 1):0000}",
+            Caller = s.Caller,
+            Target = s.Target,
+            Method = s.Method,
+            Dispatch = s.Dispatch,
+            CallKind = s.CallKind,
+            File = s.File,
+            Span = $"{s.StartLine}:{s.StartColumn}-{s.EndLine}:{s.EndColumn}",
+            Line = s.StartLine,
+        }).ToList();
+
+        var unresolvedRecords = unresolved.Select(u => new Core.UnresolvedRecord
+        {
+            Location = $"{u.File}:{u.Line}",
+            Reason = u.Reason,
+            Evidence = u.Evidence,
+        }).ToList();
+
+        var manifest = new Core.Manifest
+        {
+            Case = options.Case,
+            Commit = options.Commit,
+            Licence = ReadLicence(rootPath),
+            BuildRoot = rootPath,
+            Versions = Versions(),
+            Exclusions = new List<string> { "interface", "recordStruct", "testProject", "generated", "external", "migrations", "startupSeeding" },
+            Counts = new Dictionary<string, int>
+            {
+                ["productionClasses"] = classRecords.Count,
+                ["callSites"] = siteRecords.Count,
+                ["unresolvedSites"] = unresolvedRecords.Count,
+                ["compileErrors"] = compileErrors,
+            },
+            Notes = compileErrors > 0 ? "incompleteBuild" : null,
+        };
+
+        Directory.CreateDirectory(options.OutDirectory);
+        WriteJsonl(Path.Combine(options.OutDirectory, "classes.jsonl"), classRecords);
+        WriteJsonl(Path.Combine(options.OutDirectory, "calls.jsonl"), siteRecords);
+        WriteJsonl(Path.Combine(options.OutDirectory, "unresolved.jsonl"), unresolvedRecords);
+        File.WriteAllText(Path.Combine(options.OutDirectory, "manifest.json"), JsonSerializer.Serialize(manifest, Json));
+
+        return new ExtractionResult { Classes = classRecords, Sites = siteRecords, Unresolved = unresolvedRecords, Manifest = manifest, CompileErrors = compileErrors };
+    }
+
+    private static List<RawSite> OrderSites(IReadOnlyList<RawSite> sites) =>
+        sites.OrderBy(s => s.File, StringComparer.Ordinal)
+            .ThenBy(s => s.StartLine).ThenBy(s => s.StartColumn)
+            .ThenBy(s => s.Caller, StringComparer.Ordinal).ThenBy(s => s.Target, StringComparer.Ordinal)
+            .ThenBy(s => s.CallKind, StringComparer.Ordinal).ThenBy(s => s.Method, StringComparer.Ordinal)
+            .ToList();
+
+    private static void WriteJsonl(string path, IEnumerable<object> records)
+    {
+        using var writer = new StreamWriter(path);
+        foreach (var record in records)
+        {
+            writer.WriteLine(JsonSerializer.Serialize(record, Json));
+        }
+    }
+
+    private static string? ReadLicence(string rootPath)
+    {
+        var candidate = Path.Combine(rootPath, "LICENSE");
+        return File.Exists(candidate) ? File.ReadLines(candidate).FirstOrDefault(l => !string.IsNullOrWhiteSpace(l))?.Trim() : null;
+    }
+
+    private static Dictionary<string, string> Versions()
+    {
+        var roslyn = typeof(Microsoft.CodeAnalysis.CSharp.CSharpCompilation).Assembly.GetName().Version?.ToString() ?? "unknown";
+        return new Dictionary<string, string>
+        {
+            ["dotnetRuntime"] = Environment.Version.ToString(),
+            ["roslyn"] = roslyn,
+        };
+    }
+
+    public static string FindRoot(string startPath)
+    {
+        var dir = new DirectoryInfo(Path.GetFullPath(Path.GetDirectoryName(startPath)!));
+        while (dir is not null)
+        {
+            if (Directory.Exists(Path.Combine(dir.FullName, ".git"))) return dir.FullName;
+            dir = dir.Parent;
+        }
+
+        return Path.GetDirectoryName(Path.GetFullPath(startPath))!;
+    }
+}
+
+
+================================================================================
+FILE: src\PersistenceGraph.Extractor\PersistenceGraph.Extractor.csproj
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\src\PersistenceGraph.Extractor\PersistenceGraph.Extractor.csproj
+================================================================================
+
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>PersistenceGraph.Extractor</RootNamespace>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Build.Framework" Version="18.7.1" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NET.StringTools" Version="18.7.1" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Build.Utilities.Core" Version="18.7.1" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Build.Locator" Version="1.11.2" />
+    <PackageReference Include="Microsoft.CodeAnalysis" Version="5.13.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.13.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" Version="5.13.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PersistenceGraph.Core\PersistenceGraph.Core.csproj" />
+  </ItemGroup>
+
+</Project>
+
+
+================================================================================
+FILE: src\PersistenceGraph.Extractor\ProductionClassScanner.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\src\PersistenceGraph.Extractor\ProductionClassScanner.cs
+================================================================================
+
+using System.Text.RegularExpressions;
+using Microsoft.CodeAnalysis;
+
+namespace PersistenceGraph.Extractor;
+
+public sealed record ProductionClass(string ClassId, INamedTypeSymbol Symbol, Project Project, IReadOnlyList<DeclarationLocation> Declarations);
+
+public sealed record DeclarationLocation(string File, int StartLine, int StartColumn, int EndLine, int EndColumn);
+
+/// <summary>
+/// Identifies production classes in the root project and its production project references.
+/// Excludes interfaces, record structs, test projects, generated code, external libraries, migrations and startup seeding.
+/// </summary>
+public sealed class ProductionClassScanner
+{
+    public const string ReasonInterface = "interface";
+    public const string ReasonRecordStruct = "recordStruct";
+    public const string ReasonTestProject = "testProject";
+    public const string ReasonGenerated = "generated";
+    public const string ReasonExternal = "external";
+    public const string ReasonMigrations = "migrations";
+    public const string ReasonStartupSeeding = "startupSeeding";
+
+    private static readonly Regex GeneratedFile = new("\\.(g|designer|generated)\\.cs$|\\.AssemblyAttributes\\.cs$|^AssemblyInfo\\.cs$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    public List<ProductionClass> Scan(Solution solution, ProjectId rootId, string rootPath)
+    {
+        var productionProjects = ProductionProjects(solution, rootId);
+        var classes = new List<ProductionClass>();
+        foreach (var project in productionProjects)
+        {
+            var compilation = project.GetCompilationAsync().GetAwaiter().GetResult();
+            if (compilation is null) continue;
+            foreach (var type in AllClassSymbols(compilation.GlobalNamespace))
+            {
+                if (type.TypeKind != TypeKind.Class) continue;
+                if (IsExcluded(type, project, rootPath, out _)) continue;
+                var declarations = DeclarationsOf(type, rootPath);
+                if (declarations.Count == 0) continue;
+                var classId = project.Name + "|" + SymbolName(type);
+                classes.Add(new ProductionClass(classId, type, project, declarations));
+            }
+        }
+
+        classes.Sort((a, b) => string.CompareOrdinal(a.ClassId, b.ClassId));
+        return classes;
+    }
+
+    public List<Project> ProductionProjects(Solution solution, ProjectId rootId)
+    {
+        var result = new List<Project>();
+        var seen = new HashSet<ProjectId>();
+        var queue = new Queue<ProjectId>();
+        queue.Enqueue(rootId);
+        while (queue.Count > 0)
+        {
+            var id = queue.Dequeue();
+            if (!seen.Add(id)) continue;
+            var project = solution.GetProject(id);
+            if (project is null) continue;
+            if (IsTestProject(project)) continue;
+            result.Add(project);
+            foreach (var pr in project.ProjectReferences)
+            {
+                if (pr.ProjectId != null) queue.Enqueue(pr.ProjectId);
+            }
+        }
+
+        result.Sort((a, b) => string.CompareOrdinal(a.Name, b.Name));
+        return result;
+    }
+
+    public bool IsTestProject(Project project) =>
+        project.Name.Contains("Tests", StringComparison.OrdinalIgnoreCase) ||
+        (project.FilePath is not null && File.ReadAllText(project.FilePath).Contains("Microsoft.NET.Test.Sdk", StringComparison.Ordinal));
+
+    private static IEnumerable<INamedTypeSymbol> AllClassSymbols(INamespaceSymbol ns)
+    {
+        foreach (var member in ns.GetMembers())
+        {
+            if (member is INamespaceSymbol child)
+            {
+                foreach (var t in AllClassSymbols(child)) yield return t;
+            }
+            else if (member is INamedTypeSymbol type)
+            {
+                yield return type;
+                foreach (var nested in Nested(type)) yield return nested;
+            }
+        }
+    }
+
+    private static IEnumerable<INamedTypeSymbol> Nested(INamedTypeSymbol type)
+    {
+        foreach (var member in type.GetMembers())
+        {
+            if (member is INamedTypeSymbol nested)
+            {
+                yield return nested;
+                foreach (var deeper in Nested(nested)) yield return deeper;
+            }
+        }
+    }
+
+    public bool IsExcluded(INamedTypeSymbol type, Project project, string rootPath, out string reason)
+    {
+        reason = ReasonInterface;
+        if (type.TypeKind == TypeKind.Interface) return true;
+        reason = ReasonRecordStruct;
+        if (type.IsRecord && type.TypeKind == TypeKind.Struct) return true;
+        reason = ReasonTestProject;
+        if (IsTestProject(project)) return true;
+        reason = ReasonGenerated;
+        if (HasGeneratedCode(type) || DeclarationsOf(type, rootPath).Any(d => GeneratedFile.IsMatch(Path.GetFileName(d.File)))) return true;
+        reason = ReasonExternal;
+        if (DeclarationsOf(type, rootPath).Count == 0) return true;
+        reason = ReasonMigrations;
+        if (IsMigration(type)) return true;
+        reason = ReasonStartupSeeding;
+        if (type.Name == "Startup" || type.Name == "Program") return true;
+        reason = "";
+        return false;
+    }
+
+    private static bool IsMigration(INamedTypeSymbol type)
+    {
+        var current = type.BaseType;
+        while (current is not null)
+        {
+            if (current.ToDisplayString().Contains("Microsoft.EntityFrameworkCore.Migrations.Migration")) return true;
+            current = current.BaseType;
+        }
+
+        return false;
+    }
+
+    private static bool HasGeneratedCode(INamedTypeSymbol type)
+    {
+        foreach (var attr in type.GetAttributes())
+        {
+            var name = attr.AttributeClass?.ToDisplayString() ?? "";
+            if (name.Contains("GeneratedCode") || name.Contains("DebuggerNonUserCode")) return true;
+        }
+
+        return false;
+    }
+
+    public static string SymbolName(INamedTypeSymbol type) => type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat.WithGlobalNamespaceStyle(SymbolDisplayGlobalNamespaceStyle.Omitted));
+
+    public IReadOnlyList<DeclarationLocation> DeclarationsOf(INamedTypeSymbol type, string rootPath)
+    {
+        var list = new List<DeclarationLocation>();
+        foreach (var reference in type.DeclaringSyntaxReferences)
+        {
+            var node = reference.GetSyntax();
+            var location = node.GetLocation();
+            if (!location.IsInSource) continue;
+            var lineSpan = location.GetLineSpan();
+            var file = Relative(rootPath, lineSpan.Path);
+            list.Add(new DeclarationLocation(file, lineSpan.StartLinePosition.Line + 1, lineSpan.StartLinePosition.Character + 1, lineSpan.EndLinePosition.Line + 1, lineSpan.EndLinePosition.Character + 1));
+        }
+
+        list.Sort((a, b) =>
+        {
+            var c = string.CompareOrdinal(a.File, b.File);
+            if (c != 0) return c;
+            return a.StartLine.CompareTo(b.StartLine);
+        });
+        return list;
+    }
+
+    public static string Relative(string rootPath, string path)
+    {
+        var root = Path.GetFullPath(rootPath).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var full = Path.GetFullPath(path);
+        return full.StartsWith(root, StringComparison.OrdinalIgnoreCase)
+            ? full.Substring(root.Length).Replace('\\', '/')
+            : full.Replace('\\', '/');
+    }
+}
+
+
+================================================================================
+FILE: src\PersistenceGraph.Extractor\WorkspaceLoader.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\src\PersistenceGraph.Extractor\WorkspaceLoader.cs
+================================================================================
+
+using Microsoft.Build.Locator;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.MSBuild;
+
+namespace PersistenceGraph.Extractor;
+
+/// <summary>An open MSBuild workspace together with the loaded solution and the selected root project.</summary>
+public sealed record WorkspaceSession : IDisposable
+{
+    public required MSBuildWorkspace Workspace { get; init; }
+
+    public required Solution Solution { get; init; }
+
+    public required ProjectId RootProjectId { get; init; }
+
+    public void Dispose() => Workspace.Dispose();
+}
+
+/// <summary>
+/// Loads an MSBuild project or solution through MSBuildWorkspace. MSBuildLocator must run before any MSBuild assembly
+/// is loaded, so RegisterDefaults is invoked from a single static entry point before the workspace is created.
+/// </summary>
+public sealed class WorkspaceLoader
+{
+    private static readonly object Gate = new();
+    private static bool _registered;
+
+    public static void EnsureLocator()
+    {
+        lock (Gate)
+        {
+            if (!_registered)
+            {
+                MSBuildLocator.RegisterDefaults();
+                _registered = true;
+            }
+        }
+    }
+
+    public async Task<WorkspaceSession> LoadAsync(string projectOrSolution, string? rootProjectName)
+    {
+        EnsureLocator();
+        var workspace = MSBuildWorkspace.Create();
+        workspace.SkipUnrecognizedProjects = false;
+        workspace.LoadMetadataForReferencedProjects = true;
+        Solution solution;
+        ProjectId rootId;
+        if (projectOrSolution.EndsWith(".sln", StringComparison.OrdinalIgnoreCase))
+        {
+            solution = await workspace.OpenSolutionAsync(projectOrSolution);
+            Project? root = null;
+            if (!string.IsNullOrWhiteSpace(rootProjectName))
+            {
+                root = solution.Projects.FirstOrDefault(p => string.Equals(p.Name, rootProjectName, StringComparison.OrdinalIgnoreCase))
+                    ?? solution.Projects.FirstOrDefault(p => p.FilePath?.EndsWith(rootProjectName, StringComparison.OrdinalIgnoreCase) == true);
+            }
+            root ??= solution.Projects.FirstOrDefault();
+            if (root is null) throw new InvalidOperationException("The solution contains no project.");
+            rootId = root.Id;
+        }
+        else
+        {
+            var project = await workspace.OpenProjectAsync(projectOrSolution);
+            solution = project.Solution;
+            rootId = project.Id;
+        }
+
+        return new WorkspaceSession { Workspace = workspace, Solution = solution, RootProjectId = rootId };
+    }
+}
+
+
+================================================================================
+FILE: tests\Fixtures\Calls\A.Part1.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\tests\Fixtures\Calls\A.Part1.cs
+================================================================================
+
+namespace PersistenceGraph.Fixtures.Calls;
+
+public static partial class A
+{
+    public static void Alpha()
+    {
+        B.One();
+        B.Two();
+    }
+}
+
+
+================================================================================
+FILE: tests\Fixtures\Calls\A.Part2.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\tests\Fixtures\Calls\A.Part2.cs
+================================================================================
+
+namespace PersistenceGraph.Fixtures.Calls;
+
+public static partial class A
+{
+    public static void Delta()
+    {
+    }
+}
+
+
+================================================================================
+FILE: tests\Fixtures\Calls\B.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\tests\Fixtures\Calls\B.cs
+================================================================================
+
+namespace PersistenceGraph.Fixtures.Calls;
+
+public interface IFoo
+{
+    void Compute();
+}
+
+public static class B
+{
+    public static void Gamma(IFoo foo)
+    {
+        foo.Compute();
+        A.Delta();
+    }
+
+    public static void One()
+    {
+    }
+
+    public static void Two()
+    {
+    }
+}
+
+
+================================================================================
+FILE: tests\Fixtures\Calls\C.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\tests\Fixtures\Calls\C.cs
+================================================================================
+
+namespace PersistenceGraph.Fixtures.Calls;
+
+public static class C
+{
+    public static void Nothing()
+    {
+    }
+}
+
+
+================================================================================
+FILE: tests\Fixtures\Calls\Calls.csproj
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\tests\Fixtures\Calls\Calls.csproj
+================================================================================
+
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>PersistenceGraph.Fixtures.Calls</RootNamespace>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+</Project>
+
+
+================================================================================
+FILE: tests\Fixtures\Calls\Calls.sln
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\tests\Fixtures\Calls\Calls.sln
+================================================================================
+
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Calls", "Calls.csproj", "{FDCC7152-4A9E-4FFC-83BE-D1E5DE212661}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Debug|x64 = Debug|x64
+		Debug|x86 = Debug|x86
+		Release|Any CPU = Release|Any CPU
+		Release|x64 = Release|x64
+		Release|x86 = Release|x86
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{FDCC7152-4A9E-4FFC-83BE-D1E5DE212661}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FDCC7152-4A9E-4FFC-83BE-D1E5DE212661}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FDCC7152-4A9E-4FFC-83BE-D1E5DE212661}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{FDCC7152-4A9E-4FFC-83BE-D1E5DE212661}.Debug|x64.Build.0 = Debug|Any CPU
+		{FDCC7152-4A9E-4FFC-83BE-D1E5DE212661}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{FDCC7152-4A9E-4FFC-83BE-D1E5DE212661}.Debug|x86.Build.0 = Debug|Any CPU
+		{FDCC7152-4A9E-4FFC-83BE-D1E5DE212661}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FDCC7152-4A9E-4FFC-83BE-D1E5DE212661}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FDCC7152-4A9E-4FFC-83BE-D1E5DE212661}.Release|x64.ActiveCfg = Release|Any CPU
+		{FDCC7152-4A9E-4FFC-83BE-D1E5DE212661}.Release|x64.Build.0 = Release|Any CPU
+		{FDCC7152-4A9E-4FFC-83BE-D1E5DE212661}.Release|x86.ActiveCfg = Release|Any CPU
+		{FDCC7152-4A9E-4FFC-83BE-D1E5DE212661}.Release|x86.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal
+
+
+================================================================================
+FILE: tests\Fixtures\Features\Constructors.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\tests\Fixtures\Features\Constructors.cs
+================================================================================
+
+namespace PersistenceGraph.Fixtures.Features;
+
+public class Widget
+{
+    public Widget()
+    {
+    }
+
+    public Widget(int size)
+    {
+        Size = size;
+    }
+
+    public int Size { get; set; }
+}
+
+public class Factory
+{
+    public Widget Make()
+    {
+        return new Widget();
+    }
+
+    public Widget MakeBig()
+    {
+        return new Widget(7);
+    }
+}
+
+
+================================================================================
+FILE: tests\Fixtures\Features\Exclusions.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\tests\Fixtures\Features\Exclusions.cs
+================================================================================
+
+namespace PersistenceGraph.Fixtures.Features;
+
+public interface IRepo
+{
+    int Count { get; }
+}
+
+public record struct RecordPoint(int X, int Y);
+
+[System.CodeDom.Compiler.GeneratedCode("Fixture", "1.0")]
+public class GeneratedHelper
+{
+    public static void Touch()
+    {
+    }
+}
+
+public class Startup
+{
+    public static void Boot()
+    {
+    }
+}
+
+public class Program
+{
+    public static void Seed()
+    {
+    }
+}
+
+public interface ISender
+{
+    void Send(string message);
+}
+
+public class Mailer
+{
+    private readonly ISender _sender;
+
+    public Mailer(ISender sender)
+    {
+        _sender = sender;
+    }
+
+    public void Go()
+    {
+        _sender.Send("hello");
+    }
+}
+
+
+================================================================================
+FILE: tests\Fixtures\Features\Features.csproj
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\tests\Fixtures\Features\Features.csproj
+================================================================================
+
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>PersistenceGraph.Fixtures.Features</RootNamespace>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+</Project>
+
+
+================================================================================
+FILE: tests\Fixtures\Features\Properties.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\tests\Fixtures\Features\Properties.cs
+================================================================================
+
+namespace PersistenceGraph.Fixtures.Features;
+
+public class Meter
+{
+    public int Value { get; set; }
+
+    public int Doubled => Value * 2;
+}
+
+public class Registry
+{
+    public void Use(Meter meter)
+    {
+        meter.Value = 3;
+        meter.Value += 4;
+        var read = meter.Value;
+        var doubled = meter.Doubled;
+    }
+}
+
+
+================================================================================
+FILE: tests\Fixtures\Features\SelfExternal.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\tests\Fixtures\Features\SelfExternal.cs
+================================================================================
+
+namespace PersistenceGraph.Fixtures.Features;
+
+public class Solo
+{
+    public void A()
+    {
+        B();
+    }
+
+    public void B()
+    {
+    }
+}
+
+public class Outside
+{
+    public void Log()
+    {
+        System.Console.WriteLine("note");
+    }
+}
+
+
+================================================================================
+FILE: tests\Fixtures\Features\Virtual.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\tests\Fixtures\Features\Virtual.cs
+================================================================================
+
+namespace PersistenceGraph.Fixtures.Features;
+
+public class VirtBase
+{
+    public virtual void M()
+    {
+    }
+}
+
+public class VirtDerived : VirtBase
+{
+    public override void M()
+    {
+    }
+}
+
+public class InvokerDerived
+{
+    public void Run(VirtDerived derived)
+    {
+        derived.M();
+    }
+}
+
+public class Invoker
+{
+    public void Run(VirtBase target)
+    {
+        target.M();
+    }
+}
+
+
+
+================================================================================
+FILE: tests\PersistenceGraph.Core.Tests\CoreRecordTests.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\tests\PersistenceGraph.Core.Tests\CoreRecordTests.cs
+================================================================================
+
+using PersistenceGraph.Core;
+using Xunit;
+
+namespace PersistenceGraph.Core.Tests;
+
+public class ClassIdTests
+{
+    [Fact]
+    public void ValidClassIdRoundTrips()
+    {
+        var id = new ClassId("Calls", "PersistenceGraph.Fixtures.Calls.A");
+        Assert.Equal("Calls|PersistenceGraph.Fixtures.Calls.A", id.Key);
+        Assert.Equal(id, ClassId.Parse(id.Key));
+    }
+
+    [Fact]
+    public void EmptyProjectThrows() => Assert.Throws<ArgumentException>(() => new ClassId("", "X"));
+
+    [Fact]
+    public void InvalidProjectCharactersThrow() => Assert.Throws<ArgumentException>(() => new ClassId("Call s", "X"));
+
+    [Fact]
+    public void EmptySymbolThrows() => Assert.Throws<ArgumentException>(() => new ClassId("Calls", " "));
+
+    [Fact]
+    public void ParseMalformedThrows() => Assert.Throws<ArgumentException>(() => ClassId.Parse("nopipe"));
+}
+
+public class SiteIdTests
+{
+    [Fact]
+    public void ValidSiteIdParses() => Assert.Equal("site-0001", new SiteId("site-0001").Value);
+
+    [Fact]
+    public void InvalidSiteIdThrows() => Assert.Throws<ArgumentException>(() => new SiteId("site1"));
+}
+
+public class SourceLocationTests
+{
+    [Fact]
+    public void ValidLocationConstructs() => new SourceLocation("a/b.cs", 1, 1, 2, 5);
+
+    [Fact]
+    public void EmptyFileThrows() => Assert.Throws<ArgumentException>(() => new SourceLocation(" ", 1, 1, 1, 1));
+
+    [Fact]
+    public void ZeroLineThrows() => Assert.Throws<ArgumentException>(() => new SourceLocation("a.cs", 0, 1, 1, 1));
+
+    [Fact]
+    public void EndBeforeStartThrows() => Assert.Throws<ArgumentException>(() => new SourceLocation("a.cs", 3, 1, 2, 1));
+
+    [Fact]
+    public void BackslashesNormalized() => Assert.Equal("a/b.cs", new SourceLocation(@"a\b.cs", 1, 1, 1, 1).File);
+}
+
+
+================================================================================
+FILE: tests\PersistenceGraph.Core.Tests\PersistenceGraph.Core.Tests.csproj
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\tests\PersistenceGraph.Core.Tests\PersistenceGraph.Core.Tests.csproj
+================================================================================
+
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>PersistenceGraph.Core.Tests</RootNamespace>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\PersistenceGraph.Core\PersistenceGraph.Core.csproj" />
+  </ItemGroup>
+
+</Project>
+
+
+================================================================================
+FILE: tests\PersistenceGraph.Extractor.Tests\CallsFixtureTests.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\tests\PersistenceGraph.Extractor.Tests\CallsFixtureTests.cs
+================================================================================
+
+using PersistenceGraph.Extractor;
+using Xunit;
+
+namespace PersistenceGraph.Extractor.Tests;
+
+public class CallsFixtureTests
+{
+    private static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "PersistenceGraph.sln"))) return dir.FullName;
+            dir = dir.Parent!;
+        }
+
+        throw new InvalidOperationException("Repository root not found.");
+    }
+
+    private static string CallsProject => Path.Combine(RepoRoot(), "tests", "Fixtures", "Calls", "Calls.csproj");
+
+    private static string CallsSolution => Path.Combine(RepoRoot(), "tests", "Fixtures", "Calls", "Calls.sln");
+
+    private static async Task<ExtractionResult> Extract(string project, string caseName, string? rootProjectName = null)
+    {
+        WorkspaceLoader.EnsureLocator();
+        var service = new ExtractionService();
+        var outDir = Path.Combine(Path.GetTempPath(), "pg-tests-" + Guid.NewGuid().ToString("N"));
+        return await service.ExtractAsync(new ExtractionOptions
+        {
+            ProjectOrSolution = project,
+            RootProjectName = rootProjectName,
+            Case = caseName,
+            OutDirectory = outDir,
+        });
+    }
+
+    private static string ClassName(string classId) => classId.Split('.').Last();
+
+    [Fact]
+    public async Task CallsPassFixtureShape()
+    {
+        var result = await Extract(CallsProject, "synthetic");
+        Assert.Equal(3, result.Manifest.Counts["productionClasses"]);
+        Assert.Equal(3, result.Manifest.Counts["callSites"]);
+        Assert.Equal(1, result.Manifest.Counts["unresolvedSites"]);
+        Assert.Equal(0, result.Manifest.Counts["compileErrors"]);
+
+        var names = result.Classes.Select(c => ClassName(c.ClassId)).OrderBy(n => n).ToList();
+        Assert.Equal(new List<string> { "A", "B", "C" }, names);
+
+        var a = result.Classes.Single(c => ClassName(c.ClassId) == "A");
+        Assert.Equal(2, a.Declarations.Count);
+        Assert.Contains(a.Declarations, d => d.File.EndsWith("A.Part1.cs"));
+        Assert.Contains(a.Declarations, d => d.File.EndsWith("A.Part2.cs"));
+
+        var sites = result.Sites;
+        Assert.Equal(3, sites.Count);
+        Assert.Equal(2, sites.Count(s => ClassName(s.Caller) == "A" && ClassName(s.Target) == "B"));
+        Assert.Equal(1, sites.Count(s => ClassName(s.Caller) == "B" && ClassName(s.Target) == "A"));
+        var unresolved = result.Unresolved;
+        Assert.Single(unresolved);
+        Assert.DoesNotContain(unresolved, u => u.Reason != "interface");
+        Assert.Equal("interface", unresolved[0].Reason);
+        Assert.Contains("IFoo.Compute", unresolved[0].Evidence);
+        Assert.Contains("B.cs:12", unresolved[0].Location);
+        Assert.DoesNotContain(sites, s => ClassName(s.Caller) == "C" || ClassName(s.Target) == "C");
+    }
+
+    [Fact]
+    public async Task CallsUnorderedEdgeRawWeightThree()
+    {
+        var result = await Extract(CallsProject, "synthetic");
+        var weight = result.Sites.Count(s =>
+        {
+            var caller = ClassName(s.Caller);
+            var target = ClassName(s.Target);
+            return (caller == "A" && target == "B") || (caller == "B" && target == "A");
+        });
+        Assert.Equal(3, weight);
+    }
+
+    [Fact]
+    public async Task CallsSolutionWithSelectedRootMatchesProjectRun()
+    {
+        var result = await Extract(CallsSolution, "synthetic-sln", "Calls");
+        Assert.Equal(3, result.Manifest.Counts["productionClasses"]);
+        Assert.Equal(3, result.Manifest.Counts["callSites"]);
+        Assert.Equal(1, result.Manifest.Counts["unresolvedSites"]);
+        Assert.Equal(0, result.Manifest.Counts["compileErrors"]);
+    }
+
+    [Fact]
+    public async Task CallsExportDeterministicAcrossRuns()
+    {
+        var first = await Extract(CallsProject, "synthetic");
+        var second = await Extract(CallsProject, "synthetic");
+        var a = string.Join("\n", first.Sites.Select(s => $"{s.SiteId}|{s.Caller}|{s.Target}|{s.Method}|{s.Dispatch}|{s.CallKind}|{s.File}|{s.Span}|{s.Line}"));
+        var b = string.Join("\n", second.Sites.Select(s => $"{s.SiteId}|{s.Caller}|{s.Target}|{s.Method}|{s.Dispatch}|{s.CallKind}|{s.File}|{s.Span}|{s.Line}"));
+        Assert.Equal(a, b);
+        Assert.Equal(first.Classes.Select(c => c.ClassId).ToList(), second.Classes.Select(c => c.ClassId).ToList());
+    }
+}
+
+
+================================================================================
+FILE: tests\PersistenceGraph.Extractor.Tests\FeaturesFixtureTests.cs
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\tests\PersistenceGraph.Extractor.Tests\FeaturesFixtureTests.cs
+================================================================================
+
+using PersistenceGraph.Extractor;
+using Xunit;
+
+namespace PersistenceGraph.Extractor.Tests;
+
+public class FeaturesFixtureTests
+{
+    private static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "PersistenceGraph.sln"))) return dir.FullName;
+            dir = dir.Parent!;
+        }
+
+        throw new InvalidOperationException("Repository root not found.");
+    }
+
+    private static string FeaturesProject => Path.Combine(RepoRoot(), "tests", "Fixtures", "Features", "Features.csproj");
+
+    private static async Task<ExtractionResult> Extract(string project, string caseName)
+    {
+        WorkspaceLoader.EnsureLocator();
+        var service = new ExtractionService();
+        var outDir = Path.Combine(Path.GetTempPath(), "pg-tests-" + Guid.NewGuid().ToString("N"));
+        return await service.ExtractAsync(new ExtractionOptions
+        {
+            ProjectOrSolution = project,
+            Case = caseName,
+            OutDirectory = outDir,
+        });
+    }
+
+    private static string ClassName(string classId) => classId.Split('.').Last();
+
+    [Fact]
+    public async Task CompoundAssignmentEmitsGetterAndSetter()
+    {
+        var result = await Extract(FeaturesProject, "features");
+        var compound = result.Sites.Where(s => s.File.EndsWith("Properties.cs") && s.Line == 15).ToList();
+        Assert.Equal(2, compound.Count);
+        Assert.Contains(compound, s => s.CallKind == "propget");
+        Assert.Contains(compound, s => s.CallKind == "propset");
+        Assert.All(compound, s => Assert.Equal("Value", s.Method));
+        Assert.All(compound, s => Assert.Equal("Meter", ClassName(s.Target)));
+    }
+
+    [Fact]
+    public async Task PropertyReadsEmitGetter()
+    {
+        var result = await Extract(FeaturesProject, "features");
+        var read = result.Sites.Single(s => s.File.EndsWith("Properties.cs") && s.Line == 16);
+        Assert.Equal("propget", read.CallKind);
+        Assert.Equal("Value", read.Method);
+    }
+
+    [Fact]
+    public async Task ExplicitConstructorsRecorded()
+    {
+        var result = await Extract(FeaturesProject, "features");
+        var ctors = result.Sites.Where(s => s.CallKind == "ctor").ToList();
+        Assert.Equal(2, ctors.Count);
+        Assert.All(ctors, s => Assert.Equal("Widget", ClassName(s.Target)));
+        Assert.All(ctors, s => Assert.Equal("Factory", ClassName(s.Caller)));
+    }
+
+    [Fact]
+    public async Task OverriddenCallUsesDeclaredVirtualTarget()
+    {
+        var result = await Extract(FeaturesProject, "features");
+        var site = result.Sites.Single(s => s.File.EndsWith("Virtual.cs") && ClassName(s.Caller) == "InvokerDerived");
+        Assert.Equal("VirtBase", ClassName(site.Target));
+        Assert.Equal("M", site.Method);
+        Assert.Equal("virtual", site.Dispatch);
+    }
+
+    [Fact]
+    public async Task SelfCallSitePreserved()
+    {
+        var result = await Extract(FeaturesProject, "features");
+        var self = result.Sites.Single(s => s.File.EndsWith("SelfExternal.cs") && s.Line == 7);
+        Assert.Equal("Solo", ClassName(self.Caller));
+        Assert.Equal("Solo", ClassName(self.Target));
+    }
+
+    [Fact]
+    public async Task ExclusionsLeaveProductionClassesOnly()
+    {
+        var result = await Extract(FeaturesProject, "features");
+        var names = result.Classes.Select(c => ClassName(c.ClassId)).ToList();
+        Assert.DoesNotContain("IRepo", names);
+        Assert.DoesNotContain("RecordPoint", names);
+        Assert.DoesNotContain("GeneratedHelper", names);
+        Assert.DoesNotContain("Startup", names);
+        Assert.DoesNotContain("Program", names);
+        Assert.Contains("Mailer", names);
+    }
+
+    [Fact]
+    public async Task SenderUnresolvedLoggedSeparately()
+    {
+        var result = await Extract(FeaturesProject, "features");
+        var sender = result.Unresolved.Where(u => u.Reason == "sender").ToList();
+        Assert.Single(sender);
+        Assert.Contains("Send", sender[0].Evidence);
+        var interfaceRows = result.Unresolved.Where(u => u.Reason == "interface").ToList();
+        Assert.Empty(interfaceRows);
+    }
+
+    [Fact]
+    public async Task ExternalTargetUnresolvedPreserved()
+    {
+        var result = await Extract(FeaturesProject, "features");
+        var external = result.Unresolved.Where(u => u.Reason == "externalTarget").ToList();
+        Assert.Single(external);
+        Assert.Contains("WriteLine", external[0].Evidence);
+        Assert.Contains("SelfExternal.cs", external[0].Location);
+    }
+}
+
+
+================================================================================
+FILE: tests\PersistenceGraph.Extractor.Tests\PersistenceGraph.Extractor.Tests.csproj
+FULL PATH: D:\xps\Documents\Thesis\PersistenceGraph\tests\PersistenceGraph.Extractor.Tests\PersistenceGraph.Extractor.Tests.csproj
+================================================================================
+
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>PersistenceGraph.Extractor.Tests</RootNamespace>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Build.Framework" Version="18.7.1" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NET.StringTools" Version="18.7.1" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Build.Utilities.Core" Version="18.7.1" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\PersistenceGraph.Core\PersistenceGraph.Core.csproj" />
+    <ProjectReference Include="..\..\src\PersistenceGraph.Extractor\PersistenceGraph.Extractor.csproj" />
+  </ItemGroup>
+
+</Project>
+
+
+--------------------------------------------------------------------------------
+END OF REPORT - 54 file(s) included.
+--------------------------------------------------------------------------------

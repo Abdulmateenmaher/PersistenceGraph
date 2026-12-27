@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using Microsoft.CodeAnalysis;
 
@@ -31,7 +32,11 @@ public sealed class ExtractionResult
 
 public sealed class ExtractionService
 {
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+    /// <summary>Compact JSON options for JSONL records: one complete JSON object per physical line.</summary>
+    private static readonly JsonSerializerOptions JsonL = new() { WriteIndented = false };
+
+    /// <summary>Indented JSON options for human-readable manifest.json.</summary>
+    private static readonly JsonSerializerOptions JsonPretty = new() { WriteIndented = true };
 
     public async Task<ExtractionResult> ExtractAsync(ExtractionOptions options)
     {
@@ -110,10 +115,17 @@ public sealed class ExtractionService
         };
 
         Directory.CreateDirectory(options.OutDirectory);
+        var files = Directory.GetFiles(options.OutDirectory);
+        if (files.Length > 0)
+        {
+            throw new InvalidOperationException(
+                $"Output directory '{options.OutDirectory}' is not empty. Refusing to overwrite previous research artifacts. " +
+                $"Use an empty or nonexistent output directory. Existing files: {string.Join(", ", files.Select(Path.GetFileName))}.");
+        }
         WriteJsonl(Path.Combine(options.OutDirectory, "classes.jsonl"), classRecords);
         WriteJsonl(Path.Combine(options.OutDirectory, "calls.jsonl"), siteRecords);
         WriteJsonl(Path.Combine(options.OutDirectory, "unresolved.jsonl"), unresolvedRecords);
-        File.WriteAllText(Path.Combine(options.OutDirectory, "manifest.json"), JsonSerializer.Serialize(manifest, Json));
+        File.WriteAllText(Path.Combine(options.OutDirectory, "manifest.json"), JsonSerializer.Serialize(manifest, JsonPretty));
 
         return new ExtractionResult { Classes = classRecords, Sites = siteRecords, Unresolved = unresolvedRecords, Manifest = manifest, CompileErrors = compileErrors };
     }
@@ -127,10 +139,10 @@ public sealed class ExtractionService
 
     private static void WriteJsonl(string path, IEnumerable<object> records)
     {
-        using var writer = new StreamWriter(path);
+        using var writer = new StreamWriter(path, append: false, new UTF8Encoding(false));
         foreach (var record in records)
         {
-            writer.WriteLine(JsonSerializer.Serialize(record, Json));
+            writer.WriteLine(JsonSerializer.Serialize(record, JsonL));
         }
     }
 

@@ -116,8 +116,6 @@ public sealed class ProductionClassScanner
         if (DeclarationsOf(type, rootPath).Count == 0) return true;
         reason = ReasonMigrations;
         if (IsMigration(type)) return true;
-        reason = ReasonStartupSeeding;
-        if (type.Name == "Startup" || type.Name == "Program") return true;
         reason = "";
         return false;
     }

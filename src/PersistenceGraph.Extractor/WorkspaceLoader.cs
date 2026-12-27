@@ -53,6 +53,10 @@ public sealed class WorkspaceLoader
             {
                 root = solution.Projects.FirstOrDefault(p => string.Equals(p.Name, rootProjectName, StringComparison.OrdinalIgnoreCase))
                     ?? solution.Projects.FirstOrDefault(p => p.FilePath?.EndsWith(rootProjectName, StringComparison.OrdinalIgnoreCase) == true);
+                if (root is null)
+                {
+                    throw new InvalidOperationException($"Root project '{rootProjectName}' was not found in the solution. Available projects: {string.Join(", ", solution.Projects.Select(p => p.Name))}.");
+                }
             }
             root ??= solution.Projects.FirstOrDefault();
             if (root is null) throw new InvalidOperationException("The solution contains no project.");

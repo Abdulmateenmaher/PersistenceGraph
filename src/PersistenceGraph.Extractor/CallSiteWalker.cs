@@ -21,7 +21,6 @@ public sealed record UnresolvedSite(string File, int Line, int Column, string Re
 public sealed class CallSiteWalker
 {
     private readonly Dictionary<string, ProductionClass> _classes;
-    private readonly ILookup<string, string> _classesBySymbol;
     private readonly string _rootPath;
     private readonly HashSet<string> _seen = new();
     private readonly List<RawSite> _sites = new();
@@ -33,7 +32,6 @@ public sealed class CallSiteWalker
     {
         _classes = classes.ToDictionary(c => c.ClassId);
         _rootPath = rootPath;
-        _classesBySymbol = classes.ToLookup(c => ProductionClassScanner.SymbolName(c.Symbol), c => c.ClassId);
     }
 
     public IReadOnlyList<RawSite> Sites => _sites;
@@ -260,20 +258,17 @@ public sealed class CallSiteWalker
             return;
         }
 
-        var root = DeclaredRoot(method);
-        var declaredContaining = root.ContainingType;
-        var targetKey = ClassKey(declaredContaining ?? containing);
-        if (targetKey is null || !_classes.ContainsKey(targetKey))
+        // Use the compile-time target resolved by Roslyn. Preserve the distinction
+        // between calls resolved to a base method and calls resolved to an overridden method.
+        var root = method;
+        var resolved = ResolveClass(containing);
+        if (resolved is null)
         {
-            targetKey = ClassKey(containing);
-            if (targetKey is null || !_classes.ContainsKey(targetKey))
-            {
-                RecordUnresolved("externalTarget", operation.Syntax, method.ToDisplayString() + " on " + containing.ToDisplayString());
-                return;
-            }
+            RecordUnresolved("externalTarget", operation.Syntax, method.ToDisplayString() + " on " + containing.ToDisplayString());
+            return;
         }
 
-        Record(caller, targetKey, root.Name, DispatchOf(root), "invoke", operation.Syntax);
+        Record(caller, resolved.ClassId, root.Name, DispatchOf(root), "invoke", operation.Syntax);
     }
 
     public void RecordObjectCreation(IObjectCreationOperation operation, ProductionClass caller)
@@ -288,14 +283,14 @@ public sealed class CallSiteWalker
             return;
         }
 
-        var targetKey = ClassKey(containing);
-        if (targetKey is null || !_classes.ContainsKey(targetKey))
+        var resolved = ResolveClass(containing);
+        if (resolved is null)
         {
             RecordUnresolved("externalTarget", operation.Syntax, ctor.ToDisplayString());
             return;
         }
 
-        Record(caller, targetKey, ".ctor", ctor.IsStatic ? "static" : "instance", "ctor", operation.Syntax);
+        Record(caller, resolved.ClassId, ".ctor", ctor.IsStatic ? "static" : "instance", "ctor", operation.Syntax);
     }
 
     public void RecordPropertyAccess(IPropertyReferenceOperation operation, ProductionClass caller, bool read)
@@ -310,20 +305,18 @@ public sealed class CallSiteWalker
             return;
         }
 
-        var targetKey = ClassKey(containing);
-        if (targetKey is null || !_classes.ContainsKey(targetKey))
+        var targetKey = ResolveClass(containing)?.ClassId;
+        if (targetKey is null)
         {
             RecordUnresolved("externalTarget", operation.Syntax, property.ToDisplayString());
             return;
         }
 
+        // Apply the same compile-time-target resolution to property accessors.
         var accessor = read ? property.GetMethod : property.SetMethod;
         if (accessor is null) return;
-        var root = DeclaredRoot(accessor);
-        var declaredContaining = root.ContainingType;
-        var resolvedKey = ClassKey(declaredContaining ?? containing);
-        if (resolvedKey is null || !_classes.ContainsKey(resolvedKey)) resolvedKey = targetKey;
-        Record(caller, resolvedKey, property.Name, DispatchOf(root), read ? "propget" : "propset", operation.Syntax);
+        var root = accessor;
+        Record(caller, targetKey, property.Name, DispatchOf(root), read ? "propget" : "propset", operation.Syntax);
     }
 
     public void RecordPropertyWrite(IPropertyReferenceOperation operation, ProductionClass caller, bool compound)
@@ -332,19 +325,32 @@ public sealed class CallSiteWalker
         if (compound) RecordPropertyAccess(operation, caller, read: true);
     }
 
-    private string? ClassKey(INamedTypeSymbol type)
+    /// <summary>
+    /// Resolves a type symbol to a production class using Roslyn symbol equality
+    /// (assembly identity + symbol identity), not just a qualified name string.
+    /// Returns null when the type is external or cannot be uniquely resolved.
+    /// </summary>
+    private ProductionClass? ResolveClass(INamedTypeSymbol type)
     {
+        // For generic types, use the generic type definition for class identity.
         var orig = type.IsGenericType ? type.ConstructedFrom : type;
-        var symbol = ProductionClassScanner.SymbolName(orig);
-        var candidates = _classesBySymbol[symbol].OrderBy(k => k, StringComparer.Ordinal).ToList();
-        return candidates.Count == 0 ? null : candidates[0];
-    }
 
-    private static IMethodSymbol DeclaredRoot(IMethodSymbol method)
-    {
-        var current = method;
-        while (current.IsOverride && current.OverriddenMethod is not null) current = current.OverriddenMethod;
-        return current;
+        ProductionClass? match = null;
+        foreach (var cls in _classes.Values)
+        {
+            var clsOrig = cls.Symbol.IsGenericType ? cls.Symbol.ConstructedFrom : cls.Symbol;
+            if (SymbolEqualityComparer.Default.Equals(clsOrig, orig))
+            {
+                if (match is not null)
+                {
+                    // Same symbol resolved to two different classes: ambiguous.
+                    return null;
+                }
+                match = cls;
+            }
+        }
+
+        return match;
     }
 
     private static string DispatchOf(IMethodSymbol method) =>

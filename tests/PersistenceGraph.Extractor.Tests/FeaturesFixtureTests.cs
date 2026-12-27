@@ -66,13 +66,21 @@ public class FeaturesFixtureTests
     }
 
     [Fact]
-    public async Task OverriddenCallUsesDeclaredVirtualTarget()
+    public async Task OverriddenCallUsesCompileTimeTarget()
     {
         var result = await Extract(FeaturesProject, "features");
-        var site = result.Sites.Single(s => s.File.EndsWith("Virtual.cs") && ClassName(s.Caller) == "InvokerDerived");
-        Assert.Equal("VirtBase", ClassName(site.Target));
-        Assert.Equal("M", site.Method);
-        Assert.Equal("virtual", site.Dispatch);
+
+        // InvokerDerived.Run(VirtDerived derived) calls derived.M() -> compile-time target is VirtDerived.M (override)
+        var derivedSite = result.Sites.Single(s => s.File.EndsWith("Virtual.cs") && ClassName(s.Caller) == "InvokerDerived");
+        Assert.Equal("VirtDerived", ClassName(derivedSite.Target));
+        Assert.Equal("M", derivedSite.Method);
+        Assert.Equal("virtual", derivedSite.Dispatch);
+
+        // Invoker.Run(VirtBase target) calls target.M() -> compile-time target is VirtBase.M (virtual base)
+        var baseSite = result.Sites.Single(s => s.File.EndsWith("Virtual.cs") && ClassName(s.Caller) == "Invoker");
+        Assert.Equal("VirtBase", ClassName(baseSite.Target));
+        Assert.Equal("M", baseSite.Method);
+        Assert.Equal("virtual", baseSite.Dispatch);
     }
 
     [Fact]
@@ -92,9 +100,18 @@ public class FeaturesFixtureTests
         Assert.DoesNotContain("IRepo", names);
         Assert.DoesNotContain("RecordPoint", names);
         Assert.DoesNotContain("GeneratedHelper", names);
-        Assert.DoesNotContain("Startup", names);
-        Assert.DoesNotContain("Program", names);
+        // Program and Startup are not excluded solely by name; they appear when they contain source declarations.
         Assert.Contains("Mailer", names);
+        Assert.Contains("Widget", names);
+        Assert.Contains("Factory", names);
+        Assert.Contains("Meter", names);
+        Assert.Contains("Registry", names);
+        Assert.Contains("Solo", names);
+        Assert.Contains("Outside", names);
+        Assert.Contains("VirtBase", names);
+        Assert.Contains("VirtDerived", names);
+        Assert.Contains("InvokerDerived", names);
+        Assert.Contains("Invoker", names);
     }
 
     [Fact]
