@@ -40,6 +40,8 @@ SKIP_DIRS = {
     ".github",
     "artifacts",           # generated extraction output
     "publish",             # publish output
+    "testresults",         # test runner output
+    "coverage",            # coverage reports
 }
 
 # File extensions to skip (binary / non-source / unnecessary)
@@ -84,7 +86,7 @@ def should_skip_dir(dirname: str) -> bool:
     return False
 
 
-def should_skip_file(filename: str, filepath: str) -> bool:
+def should_skip_file(filename: str, filepath: str, rel_path: str) -> bool:
     lower = filename.lower()
     if lower in SKIP_FILENAMES:
         return True
@@ -96,10 +98,14 @@ def should_skip_file(filename: str, filepath: str) -> bool:
     _, ext = os.path.splitext(filename)
     if ext.lower() in SKIP_EXTENSIONS:
         return True
-    # Skip files under personal/credential path patterns
-    rel_lower = filepath.lower().replace("\\", "/")
+    # Skip files under personal/credential-looking RELATIVE path segments.
+    # (The absolute path is never inspected: it would match the user's own home
+    # directory prefix and skip the whole tree, and it must not leak into output.)
+    rel_lower = rel_path.lower().replace("\\", "/").strip("/")
+    segments = rel_lower.split("/")
     for pattern in SKIP_PATH_PATTERNS:
-        if pattern.lower().replace("\\", "/") in rel_lower:
+        needle = pattern.lower().replace("\\", "/").strip("/")
+        if needle in segments or needle in rel_lower:
             return True
     try:
         if os.path.getsize(filepath) > MAX_FILE_SIZE:
@@ -138,7 +144,9 @@ def collect_tree(root_dir: str, output_file: str):
         out.write("=" * 80 + "\n")
         out.write("PERSISTENCE GRAPH - CODE COLLECTION REPORT\n")
         out.write(f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
-        out.write(f"Root directory: {root_dir}\n")
+        # NOTE: absolute machine paths are intentionally omitted from the report; the
+        # collected report is meant to be shared, so only repository-relative paths appear.
+        out.write("Root directory: (repository root)\n")
         out.write("=" * 80 + "\n\n")
 
         # PART 1: Directory & File Hierarchy
@@ -158,12 +166,14 @@ def collect_tree(root_dir: str, output_file: str):
             depth = rel_path.count(os.sep)
             indent = "    " * depth
 
-            out.write(f"{indent}[DIR] {os.path.basename(dirpath) or rel_path}/\n")
+            # Never print the absolute machine path (or even the checkout folder name).
+            display_name = rel_path if rel_path != "." else "ROOT"
+            out.write(f"{indent}[DIR] {display_name}/\n")
             dir_count += 1
 
             for filename in filenames:
                 filepath = os.path.join(dirpath, filename)
-                if should_skip_file(filename, filepath):
+                if should_skip_file(filename, filepath, os.path.relpath(filepath, root_dir)):
                     skipped_count += 1
                     continue
                 out.write(f"{indent}    [FILE] {filename}\n")
@@ -186,7 +196,7 @@ def collect_tree(root_dir: str, output_file: str):
 
             for filename in filenames:
                 filepath = os.path.join(dirpath, filename)
-                if should_skip_file(filename, filepath):
+                if should_skip_file(filename, filepath, os.path.relpath(filepath, root_dir)):
                     continue
                 if not is_text_file(filepath):
                     continue
@@ -195,7 +205,6 @@ def collect_tree(root_dir: str, output_file: str):
 
                 out.write("=" * 80 + "\n")
                 out.write(f"FILE: {rel_path}\n")
-                out.write(f"FULL PATH: {filepath}\n")
                 out.write("=" * 80 + "\n\n")
 
                 content = read_file_content(filepath)

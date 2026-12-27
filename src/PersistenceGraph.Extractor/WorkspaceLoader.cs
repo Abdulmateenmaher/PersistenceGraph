@@ -42,7 +42,10 @@ public sealed class WorkspaceLoader
         EnsureLocator();
         var workspace = MSBuildWorkspace.Create();
         workspace.SkipUnrecognizedProjects = false;
-        workspace.LoadMetadataForReferencedProjects = true;
+        // Referenced production projects must load as source projects (not compiled metadata) so that
+        // cross-project classes, DbContexts and entities resolve from source declarations. With
+        // metadata loading enabled, dependent projects would lose cross-project symbol resolution.
+        workspace.LoadMetadataForReferencedProjects = false;
         Solution solution;
         ProjectId rootId;
         if (projectOrSolution.EndsWith(".sln", StringComparison.OrdinalIgnoreCase))

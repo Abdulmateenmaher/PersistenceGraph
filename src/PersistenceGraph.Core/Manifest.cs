@@ -17,5 +17,8 @@ public sealed record Manifest
 
     public required Dictionary<string, int> Counts { get; init; } = new();
 
+    /// <summary>SHA-256 input hashes per scanned project (project name -> hex digest over its source files).</summary>
+    public Dictionary<string, string> InputHashes { get; init; } = new();
+
     public string? Notes { get; init; }
 }

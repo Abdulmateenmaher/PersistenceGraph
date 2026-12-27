@@ -54,6 +54,20 @@ public static class Program
             Console.WriteLine($"unresolved[{group.Key}]={group.Count()}");
         }
 
+        var operations = result.PersistenceOperations;
+        Console.WriteLine(
+            $"contexts={result.DiscoveredContexts.Count} entities={result.DiscoveredContexts.Sum(c => c.Entities.Count)} operations={operations.Count} " +
+            $"reads={operations.Count(o => o.Category == PersistenceGraph.Core.OperationCategory.Read && o.SupportStatus == PersistenceGraph.Core.OperationSupportStatus.Supported)} " +
+            $"writesA={operations.Count(o => o.Category == PersistenceGraph.Core.OperationCategory.WriteA && o.SupportStatus == PersistenceGraph.Core.OperationSupportStatus.Supported)} " +
+            $"writesB={operations.Count(o => o.Category == PersistenceGraph.Core.OperationCategory.WriteB && o.SupportStatus == PersistenceGraph.Core.OperationSupportStatus.Supported)} " +
+            $"unresolvedOps={operations.Count(o => o.Category == PersistenceGraph.Core.OperationCategory.Unresolved)} " +
+            $"unsupportedOps={operations.Count(o => o.Category == PersistenceGraph.Core.OperationCategory.Unsupported)} " +
+            $"writersE={result.WritersE.Count} writersT={result.WritersT.Count}");
+        foreach (var group in result.PersistenceDiagnostics.GroupBy(d => d.Reason).OrderBy(g => g.Key, StringComparer.Ordinal))
+        {
+            Console.WriteLine($"persistenceDiagnostic[{group.Key}]={group.Count()}");
+        }
+
         return result.Manifest.Counts["compileErrors"] > 0 ? 1 : 0;
     }
 

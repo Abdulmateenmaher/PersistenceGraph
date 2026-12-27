@@ -48,6 +48,32 @@ public sealed class CallSiteWalker
                 if (property.GetMethod is not null) WalkMember(cls, property.GetMethod, compilation);
                 if (property.SetMethod is not null) WalkMember(cls, property.SetMethod, compilation);
             }
+
+            WalkInitializer(cls, member, compilation);
+        }
+    }
+
+    /// <summary>
+    /// Walks field and auto-property initializer expressions, which run as part of construction.
+    /// Previously these sites were missed entirely.
+    /// </summary>
+    private void WalkInitializer(ProductionClass cls, ISymbol member, Compilation compilation)
+    {
+        foreach (var reference in member.DeclaringSyntaxReferences)
+        {
+            var syntax = reference.GetSyntax();
+            ExpressionSyntax? expression = syntax switch
+            {
+                VariableDeclaratorSyntax declarator => declarator.Initializer?.Value,
+                PropertyDeclarationSyntax propertyDeclaration => propertyDeclaration.Initializer?.Value,
+                _ => null,
+            };
+            if (expression is null) continue;
+            var model = compilation.GetSemanticModel(expression.SyntaxTree);
+            var root = model.GetOperation(expression);
+            if (root is null) continue;
+            var visitor = new SiteVisitor(this, cls);
+            visitor.Visit(root);
         }
     }
 
@@ -75,16 +101,37 @@ public sealed class CallSiteWalker
             IOperation? root = null;
             if (syntax is BaseMethodDeclarationSyntax methodDecl)
             {
-                root = methodDecl.Body is not null ? model.GetOperation(methodDecl.Body) : model.GetOperation(methodDecl);
+                root = methodDecl.Body is not null
+                    ? model.GetOperation(methodDecl.Body)
+                    : methodDecl.ExpressionBody is not null
+                        ? model.GetOperation(methodDecl.ExpressionBody.Expression)
+                        : model.GetOperation(methodDecl);
+            }
+            else if (syntax is AccessorDeclarationSyntax accessor && accessor.ExpressionBody is not null)
+            {
+                root = model.GetOperation(accessor.ExpressionBody.Expression);
             }
             else
             {
                 root = model.GetOperation(syntax);
             }
 
-            if (root is null) continue;
-            var visitor = new SiteVisitor(this, cls);
-            visitor.Visit(root);
+            if (root is not null)
+            {
+                var visitor = new SiteVisitor(this, cls);
+                visitor.Visit(root);
+            }
+
+            // Constructor initializer (: this(...) / : base(...)) invocations live outside the body.
+            if (syntax is ConstructorDeclarationSyntax constructor && constructor.Initializer is not null)
+            {
+                var initializerRoot = model.GetOperation(constructor.Initializer);
+                if (initializerRoot is not null)
+                {
+                    var initializerVisitor = new SiteVisitor(this, cls);
+                    initializerVisitor.Visit(initializerRoot);
+                }
+            }
         }
     }
 
@@ -328,7 +375,11 @@ public sealed class CallSiteWalker
     /// <summary>
     /// Resolves a type symbol to a production class using Roslyn symbol equality
     /// (assembly identity + symbol identity), not just a qualified name string.
-    /// Returns null when the type is external or cannot be uniquely resolved.
+    /// Symbols from different compilations (a source symbol in the owning project versus a
+    /// metadata symbol in a referencing project) never compare equal, so when no exact symbol
+    /// match exists we fall back to a unique match by fully qualified name + assembly name.
+    /// Returns null when the type is external or cannot be uniquely resolved (ambiguous
+    /// matches are unresolved, never guessed).
     /// </summary>
     private ProductionClass? ResolveClass(INamedTypeSymbol type)
     {
@@ -344,6 +395,26 @@ public sealed class CallSiteWalker
                 if (match is not null)
                 {
                     // Same symbol resolved to two different classes: ambiguous.
+                    return null;
+                }
+                match = cls;
+            }
+        }
+
+        if (match is not null) return match;
+
+        // Cross-compilation fallback: unique fully-qualified name + assembly match.
+        var targetName = ProductionClassScanner.SymbolName(orig);
+        var targetAssembly = orig.ContainingAssembly?.Name ?? "";
+        foreach (var cls in _classes.Values)
+        {
+            var clsOrig = cls.Symbol.IsGenericType ? cls.Symbol.ConstructedFrom : cls.Symbol;
+            if (string.Equals(ProductionClassScanner.SymbolName(clsOrig), targetName, StringComparison.Ordinal)
+                && string.Equals(clsOrig.ContainingAssembly?.Name ?? "", targetAssembly, StringComparison.Ordinal))
+            {
+                if (match is not null)
+                {
+                    // Ambiguous name+assembly match across projects: unresolved.
                     return null;
                 }
                 match = cls;
