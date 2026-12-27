@@ -11,7 +11,6 @@ public sealed record EntityId
     {
         ContextId = contextId ?? throw new ArgumentNullException(nameof(contextId));
         if (string.IsNullOrWhiteSpace(entityType)) throw new ArgumentException("Entity type must be non-empty.", nameof(entityType));
-        ContextId = contextId;
         EntityType = entityType;
         Key = contextId.Key + "|" + entityType;
     }

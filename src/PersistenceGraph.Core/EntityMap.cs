@@ -18,9 +18,10 @@ public sealed record EntityMap
 public enum OperationCategory
 {
     Read,
-    WriteA,      // explicit write (Add, Update, Remove, etc.)
-    WriteB,      // tracked modification (property change + SaveChanges)
-    Unresolved,  // uncertain evidence
+    WriteA,       // explicit write (Add, Update, Remove, ExecuteUpdate, etc.)
+    WriteB,       // tracked modification (property change + SaveChanges)
+    Unresolved,   // Category U: uncertain evidence, never counted as a confirmed write
+    Unsupported,  // confirmed database operation outside the supported families (e.g. raw SQL)
 }
 
 /// <summary>The support status of a persistence operation.</summary>
@@ -38,16 +39,24 @@ public enum ExtractionRule
     T,
 }
 
-/// <summary>Tracking evidence for a Category B (tracked) write.</summary>
+/// <summary>Tracking evidence for a Category B (tracked) write episode, or for an unresolved tracked-modification attempt.</summary>
 public sealed record TrackingEvidence
 {
-    public required string RetrievalSite { get; init; }   // where the tracked entity was retrieved
+    /// <summary>Stable evidence identifier (track-0001, ...), assigned deterministically at export time.</summary>
+    public required string Key { get; init; }             // assigned by the extractor after deterministic ordering
+
+    public required string RetrievalSite { get; init; }   // where the tracked entity was retrieved ("file:start-end")
+    public required SourceLocation RetrievalLocation { get; init; }
     public required string LocalInstance { get; init; }   // variable/parameter holding the tracked instance
+    public required string EntityId { get; init; }        // mapped entity of the tracked instance ("" when unknown)
+    public required string ContextId { get; init; }       // context of the tracked retrieval ("" when unknown)
     public required IReadOnlyList<string> ModifiedProperties { get; init; } = new List<string>();
-    public required string SaveSite { get; init; }        // where SaveChanges/SaveChangesAsync was called
+    public IReadOnlyList<SourceLocation> ModificationLocations { get; init; } = new List<SourceLocation>();
+    public required string SaveSite { get; init; }        // where SaveChanges/SaveChangesAsync was called ("file:start-end"; "" when no save exists)
     public required SourceLocation SaveLocation { get; init; }
     public required bool SameContext { get; init; }
     public required bool FeasiblePath { get; init; }
+    public string? UnresolvedReason { get; init; }        // set for Category U tracked-modification episodes
     public IReadOnlyList<string> SupportingEvidence { get; init; } = new List<string>();
 }
 
@@ -68,8 +77,14 @@ public sealed record PersistenceOperation
     public required OperationSupportStatus SupportStatus { get; init; }
     public string? TrackingEvidenceKey { get; init; }        // references tracking-evidence.jsonl
     public string? SaveEvidence { get; init; }
-    public required string ResolutionStatus { get; init; }   // Resolved, Unresolved, Ambiguous
+    public required string ResolutionStatus { get; init; }   // Resolved, Unresolved, Ambiguous, Unsupported
     public string? DiagnosticReason { get; init; }
+
+    /// <summary>
+    /// All supporting source locations for this operation. For a Category B episode this contains every
+    /// property-modification site grouped into the episode; for other operations it is empty.
+    /// </summary>
+    public IReadOnlyList<SourceLocation> EvidenceLocations { get; init; } = new List<SourceLocation>();
 }
 
 /// <summary>Writer identity: class identity + entity identity.</summary>
