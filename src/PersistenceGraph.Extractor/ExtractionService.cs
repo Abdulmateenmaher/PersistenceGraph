@@ -104,6 +104,18 @@ public sealed class ExtractionService
         // ---- Stage 2: EF Core persistence extraction ------------------------------
         var contexts = DiscoverContexts(productionProjects, compilations, rootPath);
         var persistence = RunPersistenceAnalysis(classes, compilations, contexts, rootPath);
+        var uncertainDiagnostics = contexts.SelectMany(c => c.UncertainMappings)
+            .Distinct(StringComparer.Ordinal)
+            .Select(uncertain => new ExtractionDiagnostic
+            {
+                Severity = "Warning",
+                Message = $"Uncertain EF Core mapping configuration: {uncertain}",
+                File = "",
+                Line = 0,
+                Reason = "uncertainMapping",
+                Evidence = uncertain,
+            })
+            .ToList();
         var operations = persistence.Operations.ToList();
         var inventories = BuildInventories(operations);
         var summaries = BuildSummaries(ExtractionRule.E, contexts, operations, inventories.AccessesE.Count, inventories.WritersE.Count,
@@ -224,7 +236,7 @@ public sealed class ExtractionService
             }));
         WriteJsonl(Path.Combine(options.OutDirectory, "operations.jsonl"), operations);
         WriteJsonl(Path.Combine(options.OutDirectory, "tracking-evidence.jsonl"), persistence.Evidence);
-        WriteJsonl(Path.Combine(options.OutDirectory, "persistence-diagnostics.jsonl"), persistence.Diagnostics);
+        WriteJsonl(Path.Combine(options.OutDirectory, "persistence-diagnostics.jsonl"), persistence.Diagnostics.Concat(uncertainDiagnostics));
 
         WriteAccessCsv(Path.Combine(options.OutDirectory, "accesses-E.csv"), ExtractionRule.E, inventories.AccessesE, operations);
         WriteAccessCsv(Path.Combine(options.OutDirectory, "accesses-T.csv"), ExtractionRule.T, inventories.AccessesT, operations);
@@ -302,7 +314,7 @@ public sealed class ExtractionService
     /// declared methods and constructors, property accessors, and expression-bodied members.
     /// Field/property initializers are not persistence-analyzed (documented limitation).
     /// </summary>
-    private static IEnumerable<(IMethodSymbol Method, SemanticModel Model, Microsoft.CodeAnalysis.Operations.IOperation Root)> MethodRoots(
+    private static IEnumerable<(IMethodSymbol Method, SemanticModel Model, IOperation Root)> MethodRoots(
         ProductionClass cls, Compilation compilation)
     {
         var methods = new List<IMethodSymbol>();
@@ -336,11 +348,14 @@ public sealed class ExtractionService
             {
                 var syntax = reference.GetSyntax();
                 var model = compilation.GetSemanticModel(syntax.SyntaxTree);
-                Microsoft.CodeAnalysis.Operations.IOperation? root = syntax switch
+                IOperation? root = syntax switch
                 {
-                    BaseMethodDeclarationSyntax methodDecl when methodDecl.Body is not null => model.GetOperation(methodDecl.Body),
-                    BaseMethodDeclarationSyntax methodDecl when methodDecl.ExpressionBody is not null => model.GetOperation(methodDecl.ExpressionBody.Expression),
-                    AccessorDeclarationSyntax accessor when accessor.ExpressionBody is not null => model.GetOperation(accessor.ExpressionBody.Expression),
+                    // Valid operation roots: method bodies, constructors, accessors and the other
+                    // supported operations. GetOperation on the declaration returns the parentless
+                    // operation root (MethodBodyOperation / ConstructorBodyOperation) that
+                    // ControlFlowGraph.Create accepts; the bare body block carries a parent.
+                    BaseMethodDeclarationSyntax => model.GetOperation(syntax),
+                    AccessorDeclarationSyntax => model.GetOperation(syntax),
                     _ => model.GetOperation(syntax),
                 };
                 if (root is not null) yield return (method, model, root);

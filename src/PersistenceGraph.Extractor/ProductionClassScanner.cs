@@ -34,6 +34,9 @@ public sealed class ProductionClassScanner
             foreach (var type in AllClassSymbols(compilation.GlobalNamespace))
             {
                 if (type.TypeKind != TypeKind.Class) continue;
+                // A type is owned by this project only when at least one declaring syntax tree belongs
+                // to this compilation; referenced projects are walked under their own project instead.
+                if (!type.DeclaringSyntaxReferences.Any(reference => compilation.ContainsSyntaxTree(reference.SyntaxTree))) continue;
                 if (IsExcluded(type, project, rootPath, out _)) continue;
                 var declarations = DeclarationsOf(type, rootPath);
                 if (declarations.Count == 0) continue;

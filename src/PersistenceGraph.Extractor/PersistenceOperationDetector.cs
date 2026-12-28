@@ -447,6 +447,8 @@ public sealed class PersistenceOperationDetector
         private int _nextRecordId = 1;
         private ControlFlowGraph? _graph;
         private bool _graphComputed;
+        private string? _graphFailure;
+        private bool _blockMappingFailed;
 
         public MethodAnalysis(PersistenceOperationDetector owner, ProductionClass caller, IMethodSymbol method, SemanticModel model, IOperation root)
         {
@@ -494,22 +496,25 @@ public sealed class PersistenceOperationDetector
                     case IVariableDeclarationGroupOperation group:
                         foreach (var declaration in group.Declarations)
                         {
-                            if (declaration.Initializer is not null && declaredSyntax.Add(declaration.Syntax))
+                            foreach (var declarator in declaration.Declarators)
                             {
-                                AddBinding(declaration.Symbol, declaration.Initializer.Value);
+                                var initializer = declarator.Initializer;
+                                if (initializer is null) continue;
+                                if (!declaredSyntax.Add(declarator.Syntax)) continue;
+                                AddBinding(declarator.Symbol, initializer.Value);
                                 _events.Add(new TimelineEvent
                                 {
                                     Kind = EventKind.Binding,
-                                    SpanStart = declaration.Syntax.SpanStart,
-                                    SpanLength = declaration.Syntax.Span.Length,
-                                    Symbol = declaration.Symbol,
-                                    Value = declaration.Initializer.Value,
+                                    SpanStart = declarator.Syntax.SpanStart,
+                                    SpanLength = declarator.Syntax.Span.Length,
+                                    Symbol = declarator.Symbol,
+                                    Value = initializer.Value,
                                 });
                             }
                         }
                         break;
 
-                    case ISingleVariableDeclarationOperation single when single.Initializer is not null:
+                    case IVariableDeclaratorOperation single when single.Initializer is not null:
                         if (declaredSyntax.Add(single.Syntax))
                         {
                             AddBinding(single.Symbol, single.Initializer.Value);
@@ -525,15 +530,16 @@ public sealed class PersistenceOperationDetector
                         break;
 
                     case IForEachLoopOperation forEach:
-                        if (forEach.Variable is ISingleVariableDeclarationOperation elementDeclaration)
+                        var elementSymbol = DeclaredSymbolOf(forEach.LoopControlVariable);
+                        if (elementSymbol is not null)
                         {
-                            AddBinding(elementDeclaration.Symbol, forEach.Collection);
+                            AddBinding(elementSymbol, forEach.Collection);
                             _events.Add(new TimelineEvent
                             {
                                 Kind = EventKind.Binding,
-                                SpanStart = elementDeclaration.Syntax.SpanStart,
-                                SpanLength = elementDeclaration.Syntax.Span.Length,
-                                Symbol = elementDeclaration.Symbol,
+                                SpanStart = forEach.LoopControlVariable.Syntax.SpanStart,
+                                SpanLength = forEach.LoopControlVariable.Syntax.Span.Length,
+                                Symbol = elementSymbol,
                                 Value = forEach.Collection,
                                 IsForeachElement = true,
                             });
@@ -603,14 +609,28 @@ public sealed class PersistenceOperationDetector
             switch (target)
             {
                 case ILocalReferenceOperation local:
-                    symbol = local.Symbol;
+                    symbol = local.Local;
                     return true;
                 case IParameterReferenceOperation parameter:
-                    symbol = parameter.Symbol;
+                    symbol = parameter.Parameter;
                     return true;
                 default:
                     symbol = null!;
                     return false;
+            }
+        }
+
+        /// <summary>The symbol declared by a loop control variable or declaration expression.</summary>
+        private static ISymbol? DeclaredSymbolOf(IOperation operation)
+        {
+            switch (operation)
+            {
+                case IVariableDeclaratorOperation declarator:
+                    return declarator.Symbol;
+                case ILocalReferenceOperation local when local.IsDeclaration:
+                    return local.Local;
+                default:
+                    return null;
             }
         }
 
@@ -634,7 +654,7 @@ public sealed class PersistenceOperationDetector
                 var operation = stack.Pop();
                 yield return operation;
                 if (operation is IAnonymousFunctionOperation or ILocalFunctionOperation) continue;
-                var children = operation.ChildOperations;
+                var children = operation.ChildOperations.ToImmutableArray();
                 for (var i = children.Length - 1; i >= 0; i--) stack.Push(children[i]);
             }
         }
@@ -690,28 +710,28 @@ public sealed class PersistenceOperationDetector
         /// tracked entities), a no-tracking instance, or an instance from an untraceable query.
         /// Returns null for anything else (unknown provenance).
         /// </summary>
-        private InstanceRecord? EvaluateInstance(IOperation expression, bool elementOfCollection)
+        private InstanceRecord? EvaluateInstance(IOperation expression, bool elementOfCollection, bool awaited = false)
         {
             expression = Unwrap(expression);
             switch (expression)
             {
-                case IAwaitOperation awaited:
-                    return EvaluateInstance(awaited.Operation, elementOfCollection);
+                case IAwaitOperation awaitOp:
+                    return EvaluateInstance(awaitOp.Operation, elementOfCollection, awaited: true);
                 case ILocalReferenceOperation local:
-                    return _locals.TryGetValue(local.Symbol, out var current) ? current : null;
-                case IElementAccessOperation elementAccess:
+                    return _locals.TryGetValue(local.Local, out var current) ? current : null;
+                case IArrayElementReferenceOperation elementAccess:
                 {
-                    var collectionExpression = elementAccess.ChildOperations.Length > 0 ? elementAccess.ChildOperations[0] : null;
+                    var collectionExpression = elementAccess.ArrayReference;
                     return collectionExpression is null ? null : EvaluateInstance(collectionExpression, elementOfCollection: true);
                 }
                 case IInvocationOperation invocation:
-                    return EvaluateTerminalResult(invocation, elementOfCollection);
+                    return EvaluateTerminalResult(invocation, elementOfCollection, awaited);
                 default:
                     return null;
             }
         }
 
-        private InstanceRecord? EvaluateTerminalResult(IInvocationOperation invocation, bool elementOfCollection)
+        private InstanceRecord? EvaluateTerminalResult(IInvocationOperation invocation, bool elementOfCollection, bool awaited = false)
         {
             var method = invocation.TargetMethod;
             if (method?.ContainingType is null) return null;
@@ -720,11 +740,18 @@ public sealed class PersistenceOperationDetector
             if (!IsTerminalReadGate(method)) return null;
 
             var resultType = invocation.Type;
-            if (resultType is INamedTypeSymbol { IsGenericType: true } genericResult
+            if (!awaited && resultType is INamedTypeSymbol { IsGenericType: true } genericResult
                 && _compilation.GetTypeByMetadataName("System.Threading.Tasks.Task`1") is { } taskDef
                 && SymbolEqualityComparer.Default.Equals(genericResult.ConstructedFrom, taskDef))
             {
                 return null; // unawaited task: the instance is not yet materialized here.
+            }
+
+            if (awaited && resultType is INamedTypeSymbol { IsGenericType: true } taskResult
+                && _compilation.GetTypeByMetadataName("System.Threading.Tasks.Task`1") is { } taskDef2
+                && SymbolEqualityComparer.Default.Equals(taskResult.ConstructedFrom, taskDef2))
+            {
+                resultType = taskResult.TypeArguments.Length == 1 ? taskResult.TypeArguments[0] : resultType;
             }
 
             var receiver = ReceiverArgument(invocation);
@@ -812,6 +839,32 @@ public sealed class PersistenceOperationDetector
 
         private bool IsQueryableTyped(IOperation? expression) =>
             expression is not null && EfCoreSymbols.TryGetQueryableElementType(expression.Type, _compilation, out _);
+
+        /// <summary>True when the type is a sequence of entity-like elements (Join/GroupJoin inner sources).</summary>
+        private bool IsSequenceOfEntity(ITypeSymbol? type)
+        {
+            if (type is not INamedTypeSymbol named) return false;
+            var enumerable = _compilation.GetTypeByMetadataName("System.Collections.Generic.IEnumerable`1");
+            var queryable = _compilation.GetTypeByMetadataName("System.Linq.IQueryable`1");
+            var candidates = new List<INamedTypeSymbol> { named };
+            candidates.AddRange(named.Interfaces);
+            candidates.AddRange(named.AllInterfaces);
+            foreach (var candidate in candidates)
+            {
+                var definition = candidate.ConstructedFrom ?? candidate;
+                if ((enumerable is not null && SymbolEqualityComparer.Default.Equals(definition, enumerable))
+                    || (queryable is not null && SymbolEqualityComparer.Default.Equals(definition, queryable)))
+                {
+                    if (candidate.TypeArguments.Length == 1 && candidate.TypeArguments[0] is INamedTypeSymbol element
+                        && element.TypeKind == TypeKind.Class && element.SpecialType == SpecialType.None)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
 
         private bool IsTerminalReadGate(IMethodSymbol method)
         {
@@ -1001,8 +1054,8 @@ public sealed class PersistenceOperationDetector
             {
                 var entityType = EfCoreSymbols.GetDbSetEntityType(containing);
                 var trace = receiver is null
-                    ? new TraceResult()
-                    : TraceQuery(receiver, new HashSet<ISymbol>(SymbolEqualityComparer.Default));
+                ? new TraceResult()
+                : TraceQuery(receiver, new HashSet<ISymbol>(SymbolEqualityComparer.Default));
                 var emitted = false;
                 foreach (var source in trace.Sources)
                 {
@@ -1056,7 +1109,14 @@ public sealed class PersistenceOperationDetector
         private INamedTypeSymbol? EntityTypeOfWriteArgument(IInvocationOperation invocation)
         {
             if (invocation.Arguments.Length == 0) return null;
-            var argumentType = invocation.Arguments[0].Value.Type;
+            var value = invocation.Arguments[0].Value;
+            // A conversion to IEnumerable<object> hides the element type; unwrap it to the operand.
+            while (value is IConversionOperation conversion && conversion.Operand is not null)
+            {
+                value = conversion.Operand;
+            }
+
+            var argumentType = value.Type;
             return ExtractEntityArgumentType(argumentType);
         }
 
@@ -1096,7 +1156,7 @@ public sealed class PersistenceOperationDetector
                 switch (current)
                 {
                     case ILocalReferenceOperation local:
-                        return local.Symbol;
+                        return local.Local;
                     case IParameterReferenceOperation:
                         return null;
                     case IPropertyReferenceOperation property:
@@ -1105,8 +1165,8 @@ public sealed class PersistenceOperationDetector
                     case IFieldReferenceOperation field:
                         current = field.Instance is null ? null : Unwrap(field.Instance);
                         break;
-                    case IElementAccessOperation elementAccess:
-                        current = elementAccess.ChildOperations.Length > 0 ? Unwrap(elementAccess.ChildOperations[0]) : null;
+                    case IArrayElementReferenceOperation elementAccess:
+                        current = elementAccess.ArrayReference is null ? null : Unwrap(elementAccess.ArrayReference);
                         break;
                     default:
                         return null;
@@ -1265,8 +1325,8 @@ public sealed class PersistenceOperationDetector
                 return invocation;
             }
 
-            if (current is ILocalReferenceOperation local && visited.Add(local.Symbol)
-                && _bindings.TryGetValue(local.Symbol, out var boundExpressions))
+            if (current is ILocalReferenceOperation local && visited.Add(local.Local)
+                && _bindings.TryGetValue(local.Local, out var boundExpressions))
             {
                 foreach (var bound in boundExpressions)
                 {
@@ -1322,7 +1382,10 @@ public sealed class PersistenceOperationDetector
 
                     if (leftover.Count > 0 && orderedSaves.Count > 0)
                     {
-                        EmitTrackedEpisode(record, leftover, null, confirmed: false, reason: "noFeasibleSave");
+                        var leftoverReason = !GraphAvailable()
+                            ? "controlFlowUnavailable"
+                            : _blockMappingFailed ? "operationBlockMappingUnavailable" : "noFeasibleSave";
+                        EmitTrackedEpisode(record, leftover, null, confirmed: false, reason: leftoverReason);
                     }
                 }
                 else if (record.Provenance == InstanceProvenance.NoTracking && !record.SuppressedByExplicitWrite)
@@ -1330,11 +1393,10 @@ public sealed class PersistenceOperationDetector
                     var episodes = new Dictionary<SaveEvent, List<ModificationEvent>>();
                     foreach (var mod in mods)
                     {
-                        var save = orderedSaves.FirstOrDefault(s =>
-                            s.ContextToken == record.ContextToken
-                            && s.Operation.Syntax.SpanStart > mod.Operation.Syntax.SpanStart
-                            && CanReach(mod.Operation, s.Operation));
-                        if (save is null) continue;
+                    var save = orderedSaves.FirstOrDefault(s =>
+                        s.ContextToken == record.ContextToken
+                        && s.Operation.Syntax.SpanStart > mod.Operation.Syntax.SpanStart);
+                    if (save is null) continue;
                         if (!episodes.TryGetValue(save, out var list))
                         {
                             list = new List<ModificationEvent>();
@@ -1378,34 +1440,39 @@ public sealed class PersistenceOperationDetector
                 : "";
             var contextIdKey = record.Context?.ContextId.Key ?? "";
             var sameContext = save is not null && record.ContextToken.Length > 0 && save.ContextToken == record.ContextToken;
-            var feasible = save is not null && (GraphAvailable() ? mods.Any(m => CanReach(m.Operation, save.Operation)) : true);
+            var feasible = save is not null && GraphAvailable() && mods.Any(m => CanReach(m.Operation, save.Operation));
+            var mappedEntityResolvable = record.Context is not null && record.EntityType is not null
+                && _owner.FindMappedEntity(record.Context, record.EntityType) is not null;
+            var knownLocal = record.LocalName.Length > 0;
 
             var supporting = new List<string>
             {
-                $"retrieved via {record.RetrievalKind} at {record.RetrievalLocation.File}:{_owner.SpanOf(record.RetrievalLocation)}",
+                $"retrieved via {record.RetrievalKind} at {record.RetrievalLocation.File}:{SpanOf(record.RetrievalLocation)}",
             };
             foreach (var mod in mods)
             {
-                supporting.Add($"modified '{mod.PropertyName}' at {mod.Location.File}:{_owner.SpanOf(mod.Location)}");
+                supporting.Add($"modified '{mod.PropertyName}' at {mod.Location.File}:{SpanOf(mod.Location)}");
             }
 
             if (save is not null)
             {
-                supporting.Add($"saved at {save.Location.File}:{_owner.SpanOf(save.Location)}");
-                supporting.Add(GraphAvailable() ? "control-flow reachability verified" : "source-order feasibility (control-flow graph unavailable)");
+                supporting.Add($"saved at {save.Location.File}:{SpanOf(save.Location)}");
+                supporting.Add(GraphAvailable()
+                    ? "control-flow reachability verified"
+                    : "control-flow graph unavailable: path not confirmed");
             }
 
             var evidence = new TrackingEvidence
             {
                 Key = "",
-                RetrievalSite = $"{record.RetrievalLocation.File}:{_owner.SpanOf(record.RetrievalLocation)}",
+                RetrievalSite = $"{record.RetrievalLocation.File}:{SpanOf(record.RetrievalLocation)}",
                 RetrievalLocation = record.RetrievalLocation,
                 LocalInstance = record.LocalName.Length > 0 ? record.LocalName : "(unknown)",
                 EntityId = entityIdKey,
                 ContextId = contextIdKey,
                 ModifiedProperties = mods.Select(m => m.PropertyName).Distinct(StringComparer.Ordinal).OrderBy(p => p, StringComparer.Ordinal).ToList(),
                 ModificationLocations = mods.Select(m => m.Location).ToList(),
-                SaveSite = save is null ? "" : $"{save.Location.File}:{_owner.SpanOf(save.Location)}",
+                SaveSite = save is null ? "" : $"{save.Location.File}:{SpanOf(save.Location)}",
                 SaveLocation = save?.Location ?? mods[0].Location,
                 SameContext = sameContext,
                 FeasiblePath = feasible,
@@ -1413,19 +1480,36 @@ public sealed class PersistenceOperationDetector
                 SupportingEvidence = supporting,
             };
 
-            if (confirmed)
+            if (confirmed && feasible && sameContext && mappedEntityResolvable && knownLocal)
             {
                 var raw = Emit(_caller.ClassId, contextIdKey, entityIdKey, OperationCategory.WriteB,
                     "TrackedModification", save!.ApiSignature, save.Location,
-                    OperationSupportStatus.Supported, "Resolved", null, $"{save.Location.File}:{_owner.SpanOf(save.Location)}");
+                    OperationSupportStatus.Supported, "Resolved", null, $"{save.Location.File}:{SpanOf(save.Location)}");
                 raw.Evidence = evidence;
                 raw.EvidenceLocations.AddRange(mods.Select(m => m.Location));
+            }
+            else if (confirmed)
+            {
+                // Sufficient evidence could not be established for every required element.
+                var insufficient = !feasible ? "controlFlowUnavailable"
+                    : !sameContext ? "differentContextInstance"
+                    : !mappedEntityResolvable ? "entityNotMappedInContext"
+                    : "unknownLocalInstance";
+                var raw = Emit(_caller.ClassId, contextIdKey, entityIdKey, OperationCategory.Unresolved,
+                    "TrackedModification", "TrackedModification", anchorLocation,
+                    OperationSupportStatus.Unresolved, "Unresolved", insufficient,
+                    save is null ? null : $"{save.Location.File}:{SpanOf(save.Location)}");
+                raw.Evidence = evidence;
+                raw.EvidenceLocations.AddRange(mods.Select(m => m.Location));
+                _owner.AddDiagnostic(insufficient,
+                    $"Tracked modification in method '{_method.Name}' lacks sufficient evidence ({insufficient}).",
+                    anchorLocation, string.Join("; ", supporting));
             }
             else
             {
                 var raw = Emit(_caller.ClassId, contextIdKey, entityIdKey, OperationCategory.Unresolved,
                     "TrackedModification", "TrackedModification", anchorLocation,
-                    OperationSupportStatus.Unresolved, "Unresolved", reason, save is null ? null : $"{save.Location.File}:{_owner.SpanOf(save.Location)}");
+                    OperationSupportStatus.Unresolved, "Unresolved", reason, save is null ? null : $"{save.Location.File}:{SpanOf(save.Location)}");
                 raw.Evidence = evidence;
                 raw.EvidenceLocations.AddRange(mods.Select(m => m.Location));
                 _owner.AddDiagnostic(reason ?? "noFeasibleSave",
@@ -1437,33 +1521,49 @@ public sealed class PersistenceOperationDetector
         private bool GraphAvailable() => GetGraph() is not null;
 
         /// <summary>
-        /// Feasibility: a save is feasible for a modification when it occurs later in source order and
-        /// its basic block is reachable from the modification's block in the Roslyn control-flow
-        /// graph (so early returns and guarded branches are handled). Falls back to source order
-        /// when no control-flow graph can be built for the method.
+        /// Feasibility: a save is feasible for a modification when it occurs later in source order
+        /// and its basic block is reachable from the modification's block through the Roslyn
+        /// control-flow successors (FallThroughSuccessor / ConditionalSuccessor destinations), so
+        /// early returns, null guards and mutually exclusive branches are handled. A missing
+        /// control-flow graph, an unreachable save or an unmapped operation never confirms a path.
         /// </summary>
         private bool CanReach(IOperation from, IOperation to)
         {
+            _blockMappingFailed = false;
             if (to.Syntax.SpanStart < from.Syntax.SpanStart) return false;
             var graph = GetGraph();
-            if (graph is null) return true;
+            if (graph is null) return false;
 
-            var fromBlock = FindBlock(graph, from.Syntax);
-            var toBlock = FindBlock(graph, to.Syntax);
-            if (fromBlock is null || toBlock is null) return true;
+            var fromBlock = FindBlock(graph, from.Syntax, _model);
+            var toBlock = FindBlock(graph, to.Syntax, _model);
+            if (fromBlock is null || toBlock is null)
+            {
+                _blockMappingFailed = true;
+                return false;
+            }
 
-            var visited = new HashSet<ControlFlowBlock>();
-            var queue = new Queue<ControlFlowBlock>();
+            var visited = new HashSet<int>();
+            var queue = new Queue<BasicBlock>();
             queue.Enqueue(fromBlock);
             while (queue.Count > 0)
             {
                 var block = queue.Dequeue();
-                if (!visited.Add(block)) continue;
+                if (!visited.Add(block.Ordinal)) continue;
                 if (block == toBlock) return true;
-                foreach (var next in block.FollowingBasicBlocks) queue.Enqueue(next);
+                foreach (var next in Successors(block))
+                {
+                    if (next is not null) queue.Enqueue(next);
+                }
             }
 
             return false;
+        }
+
+        /// <summary>Supported control-flow successors of a basic block (null destinations skipped).</summary>
+        private static IEnumerable<BasicBlock?> Successors(BasicBlock block)
+        {
+            yield return block.FallThroughSuccessor?.Destination;
+            yield return block.ConditionalSuccessor?.Destination;
         }
 
         private ControlFlowGraph? GetGraph()
@@ -1471,30 +1571,159 @@ public sealed class PersistenceOperationDetector
             if (!_graphComputed)
             {
                 _graphComputed = true;
+                _graphFailure = null;
                 try
                 {
-                    _graph = _model.AnalyzeControlFlow(_root.Syntax);
+                    _graph = CreateControlFlowGraph(_root);
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
                     _graph = null;
+                    _graphFailure = ex.GetType().Name + ": " + ex.Message;
                 }
             }
 
             return _graph;
         }
 
-        private static ControlFlowBlock? FindBlock(ControlFlowGraph graph, SyntaxNode target)
+        /// <summary>
+        /// Builds the control-flow graph from the valid operation root actually analyzed: method
+        /// bodies, constructors, accessors and the other supported operation roots. SemanticModel
+        /// .AnalyzeControlFlow returns a data-flow analysis result, not a control-flow graph.
+        /// </summary>
+        private ControlFlowGraph? CreateControlFlowGraph(IOperation root)
         {
+            switch (root)
+            {
+                case Microsoft.CodeAnalysis.Operations.IMethodBodyOperation methodBody:
+                    return ControlFlowGraph.Create(methodBody);
+                case Microsoft.CodeAnalysis.Operations.IConstructorBodyOperation constructorBody:
+                    return ControlFlowGraph.Create(constructorBody);
+                case Microsoft.CodeAnalysis.Operations.IBlockOperation block:
+                    return ControlFlowGraph.Create(block);
+                case Microsoft.CodeAnalysis.Operations.IFieldInitializerOperation fieldInitializer:
+                    return ControlFlowGraph.Create(fieldInitializer);
+                case Microsoft.CodeAnalysis.Operations.IPropertyInitializerOperation propertyInitializer:
+                    return ControlFlowGraph.Create(propertyInitializer);
+                case Microsoft.CodeAnalysis.Operations.IParameterInitializerOperation parameterInitializer:
+                    return ControlFlowGraph.Create(parameterInitializer);
+                case Microsoft.CodeAnalysis.Operations.IAttributeOperation attribute:
+                    return ControlFlowGraph.Create(attribute);
+                default:
+                    return ControlFlowGraph.Create(root.Syntax, _model);
+            }
+        }
+
+        /// <summary>
+        /// Maps a source syntax node to the basic block whose operations contain it. Operations are
+        /// searched recursively because a source operation is not necessarily directly contained in
+        /// the top-level block operation list; nested anonymous functions and local functions are
+        /// resolved through their own control-flow graphs.
+        /// </summary>
+        private BasicBlock? FindBlock(ControlFlowGraph graph, SyntaxNode target, SemanticModel model)
+        {
+            var direct = FindBlockDirect(graph, target);
+            if (direct is not null) return direct;
+
+            foreach (var localFunction in graph.LocalFunctions)
+            {
+                ControlFlowGraph? nested;
+                try
+                {
+                    nested = graph.GetLocalFunctionControlFlowGraph(localFunction);
+                }
+                catch (Exception)
+                {
+                    nested = null;
+                }
+
+                if (nested is null) continue;
+                var found = FindBlock(nested, target, model);
+                if (found is not null) return found;
+            }
+
             foreach (var block in graph.Blocks)
             {
                 foreach (var operation in block.Operations)
                 {
-                    if (ReferenceEquals(operation.Syntax, target) || operation.Syntax.Span == target.Span) return block;
+                    foreach (var anonymous in AnonymousFunctionsIn(operation))
+                    {
+                        ControlFlowGraph? nested;
+                        try
+                        {
+                            nested = graph.GetAnonymousFunctionControlFlowGraph(anonymous);
+                        }
+                        catch (Exception)
+                        {
+                            nested = null;
+                        }
+
+                        if (nested is null) continue;
+                        var found = FindBlock(nested, target, model);
+                        if (found is not null) return found;
+                    }
                 }
             }
 
             return null;
+        }
+
+        private static BasicBlock? FindBlockDirect(ControlFlowGraph graph, SyntaxNode target)
+        {
+            BasicBlock? exact = null;
+            BasicBlock? ancestor = null;
+            var ancestorSpan = int.MaxValue;
+            foreach (var block in graph.Blocks)
+            {
+                foreach (var operation in block.Operations)
+                {
+                    if (ReferenceEquals(operation.Syntax, target))
+                    {
+                        exact ??= block;
+                    }
+                    else if (ContainsDescendant(operation, target, depth: 0))
+                    {
+                        var span = operation.Syntax.Span.Length;
+                        if (span < ancestorSpan)
+                        {
+                            ancestorSpan = span;
+                            ancestor = block;
+                        }
+                    }
+                }
+            }
+
+            return exact ?? ancestor;
+        }
+
+        /// <summary>True when the operation subtree contains the target node.</summary>
+        private static bool ContainsDescendant(IOperation operation, SyntaxNode target, int depth)
+        {
+            if (depth > 24) return false;
+            if (!operation.Syntax.Span.Contains(target.Span)) return false;
+            foreach (var child in operation.ChildOperations)
+            {
+                if (ContainsDescendant(child, target, depth + 1)) return true;
+            }
+
+            return true;
+        }
+
+        private static IEnumerable<IFlowAnonymousFunctionOperation> AnonymousFunctionsIn(IOperation operation)
+        {
+            if (operation is IFlowAnonymousFunctionOperation anonymous)
+            {
+                yield return anonymous;
+                yield break;
+            }
+
+            foreach (var child in operation.ChildOperations)
+            {
+                foreach (var found in AnonymousFunctionsIn(child))
+                {
+                    yield return found;
+                }
+            }
         }
 
         // ---- query source tracing --------------------------------------------------
@@ -1555,9 +1784,12 @@ public sealed class PersistenceOperationDetector
                 case IInvocationOperation invocation:
                     return TraceInvocation(invocation, visited);
 
+                case ITranslatedQueryOperation translated:
+                    return TraceQuery(translated.Operation, visited);
+
                 case ILocalReferenceOperation local:
-                    if (!visited.Add(local.Symbol)) break;
-                    if (_bindings.TryGetValue(local.Symbol, out var boundExpressions))
+                    if (!visited.Add(local.Local)) break;
+                    if (_bindings.TryGetValue(local.Local, out var boundExpressions))
                     {
                         foreach (var bound in boundExpressions)
                         {
@@ -1641,7 +1873,9 @@ public sealed class PersistenceOperationDetector
             foreach (var argument in invocation.Arguments)
             {
                 if (argument.Parameter?.Ordinal == 0) continue;
-                if (IsQueryLikeType(argument.Value.Type))
+                var traceInner = IsQueryLikeType(argument.Value.Type)
+                    || ((name is "Join" or "GroupJoin") && IsSequenceOfEntity(argument.Value.Type));
+                if (traceInner)
                 {
                     MergeInto(result, TraceQuery(argument.Value, visited));
                 }
@@ -1693,9 +1927,9 @@ public sealed class PersistenceOperationDetector
                 case IInstanceReferenceOperation:
                     return "this";
                 case ILocalReferenceOperation local:
-                    return "local:" + local.Symbol.Name;
+                    return "local:" + local.Local.Name;
                 case IParameterReferenceOperation parameter:
-                    return "param:" + parameter.Symbol.Name;
+                    return "param:" + parameter.Parameter.Name;
                 case IFieldReferenceOperation field:
                     return ContextTokenFor(field.Instance) + ".field:" + field.Field?.Name;
                 case IPropertyReferenceOperation property:
@@ -1752,3 +1986,5 @@ public sealed class PersistenceOperationDetector
         return null;
     }
 }
+
+

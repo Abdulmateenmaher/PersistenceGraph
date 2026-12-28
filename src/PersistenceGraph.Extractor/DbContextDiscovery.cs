@@ -6,18 +6,21 @@ using PersistenceGraph.Core;
 namespace PersistenceGraph.Extractor;
 
 /// <summary>Discovered DbContext and its mapped entities.</summary>
-public sealed class DiscoveredContext
-{
-    public required ContextId ContextId { get; init; }
-    public required INamedTypeSymbol ContextSymbol { get; init; }
-    public required Project Project { get; init; }
-    public required SourceLocation SourceLocation { get; init; }
-    public required List<DiscoveredEntity> Entities { get; init; } = new();
-    public List<string> InheritedContextMembers { get; init; } = new();
+    public sealed class DiscoveredContext
+    {
+        public required ContextId ContextId { get; init; }
+        public required INamedTypeSymbol ContextSymbol { get; init; }
+        public required Project Project { get; init; }
+        public required SourceLocation SourceLocation { get; init; }
+        public required List<DiscoveredEntity> Entities { get; init; } = new();
+        public List<string> InheritedContextMembers { get; init; } = new();
 
-    /// <summary>True for abstract DbContext bases (registered so inherited DbSets resolve everywhere they are used).</summary>
-    public bool IsAbstract => ContextSymbol.IsAbstract;
-}
+        /// <summary>Fluent mapping configurations that static analysis could not resolve reliably.</summary>
+        public List<string> UncertainMappings { get; init; } = new();
+
+        /// <summary>True for abstract DbContext bases (registered so inherited DbSets resolve everywhere they are used).</summary>
+        public bool IsAbstract => ContextSymbol.IsAbstract;
+    }
 
 /// <summary>A discovered mapped entity within a DbContext.</summary>
 public sealed class DiscoveredEntity
@@ -62,6 +65,9 @@ public sealed class DbContextDiscovery
             if (type.TypeKind != TypeKind.Class) continue;
             if (!IsDbContextSubclass(type, dbContextType)) continue;
             if (IsMigration(type)) continue;
+            // The context is owned by this compilation only when a declaring syntax tree belongs to it;
+            // referenced projects are discovered under their own project instead of being duplicated.
+            if (!type.DeclaringSyntaxReferences.Any(reference => _compilation.ContainsSyntaxTree(reference.SyntaxTree))) continue;
 
             var declarations = GetDeclarations(type);
             if (declarations.Count == 0) continue;
@@ -161,9 +167,161 @@ public sealed class DbContextDiscovery
                 var model = _compilation.GetSemanticModel(tree);
                 var visitor = new RegistrationSyntaxVisitor(model, dbContextType, _rootPath, (entityType, location, method, label) =>
                     AddEntity(context, seen, entityType, label, location, method));
-                visitor.Visit(syntax);
+                foreach (var invocation in syntax.DescendantNodes().OfType<InvocationExpressionSyntax>())
+                {
+                    visitor.VisitInvocationExpression(invocation);
+                }
             }
         }
+
+        ApplyFluentExclusions(context, chain);
+    }
+
+    /// <summary>
+    /// Applies statically identifiable fluent Ignore configurations (ModelBuilder.Ignore(entity),
+    /// Entity&lt;T&gt;().Ignore(property)) and NotMapped entity attributes to the discovered entities of
+    /// one context. Configurations that cannot be resolved reliably are recorded as uncertain
+    /// instead of silently changing the mapping.
+    /// </summary>
+    private void ApplyFluentExclusions(DiscoveredContext context, List<INamedTypeSymbol> chain)
+    {
+        var ignoredEntities = new HashSet<string>(StringComparer.Ordinal);
+        var ignoredProperties = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        var uncertain = new List<string>();
+
+        string Loc(InvocationExpressionSyntax invocation)
+        {
+            var lineSpan = invocation.GetLocation().GetLineSpan();
+            var file = ProductionClassScanner.Relative(_rootPath, lineSpan.Path);
+            return file + ":" + (lineSpan.StartLinePosition.Line + 1);
+        }
+
+        foreach (var type in chain)
+        {
+            foreach (var reference in type.DeclaringSyntaxReferences)
+            {
+                var tree = reference.SyntaxTree;
+                if (!_compilation.SyntaxTrees.Contains(tree)) continue;
+                var syntax = reference.GetSyntax();
+                var model = _compilation.GetSemanticModel(tree);
+                foreach (var invocation in syntax.DescendantNodes().OfType<InvocationExpressionSyntax>())
+                {
+                    var symbol = model.GetSymbolInfo(invocation.Expression).Symbol as IMethodSymbol;
+                    if (symbol?.Name != "Ignore") continue;
+                    var containing = symbol.ContainingType;
+                    if (containing is null) continue;
+                    var display = containing.ConstructedFrom?.ToDisplayString() ?? containing.ToDisplayString();
+                    if (display.Contains("ModelBuilder"))
+                    {
+                        var entityType = IgnoreEntityTarget(symbol, invocation, model);
+                        if (entityType is not null)
+                        {
+                            ignoredEntities.Add(ProductionClassScanner.SymbolName(entityType));
+                        }
+                        else
+                        {
+                            uncertain.Add($"ModelBuilder.Ignore at {Loc(invocation)} could not be resolved to an entity type");
+                        }
+                    }
+                    else if (display.Contains("EntityTypeBuilder"))
+                    {
+                        var entityType = IgnoreEntityTarget(symbol, invocation, model)
+                            ?? EfCoreSymbols.GetDbSetEntityType(containing);
+                        if (entityType is null)
+                        {
+                            uncertain.Add($"EntityTypeBuilder.Ignore at {Loc(invocation)} could not be resolved");
+                            continue;
+                        }
+
+                        var propertyName = IgnorePropertyTarget(invocation, model);
+                        if (propertyName is null)
+                        {
+                            uncertain.Add($"EntityTypeBuilder.Ignore property target at {Loc(invocation)} could not be resolved");
+                            continue;
+                        }
+
+                        var key = ProductionClassScanner.SymbolName(entityType);
+                        if (!ignoredProperties.TryGetValue(key, out var names))
+                        {
+                            names = new HashSet<string>(StringComparer.Ordinal);
+                            ignoredProperties[key] = names;
+                        }
+
+                        names.Add(propertyName);
+                    }
+                }
+            }
+        }
+
+        for (var i = context.Entities.Count - 1; i >= 0; i--)
+        {
+            var entity = context.Entities[i];
+            var entityName = entity.EntityId.EntityType;
+            if (ignoredEntities.Contains(entityName) || EntityIsNotMapped(entity.EntitySymbol))
+            {
+                context.Entities.RemoveAt(i);
+                continue;
+            }
+
+            if (!ignoredProperties.TryGetValue(entityName, out var excluded)) continue;
+            var kept = entity.MappedProperties.Where(p => !excluded.Contains(p)).ToList();
+            context.Entities[i] = new DiscoveredEntity
+            {
+                EntityId = entity.EntityId,
+                EntitySymbol = entity.EntitySymbol,
+                DbSetPropertyName = entity.DbSetPropertyName,
+                DbSetLocation = entity.DbSetLocation,
+                DiscoveryMethod = entity.DiscoveryMethod,
+                MappedProperties = kept,
+            };
+        }
+
+        context.UncertainMappings.AddRange(uncertain.Distinct(StringComparer.Ordinal));
+    }
+
+    private static INamedTypeSymbol? IgnoreEntityTarget(IMethodSymbol symbol, InvocationExpressionSyntax invocation, SemanticModel model)
+    {
+        if (symbol.IsGenericMethod && symbol.TypeArguments.Length == 1)
+        {
+            return symbol.TypeArguments[0] as INamedTypeSymbol;
+        }
+
+        if (invocation.ArgumentList.Arguments.Count >= 1
+            && invocation.ArgumentList.Arguments[0].Expression is TypeOfExpressionSyntax typeofExpression)
+        {
+            return model.GetTypeInfo(typeofExpression.Type).Type as INamedTypeSymbol;
+        }
+
+        return null;
+    }
+
+    private static string? IgnorePropertyTarget(InvocationExpressionSyntax invocation, SemanticModel model)
+    {
+        foreach (var argument in invocation.ArgumentList.Arguments)
+        {
+            if (argument.Expression is LambdaExpressionSyntax lambda)
+            {
+                var member = lambda.DescendantNodes().OfType<MemberAccessExpressionSyntax>().FirstOrDefault();
+                SyntaxNode? nameNode = member;
+                if (nameNode is null)
+                {
+                    nameNode = lambda.DescendantNodes().OfType<IdentifierNameSyntax>().FirstOrDefault();
+                }
+
+                if (nameNode is null) continue;
+                var symbol = model.GetSymbolInfo(nameNode).Symbol;
+                if (symbol is IPropertySymbol property) return property.Name;
+                if (nameNode is IdentifierNameSyntax identifier) return identifier.Identifier.Text;
+            }
+
+            if (argument.Expression is LiteralExpressionSyntax literal
+                && literal.IsKind(Microsoft.CodeAnalysis.CSharp.SyntaxKind.StringLiteralExpression))
+            {
+                return literal.Token.ValueText;
+            }
+        }
+
+        return null;
     }
 
     private static void AddEntity(DiscoveredContext context, HashSet<string> seen, INamedTypeSymbol entityType, string label, SourceLocation location, string method)
@@ -182,9 +340,10 @@ public sealed class DbContextDiscovery
     }
 
     /// <summary>
-    /// Public instance property names of an entity type (including inherited), excluding indexers.
-    /// This is the conservative approximation of "mapped properties" used for tracked-modification
-    /// evidence when no design-time EF Core model is available.
+    /// Public instance property names of an entity type (including inherited), excluding indexers,
+    /// static members, non-public members and properties carrying a NotMapped attribute. This is the
+    /// conservative approximation of mapped properties used when no design-time EF Core model is
+    /// available; fluent Ignore configurations are applied by ApplyFluentExclusions afterwards.
     /// </summary>
     public static IReadOnlyList<string> MappedPropertyNames(INamedTypeSymbol entityType)
     {
@@ -196,7 +355,8 @@ public sealed class DbContextDiscovery
                 if (member is IPropertySymbol property
                     && !property.IsIndexer
                     && !property.IsStatic
-                    && property.DeclaredAccessibility == Accessibility.Public)
+                    && property.DeclaredAccessibility == Accessibility.Public
+                    && !HasNotMappedAttribute(property))
                 {
                     names.Add(property.Name);
                 }
@@ -205,6 +365,17 @@ public sealed class DbContextDiscovery
 
         return names.ToList();
     }
+
+    /// <summary>True when the symbol carries a NotMapped attribute from either EF Core or DataAnnotations.</summary>
+    private static bool HasNotMappedAttribute(ISymbol symbol) =>
+        symbol.GetAttributes().Any(attribute =>
+        {
+            var name = attribute.AttributeClass?.Name;
+            return name is "NotMappedAttribute";
+        });
+
+    /// <summary>True when the entity type itself is excluded from the model by a NotMapped attribute.</summary>
+    public static bool EntityIsNotMapped(INamedTypeSymbol entityType) => HasNotMappedAttribute(entityType);
 
     private SourceLocation LocationOf(ISymbol symbol, DiscoveredContext fallbackContext)
     {
@@ -304,16 +475,19 @@ public sealed class DbContextDiscovery
     {
         private readonly SemanticModel _model;
         private readonly INamedTypeSymbol _dbContextType;
+        private readonly string _rootPath;
         private readonly INamedTypeSymbol? _modelBuilderType;
         private readonly Action<INamedTypeSymbol, SourceLocation, string, string> _register;
 
         public RegistrationSyntaxVisitor(
             SemanticModel model,
             INamedTypeSymbol dbContextType,
+            string rootPath,
             Action<INamedTypeSymbol, SourceLocation, string, string> register)
         {
             _model = model;
             _dbContextType = dbContextType;
+            _rootPath = rootPath;
             _modelBuilderType = model.Compilation.GetTypeByMetadataName(EfCoreSymbols.ModelBuilderType);
             _register = register;
         }
@@ -333,8 +507,6 @@ public sealed class DbContextDiscovery
                     RegisterFromEntityCall(symbol, node);
                 }
             }
-
-            base.VisitInvocationExpression(node);
         }
 
         private void RegisterFromSetCall(IMethodSymbol symbol, InvocationExpressionSyntax node)
@@ -402,3 +574,4 @@ public sealed class DbContextDiscovery
         }
     }
 }
+
