@@ -362,9 +362,12 @@ class InventoryGenerationTests(PilotInventoryTestCase):
             self._build(fixture)
 
     def test_production_class_in_excluded_file_rejected(self) -> None:
-        """Startup.cs gap: the scanner does not enforce startupSeeding, so a
-        real extraction could declare its class; the inventory refuses rather
-        than silently applying an unapproved file-level rule."""
+        """Stale-artifact guard: ProductionClassScanner now enforces
+        startupSeeding itself (researcher-approved 2026-12-28), so a genuine
+        extraction never declares a class in Startup.cs/Program.cs. This test
+        simulates a stale (pre-fix) or foreign artifact that does; the
+        inventory must still refuse rather than silently accept an extraction
+        that is inconsistent with the approved exclusions."""
         fixture = self._fixture()
         fixture.declare("src/API/Startup.cs", "TestProject.Startup")
         with self.assertRaisesRegex(PilotInventoryError, "startupSeeding"):

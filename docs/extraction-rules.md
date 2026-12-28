@@ -16,9 +16,13 @@ declarations in the root project or a referenced production project, and is not 
 | generated | `[GeneratedCode]`/`[DebuggerNonUserCode]`, or declaration in `*.g.cs`, `*.designer.cs`, `*.generated.cs`, `AssemblyInfo.cs` |
 | external | no source declarations (metadata-only types) |
 | migrations | EF Core `Migration` subclasses |
+| startupSeeding | any declaration in a file named exactly `Program.cs` or `Startup.cs` (case-insensitive) |
 
-There is **no name-only exclusion**: classes named `Program` or `Startup` are ordinary nodes when
-they contain source declarations. Partial classes merge all declarations into one node.
+There is **no name-only exclusion**: classes merely *named* `Program` or `Startup` are ordinary
+nodes when declared in other files; the `startupSeeding` rule (approved in
+`protocol/source-exclusions.json`, enforced since the 2026-12-28 Stage 5C follow-up) matches
+declaration **file names** only. Partial classes merge all declarations into one node — and are
+excluded wholesale when any declaration lies in an entry-point file.
 
 ## Class identity (multi-project)
 
