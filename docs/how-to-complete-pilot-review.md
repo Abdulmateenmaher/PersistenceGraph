@@ -53,9 +53,14 @@ entities, e.g. `ToList`, `ToListAsync`, `First`, `FirstAsync`,
 ### Explicit writes (Category A)
 An **explicit write** is a call that directly stages or removes an entity:
 `Add`, `AddAsync`, `AddRange`, `AddRangeAsync`, `Update`, `UpdateRange`,
-`Remove`, `RemoveRange`, `Attach`, `AttachRange`, `ExecuteUpdate`, `ExecuteDelete`.
+`Remove`, `RemoveRange`, `ExecuteUpdate`, `ExecuteDelete`, or an assignment of
+`Added`/`Modified`/`Deleted` to a resolved entry state.
 - Example (synthetic): `_context.Orders.AddAsync(order)` →
   `operation_family = WriteA`, evidence in `explicit_write_evidence`.
+- **`Attach`/`AttachRange` alone supplies no write** (Table C6). Attaching an
+  entity and then mutating it is also **not** a Category B write unless the
+  entity was retrieved by a supported read (see below). Record `Attach` alone
+  as no operation; do not record it in `explicit_write_evidence`.
 
 ### Tracked modifications (Category B)
 A **tracked modification** is a property assignment or collection mutation on an

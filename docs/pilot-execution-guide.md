@@ -40,11 +40,33 @@ powershell -ExecutionPolicy Bypass -File scripts\verify-pilot.ps1 `
 ```
 
 ## 7. Prepare Blank Table C9 Manual Review Forms
+
+The review forms require the deterministic pilot inventory
+(`inventory\pilot-inventory.json`). `run-pilot.ps1` now builds it as the last
+pipeline step; to (re)build it independently of extraction, graphs and
+partitioning:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build-pilot-inventory.ps1 `
+    -SourceRoot "D:\Research\Pilot\modular-monolith-with-ddd" `
+    -ExtractionDir "artifacts\pilot\MyMeetings\<run-id>\extraction" `
+    -OutputDir "artifacts\pilot\MyMeetings\<run-id>\inventory"
+```
+
+The generator validates the pinned commit (`91c8ef24b4cb6ef558c95d8267fa07d68c7059f8`)
+and a clean working tree, refuses non-empty output directories, and writes
+`pilot-inventory.json` plus a provenance manifest
+(`pilot-inventory-manifest.json`). Then prepare the blank review package:
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\prepare-pilot-review.ps1 `
     -InventoryJson "artifacts\pilot\MyMeetings\<run-id>\inventory\pilot-inventory.json" `
     -OutputDir "artifacts\pilot\MyMeetings\<run-id>\manual-review"
 ```
+
+Both commands fail safely on missing inputs or existing outputs — completed
+human annotations are never overwritten. See `docs/pilot-inventory.md` for
+eligibility and classification rules.
 
 ## 8. Calculate Workload After Manual Review
 ```powershell

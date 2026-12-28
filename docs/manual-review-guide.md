@@ -3,6 +3,11 @@
 ## Purpose
 This guide explains how to complete `pilot-review-form.csv` and `pilot-timing-form.csv` independently **before** looking at automated PersistenceGraph outputs.
 
+## Where the Forms Come From
+The forms are generated in two steps, both deterministic:
+1. `scripts\build-pilot-inventory.ps1` produces `inventory\pilot-inventory.json` (the eligible production files and their Table C9 groups) from the pinned MyMeetings checkout and the existing extraction artifacts. It never looks at extractor predictions or writes any human-decision field. See `docs\pilot-inventory.md`.
+2. `scripts\prepare-pilot-review.ps1` turns that inventory into the blank review package (inventory CSV, selected files, review form, timing form, annotation guide, instructions, sampling manifest). All human-decision columns are strictly blank.
+
 ## Step-by-Step Instructions
 1. Open `pilot-selected-files.csv` to see the up to 12 files assigned to you across Groups 1–3.
 2. For each file, record `start_time` in `pilot-timing-form.csv`.

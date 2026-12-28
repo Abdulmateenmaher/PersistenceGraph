@@ -19,7 +19,13 @@ Master's research framework: *"A Persistence-Aware Weighted Graph Framework for 
   reconstruction/verification, protocol-readiness reporting, manual-review instructions, and regression
   tests are complete. Local Windows pilot execution and human manual review remain **pending**.
 - **Protocol Status**: `DRAFT — RESEARCHER REVIEW REQUIRED` (do not mark frozen/approved automatically).
-  Fingerprint `47c5eb002726f7e256fcb81aae23262fda4021aac55f5e8899d69320b745be18` verified in Stage 5C.
+  Fingerprint `72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8` (0.5.1-draft;
+  `Attach`/`AttachRange` removed from `explicit_writes` per Table C6; previous Stage 5C value
+  `47c5eb002726f7e256fcb81aae23262fda4021aac55f5e8899d69320b745be18`). See `protocol/protocol-change-log.md`.
+- **Pilot inventory**: `analysis/persistence_graph/pilot_inventory.py` +
+  `analysis/build_pilot_inventory.py` + `scripts\build-pilot-inventory.ps1` produce
+  `inventory/pilot-inventory.json` (the required input of `analysis/prepare_pilot_review.py`);
+  `scripts/run-pilot.ps1` now builds it as its last step. Spec: `docs/pilot-inventory.md`.
 
 ## Technology Stack
 - .NET 10 SDK / C# / Roslyn / MSBuildWorkspace / EF Core
