@@ -43,7 +43,7 @@ approved and is **not** frozen automatically. Researcher approval is mandatory.
 | Leiden settings | Implemented | `leiden.py` constants match `protocol/research-protocol.json` | None | Researcher | Non-blocking |
 | Sampling rules (Table C9) | Implemented | `pilot_review.py` + `protocol/sampling-policy.json` | None | Researcher | Non-blocking |
 | Manual review guidelines | Draft | `docs/how-to-complete-pilot-review.md`, `docs/manual-review-guide.md` | Researcher review | Researcher | Non-blocking |
-| Reproducibility procedures | Implemented | fresh-process replay in `partition_pipeline.py` | None | Researcher | Non-blocking |
+| Reproducibility procedures | Implemented | fresh-process replay in `partition_pipeline.py`; Cross-run reproducibility: two independent full-pipeline executions (20261228_122615 / 20261228_122712) produced byte-identical research artifacts (researcher machine, 2026-12-28), in addition to the within-run fresh-process replay | None | Researcher | Non-blocking |
 | CSV diagnostics schema compatibility | **Fixed (Stage 5C)** | header-based reader sharing `inputs.read_csv_rows`; 31 regression tests | None | Researcher | Non-blocking |
 | Shared-write (Q) layer verification | Independently reconstructed | `writer_inventory_verification` in diagnostics | None | Researcher | Non-blocking |
 | Tracked-write (Category B) coverage | Documented limitation | `docs/tracked-write-limitations.md` | Researcher review | Researcher | Non-blocking |
