@@ -196,6 +196,26 @@ public class EfCoreFixtureTests
     }
 
     [Fact]
+    public async Task IgnoredAndNotMappedPropertiesExcludedFromTrackedEpisode()
+    {
+        // Stage 4 regression: assignments to a fluent-Ignore property (ScratchNote, Sales only)
+        // or a [NotMapped] property (TransientLabel) on a tracked instance are not mapped-property
+        // modifications and must not enter the episode evidence or support a tracked write.
+        var result = await ExtractEfCore();
+        var sales = result.DiscoveredContexts.Single(c => c.ContextId.Key.Contains("SalesDbContext"));
+        var customerEntity = sales.Entities.Single(e => e.EntityId.EntityType.EndsWith(".Customer"));
+        Assert.DoesNotContain("ScratchNote", customerEntity.MappedProperties);
+        Assert.DoesNotContain("TransientLabel", customerEntity.MappedProperties);
+        Assert.Contains("Name", customerEntity.MappedProperties);
+
+        var tracked = Ops(result, "OrderWriter", OperationCategory.WriteB, "SalesDbContext", "Customer");
+        var episode = Assert.Single(tracked);
+        var evidence = result.TrackingEvidence.Single(e => e.Key == episode.TrackingEvidenceKey);
+        Assert.Equal(new[] { "Name" }, evidence.ModifiedProperties);
+        Assert.Equal(2, evidence.ModificationLocations.Count);
+    }
+
+    [Fact]
     public async Task IdenticalReadInventoriesAcrossRules()
     {
         var (result, _) = await Extract(EfCoreProject, "efcore");

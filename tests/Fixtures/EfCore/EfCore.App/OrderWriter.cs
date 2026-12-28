@@ -31,13 +31,18 @@ public sealed class OrderWriter
 
     /// <summary>
     /// Expected: one Category B tracked-modification episode (two modification sites preserved as
-    /// evidence) plus the Find read. Writer under Rule T only.
+    /// evidence) plus the Find read. Writer under Rule T only. The ScratchNote (fluent-ignored in
+    /// Sales) and TransientLabel ([NotMapped]) assignments are not mapped-property modifications:
+    /// they must appear neither in the episode's ModifiedProperties nor in its location count
+    /// (Stage 4 regression fixture; total operation counts are unchanged).
     /// </summary>
     public void RenameCustomerTracked(int id, string name)
     {
         var customer = _sales.Customers.Find(id);
         if (customer is null) return;
         customer.Name = name;
+        customer.ScratchNote = name;
+        customer.TransientLabel = name;
         customer.Name = name.Trim();
         _sales.SaveChanges();
     }

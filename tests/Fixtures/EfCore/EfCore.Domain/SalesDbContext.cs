@@ -26,6 +26,9 @@ public class SalesDbContext : AuditedDbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Invoice>();
+        // Stage 4 regression fixture: ScratchNote is not a mapped property of Sales|Customer,
+        // so assigning it on a tracked instance must not support a Category B write.
+        modelBuilder.Entity<Customer>().Ignore(c => c.ScratchNote);
         base.OnModelCreating(modelBuilder);
     }
 }

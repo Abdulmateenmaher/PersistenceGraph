@@ -1,0 +1,138 @@
+# Windows PowerShell guide (synthetic pipeline)
+
+Exact commands for the full synthetic pipeline on Windows, from the repository
+root in PowerShell. Nothing here touches real codebases (MyMeetings/Todo/
+Jellyfin are Stage 5+); outputs land under `artifacts/manual/<timestamp>/` and
+are git-ignored. The one-click version is `scripts/run-synthetic.ps1`
+(section 11); the manual steps below show exactly what it runs.
+
+## 1. Environment setup (once)
+
+```powershell
+dotnet --list-sdks          # expect a 10.0.x SDK
+dotnet --version            # expect 10.0.x
+py -3.12 --version          # expect Python 3.12.x (install via winget if missing)
+git --version
+```
+
+```powershell
+winget install --id Python.Python.3.12 -e   # only if py -3.12 is missing
+```
+
+## 2. NuGet restoration
+
+```powershell
+dotnet restore PersistenceGraph.sln
+```
+
+## 3. C# build
+
+```powershell
+dotnet build PersistenceGraph.sln -c Release
+```
+
+## 4. C# testing
+
+```powershell
+dotnet test PersistenceGraph.sln -c Release
+```
+
+Expect all tests green (60 tests at Stage 4 handover, plus 1 new regression
+test for ignored/NotMapped tracked properties — 61 total).
+
+## 5. Python environment setup (once)
+
+```powershell
+py -3.12 -m venv analysis\.venv
+analysis\.venv\Scripts\python.exe -m pip install --upgrade pip
+analysis\.venv\Scripts\python.exe -m pip install -r analysis\requirements.lock.txt
+analysis\.venv\Scripts\python.exe analysis\check_environment.py
+```
+
+Expect `python_igraph=0.11.9`, `igraph_c_library=0.10.16`, `leiden_available=True`.
+For the rest of this guide, start each PowerShell session with:
+
+```powershell
+$py = "analysis\.venv\Scripts\python.exe"
+```
+
+## 6. Python testing
+
+```powershell
+& $py -m unittest discover -s analysis/tests -v
+```
+
+Expect `OK` (the dotnet end-to-end test runs, not skips, because `dotnet` is on
+PATH in this environment).
+
+## 7. Synthetic EF Core extraction
+
+```powershell
+$stamp = Get-Date -Format yyyyMMdd_HHmmss
+$run = "artifacts\manual\$stamp"
+dotnet run --project src\PersistenceGraph.Cli -c Release -- `
+  extract --project tests\Fixtures\EfCore\EfCore.App\EfCore.App.csproj `
+  --case efcore --out "$run\efcore"
+```
+
+Expected console line (counts): `contexts=3 entities=8 operations=68 reads=36
+writesA=26 writesB=1 unresolvedOps=4 unsupportedOps=1 writersE=5 writersT=6`.
+
+## 8. Weighted graph construction
+
+```powershell
+& $py -m analysis.build_graphs --input "$run\efcore" --output "$run\graphs" --case efcore
+```
+
+Expect `Invariants: 10/10 passed` and positive pairs G0=16, G1–G4/E-replays=28
+at handover (recorded local results; a mismatch is a finding, not a reason to
+edit the model).
+
+## 9. Leiden clustering
+
+```powershell
+& $py -m analysis.partition_graphs --input "$run\graphs" --output "$run\partitions" --case efcore --seeds 1-10
+```
+
+Expect `Runs: total=70 success=70 failure=0 unavailable=0` and
+`Reproducibility checks passed: true`. Subsets: `--graphs G0,T-G2`,
+`--seeds 3`, `--seeds 1,4,7`, `--attempt 2` (fresh output directory per try).
+
+## 10. Reproducibility verification (fresh process)
+
+```powershell
+& $py -m analysis.partition_graphs --input "$run\graphs" --output "$run\partitions-replay" --case efcore --seeds 1-10
+foreach ($f in "memberships.csv","communities.csv","partition-summary.csv","reproducibility-checks.json","partition-manifest.json") {
+  $h1 = (Get-FileHash "$run\partitions\$f").Hash
+  $h2 = (Get-FileHash "$run\partitions-replay\$f").Hash
+  if ($h1 -ne $h2) { throw "Replay mismatch: $f" }
+}
+"deterministic files identical across fresh processes"
+```
+
+`run-ledger.csv`/`partition-diagnostics.jsonl` legitimately differ only in
+their duration values.
+
+## 11. One-click script
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\run-synthetic.ps1
+```
+
+Runs steps 2–4, 6–10 into a fresh `artifacts/manual/<timestamp>/` tree with
+progress messages and stop-on-error exit-code checks. It never deletes output
+directories. It assumes the .NET 10 SDK and `analysis\.venv` from sections 1/5
+already exist, and fails with instructions if they do not.
+
+## 12. Viewing generated results
+
+```powershell
+Get-Content "$run\partitions\partition-summary.csv" | Select-Object -First 15
+Get-Content "$run\partitions\run-ledger.csv" | Select-Object -First 15
+Get-Content "$run\partitions\reproducibility-checks.json"
+Import-Csv "$run\partitions\communities.csv" | Format-Table RunId, CanonicalCommunityId, Size, Members
+```
+
+`partition-summary.csv` is the quickest defence artefact: one row per
+successful partition (graph, seed, community count/sizes, collapsed flag,
+modularity). `memberships.csv` is the full class-by-class assignment.

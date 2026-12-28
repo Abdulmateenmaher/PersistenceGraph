@@ -84,6 +84,22 @@ class FixtureBuilder:
                 writer.writerow(["Rule", "ContextId", "EntityId", "WriterClassId", "SupportingOperationIds"])
                 for cid, ent in sorted(self.writers[rule]):
                     writer.writerow([rule, CTX, ent, cid, "op-0001"])
+        # The extractor always writes manifest.json; graph construction now requires it
+        # and rejects incomplete builds (compileErrors > 0 / incompleteBuild notes).
+        manifest = {
+            "Case": "fixture",
+            "Counts": {
+                "productionClasses": len(self.classes),
+                "callSites": len(self.calls),
+                "compileErrors": 0,
+                "accessesE": len(self.accesses["E"]),
+                "accessesT": len(self.accesses["T"]),
+                "writersE": len(self.writers["E"]),
+                "writersT": len(self.writers["T"]),
+            },
+            "Notes": None,
+        }
+        (directory / "manifest.json").write_text(json.dumps(manifest) + "\n", encoding="utf-8")
         return directory
 
 
@@ -522,6 +538,49 @@ class TestErrorsAndProtection(TempDirCase):
         for relative in names1:
             self.assertEqual((out1 / relative).read_bytes(), (out2 / relative).read_bytes(), str(relative))
 
+    def test_missing_manifest_rejected(self) -> None:
+        b = FixtureBuilder()
+        b.add_class("A")
+        b.finalize_rules()
+        in_dir = b.write_to(self.root / "nomanifest-in")
+        (in_dir / "manifest.json").unlink()
+        with self.assertRaises(GraphInputError):
+            build_graphs(in_dir, self.root / "nomanifest-out")
+
+    def test_incomplete_build_compile_errors_rejected(self) -> None:
+        b = FixtureBuilder()
+        b.add_class("A")
+        b.finalize_rules()
+        in_dir = b.write_to(self.root / "badbuild-in")
+        manifest = json.loads((in_dir / "manifest.json").read_text(encoding="utf-8"))
+        manifest["Counts"]["compileErrors"] = 2
+        (in_dir / "manifest.json").write_text(json.dumps(manifest) + "\n", encoding="utf-8")
+        with self.assertRaises(GraphInputError):
+            build_graphs(in_dir, self.root / "badbuild-out")
+
+    def test_incomplete_build_notes_rejected(self) -> None:
+        b = FixtureBuilder()
+        b.add_class("A")
+        b.finalize_rules()
+        in_dir = b.write_to(self.root / "incnotes-in")
+        manifest = json.loads((in_dir / "manifest.json").read_text(encoding="utf-8"))
+        manifest["Notes"] = "incompleteBuild"
+        (in_dir / "manifest.json").write_text(json.dumps(manifest) + "\n", encoding="utf-8")
+        with self.assertRaises(GraphInputError):
+            build_graphs(in_dir, self.root / "incnotes-out")
+
+    def test_manifest_class_count_mismatch_rejected(self) -> None:
+        b = FixtureBuilder()
+        b.add_class("A")
+        b.add_class("B")
+        b.finalize_rules()
+        in_dir = b.write_to(self.root / "countmismatch-in")
+        manifest = json.loads((in_dir / "manifest.json").read_text(encoding="utf-8"))
+        manifest["Counts"]["productionClasses"] = 99
+        (in_dir / "manifest.json").write_text(json.dumps(manifest) + "\n", encoding="utf-8")
+        with self.assertRaises(GraphInputError):
+            build_graphs(in_dir, self.root / "countmismatch-out")
+
     def test_manifest_records_hashes(self) -> None:
         b = FixtureBuilder()
         b.add_class("A")
@@ -529,6 +588,7 @@ class TestErrorsAndProtection(TempDirCase):
         _in, out, _summary = self.run_builder(b)
         manifest = json.loads((out / "graph-manifest.json").read_text(encoding="utf-8"))
         self.assertIn("classes.jsonl", manifest["inputFiles"])
+        self.assertIn("manifest.json", manifest["inputFiles"])
         self.assertIn("G1.csv", manifest["outputs"])
         self.assertNotIn("graph-manifest.json", manifest["outputs"])
 

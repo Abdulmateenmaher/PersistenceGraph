@@ -390,6 +390,14 @@ public sealed class PersistenceOperationDetector
         public required SourceLocation RetrievalLocation { get; init; }
         public required string RetrievalKind { get; init; }
         public HashSet<string> MappedPropertyNames { get; init; } = new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// True when MappedPropertyNames came from the discovered entity of the retrieval context
+        /// (so fluent Ignore(property) exclusions of that context are already applied). An empty
+        /// known set then means "no mapped property may be credited", whereas an empty fallback
+        /// set (untraceable source, no discovered entity) keeps the legacy permissive behaviour.
+        /// </summary>
+        public bool MappedPropertiesKnown { get; init; }
         public List<ModificationEvent> Modifications { get; } = new();
         public List<int> InvalidationSpanStarts { get; } = new();
         public bool Detached { get; set; }
@@ -794,6 +802,14 @@ public sealed class PersistenceOperationDetector
                 return null;
             }
 
+            // Prefer the mapped properties of the entity as discovered in the retrieval context:
+            // DbContextDiscovery has already applied that context's fluent Ignore(property)
+            // configurations (and NotMapped exclusions) to it. Recomputing the property list from
+            // the CLR type alone would silently re-admit fluent-ignored properties as tracked
+            // modifications. The CLR-type computation is only the fallback for untraceable sources.
+            var discoveredEntity = source?.Context is not null
+                ? _owner.FindMappedEntity(source.Context, entityType)
+                : null;
             var record = new InstanceRecord
             {
                 Id = _nextRecordId++,
@@ -804,7 +820,10 @@ public sealed class PersistenceOperationDetector
                 IsCollection = isCollection && !elementOfCollection,
                 RetrievalLocation = location,
                 RetrievalKind = name,
-                MappedPropertyNames = new HashSet<string>(DbContextDiscovery.MappedPropertyNames(entityType), StringComparer.Ordinal),
+                MappedPropertyNames = new HashSet<string>(
+                    discoveredEntity?.MappedProperties ?? DbContextDiscovery.MappedPropertyNames(entityType),
+                    StringComparer.Ordinal),
+                MappedPropertiesKnown = discoveredEntity is not null,
             };
             _records.Add(record);
             return record;
@@ -1198,7 +1217,10 @@ public sealed class PersistenceOperationDetector
             if (record.Detached) return;
             var propertyName = target.Property?.Name;
             if (propertyName is null) return;
-            if (record.MappedPropertyNames.Count > 0 && !record.MappedPropertyNames.Contains(propertyName)) return;
+            // A property outside the known mapped set (NotMapped, or fluent Ignore in the retrieval
+            // context) is not a mapped-property modification and cannot support a tracked write.
+            if ((record.MappedPropertiesKnown || record.MappedPropertyNames.Count > 0)
+                && !record.MappedPropertyNames.Contains(propertyName)) return;
 
             var location = _owner.LocationOf(operation);
             if (location is null) return;
@@ -1352,13 +1374,30 @@ public sealed class PersistenceOperationDetector
                 {
                     var episodes = new Dictionary<SaveEvent, List<ModificationEvent>>();
                     var leftover = new List<ModificationEvent>();
+                    // CanReach resets _blockMappingFailed on every probe; accumulate it here so the
+                    // leftover diagnostic below reflects every probe, not only the last one. This
+                    // affects only the recorded unresolved reason, never confirmation.
+                    var anyBlockMappingFailure = false;
                     foreach (var mod in mods)
                     {
-                        var save = orderedSaves.FirstOrDefault(s =>
-                            s.ContextToken == record.ContextToken
-                            && s.Operation.Syntax.SpanStart > mod.Operation.Syntax.SpanStart
-                            && !InvalidatedBetween(record, mod, s)
-                            && CanReach(mod.Operation, s.Operation));
+                        SaveEvent? save = null;
+                        foreach (var candidate in orderedSaves)
+                        {
+                            if (candidate.ContextToken != record.ContextToken
+                                || candidate.Operation.Syntax.SpanStart <= mod.Operation.Syntax.SpanStart
+                                || InvalidatedBetween(record, mod, candidate))
+                            {
+                                continue;
+                            }
+
+                            var canReach = CanReach(mod.Operation, candidate.Operation);
+                            anyBlockMappingFailure |= _blockMappingFailed;
+                            if (canReach)
+                            {
+                                save = candidate;
+                                break;
+                            }
+                        }
                         if (save is null)
                         {
                             leftover.Add(mod);
@@ -1384,7 +1423,7 @@ public sealed class PersistenceOperationDetector
                     {
                         var leftoverReason = !GraphAvailable()
                             ? "controlFlowUnavailable"
-                            : _blockMappingFailed ? "operationBlockMappingUnavailable" : "noFeasibleSave";
+                            : anyBlockMappingFailure ? "operationBlockMappingUnavailable" : "noFeasibleSave";
                         EmitTrackedEpisode(record, leftover, null, confirmed: false, reason: leftoverReason);
                     }
                 }
