@@ -1,4 +1,11 @@
-"""CLI entrypoint to generate Table C9 pilot manual review forms (Stage 5)."""
+"""CLI entrypoint to generate Table C9 pilot manual review forms (Stage 5).
+
+The inventory JSON input is produced by ``analysis.build_pilot_inventory``
+(``scripts\\build-pilot-inventory.ps1``) and validated strictly by
+``analysis.persistence_graph.pilot_inventory.load_inventory_records``:
+missing/unknown fields, non-boolean flags, unsafe paths, and duplicate
+normalized paths are rejected before any review package is written.
+"""
 
 from __future__ import annotations
 
@@ -6,25 +13,14 @@ import argparse
 import json
 from pathlib import Path
 
+from .persistence_graph.pilot_inventory import (
+    PilotInventoryError,
+    load_inventory_records,
+)
 from .persistence_graph.pilot_review import (
     DEFAULT_PER_GROUP_LIMIT,
-    PilotFileRecord,
     write_pilot_review_package,
 )
-
-
-def _load_inventory_json(path: Path) -> list[PilotFileRecord]:
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(raw, list):
-        raise ValueError("Inventory JSON must be a list of file records.")
-    return [
-        PilotFileRecord(
-            relative_path=item["relative_path"],
-            has_context_reference=bool(item.get("has_context_reference", False)),
-            is_repository_or_service=bool(item.get("is_repository_or_service", False)),
-        )
-        for item in raw
-    ]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -42,13 +38,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--source-commit", default=None, help="Pinned source Git commit SHA.")
     args = parser.parse_args(argv)
 
-    records = _load_inventory_json(args.inventory)
-    manifest = write_pilot_review_package(
-        records,
-        args.output,
-        per_group_limit=args.per_group,
-        source_commit=args.source_commit,
-    )
+    try:
+        records = load_inventory_records(args.inventory)
+        manifest = write_pilot_review_package(
+            records,
+            args.output,
+            per_group_limit=args.per_group,
+            source_commit=args.source_commit,
+        )
+    except (ValueError, FileExistsError, OSError) as exc:
+        print(f"Error: {exc}")
+        return 2
     print(json.dumps(manifest, indent=2))
     return 0
 

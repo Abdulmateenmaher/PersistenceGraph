@@ -77,4 +77,14 @@ $replayDir = Join-Path $OutputRoot "reproducibility"
 & $PythonExecutable -m analysis.partition_graphs --input $graphsDir --output $replayDir --case mymeetings-pilot --seeds 1-10
 if ($LASTEXITCODE -ne 0) { throw "Pilot reproducibility replay failed with exit code $LASTEXITCODE" }
 
+$inventoryDir = Join-Path $OutputRoot "inventory"
+Write-Host "=== Building Table C9 pilot inventory ===" -ForegroundColor Cyan
+& (Join-Path $PSScriptRoot "build-pilot-inventory.ps1") `
+    -SourceRoot $pilotRepoDir `
+    -ExtractionDir $extractionDir `
+    -OutputDir $inventoryDir `
+    -ExpectedCommit $ExpectedCommit `
+    -PythonExecutable $PythonExecutable
+
 Write-Host "Pilot run completed: $OutputRoot" -ForegroundColor Green
+Write-Host "Next: scripts\prepare-pilot-review.ps1 -InventoryJson (Join-Path $inventoryDir 'pilot-inventory.json') -OutputDir (Join-Path $OutputRoot 'manual-review')" -ForegroundColor Yellow

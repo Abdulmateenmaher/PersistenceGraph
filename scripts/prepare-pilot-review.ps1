@@ -14,6 +14,19 @@ $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 if (-not $PythonExecutable) { $PythonExecutable = Join-Path $repoRoot "analysis\.venv\Scripts\python.exe" }
 
+if (-not (Test-Path -LiteralPath $InventoryJson -PathType Leaf)) {
+    throw "InventoryJson does not exist: $InventoryJson. Generate it first with scripts\build-pilot-inventory.ps1 (python -m analysis.build_pilot_inventory)."
+}
+if (Test-Path -LiteralPath $OutputDir -PathType Container) {
+    $existing = Get-ChildItem -LiteralPath $OutputDir -Force
+    if ($existing) {
+        throw "OutputDir is not empty: $OutputDir. Refusing to overwrite existing files; previously generated review forms and human annotations are never overwritten."
+    }
+}
+if (-not (Test-Path -LiteralPath $PythonExecutable -PathType Leaf)) {
+    throw "Python executable not found: $PythonExecutable. Create the analysis venv (python -m venv analysis\.venv; analysis\.venv\Scripts\python.exe -m pip install -r analysis\requirements.lock.txt) or pass -PythonExecutable."
+}
+
 & $PythonExecutable -m analysis.prepare_pilot_review `
     --inventory $InventoryJson `
     --output $OutputDir `

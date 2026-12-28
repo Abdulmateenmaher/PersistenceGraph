@@ -105,6 +105,12 @@ writer/access inventory and undermined every downstream diagnostic.
   raw Q layer empty; protocol fingerprint reproduced.
 - **Protocol:** `python -m analysis.verify_protocol` → `valid: true`, fingerprint
   `47c5eb002726f7e256fcb81aae23262fda4021aac55f5e8899d69320b745be18`.
+  **Addendum (2026-12-28, later the same day):** `extraction-signatures.json` was
+  corrected to remove `Attach`/`AttachRange` from `explicit_writes` (Proposal
+  Table C6). The protocol is now at 0.5.1-draft with fingerprint
+  `72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8`; see
+  `protocol/protocol-change-log.md`. The fingerprint above is the historical
+  Stage 5C value.
 
 ## 6. Pilot evidence verification
 

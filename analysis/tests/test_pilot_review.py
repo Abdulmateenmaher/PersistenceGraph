@@ -117,6 +117,21 @@ class TestPilotReviewSampling(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 write_pilot_review_package(records, out_dir)
 
+    def test_annotation_guide_attach_correction(self) -> None:
+        """Generated annotation guide must carry the Table C6 Attach rule."""
+        records = [PilotFileRecord("src/Ctx.cs", has_context_reference=True)]
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "review"
+            write_pilot_review_package(records, out_dir)
+            guide = (out_dir / "pilot-annotation-guide.md").read_text(encoding="utf-8")
+            self.assertIn("Attach", guide)
+            self.assertIn("no write", guide.lower())
+            self.assertIn("Category A requires qualifying explicit write evidence".lower(), guide.lower())
+            self.assertIn("feasible later save", guide.lower())
+            # Attach must never be listed among explicit-write signatures.
+            self.assertNotIn("`Attach`, `AttachRange`", guide)
+            self.assertNotIn("`AttachRange`,", guide)
+
 
 if __name__ == "__main__":
     unittest.main()

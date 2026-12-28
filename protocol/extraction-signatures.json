@@ -8,9 +8,12 @@
   "explicit_writes": [
     "Add", "AddAsync", "AddRange", "AddRangeAsync",
     "Update", "UpdateRange",
-    "Remove", "RemoveRange",
-    "Attach", "AttachRange"
+    "Remove", "RemoveRange"
   ],
+  "explicit_state": [
+    "Assignment of Added, Modified or Deleted to an entry with a resolved target"
+  ],
+  "attach_note": "Attach or AttachRange alone supplies no write (Table C6). SaveChanges and property assignment alone are not Category A writes.",
   "tracked_modifications": [
     "Property assignment or collection mutation on a tracked entity loaded from a supported read, followed by SaveChanges/SaveChangesAsync in the same method scope"
   ],

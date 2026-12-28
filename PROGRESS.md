@@ -384,3 +384,57 @@ review of Stage 5C and explicit protocol freeze approval. Remaining blockers: re
 decision on metadata-only expressions in G0; local Windows pilot execution + regenerated
 diagnostics; completion of the 12-file manual review with timings; Jellyfin nonempty cell
 count `k`; explicit protocol approval.
+
+## Stage 5C follow-up: pilot inventory generation (2026-12-28, later session)
+
+Root cause: `analysis/prepare_pilot_review.py` requires `inventory/pilot-inventory.json`
+but no component produced it (`scripts/run-pilot.ps1` ended at reproducibility replay;
+full-repo search found no equivalent generator). Implemented, preserving the approved
+methodology and reusing the existing Table C9 machinery:
+
+- `analysis/persistence_graph/pilot_inventory.py` (new): deterministic inventory generator.
+  Frame = every `.cs` file under the source root (minus `.git/`, `obj/`, `bin/`); file-level
+  exclusions mirror `ProductionClassScanner.cs` + `protocol/source-exclusions.json`
+  (testProject nearest-project rule, generated filename pattern, Migrations path,
+  Startup.cs/Program.cs startupSeeding, noProductionClass via Roslyn `classes.jsonl`);
+  classification strips comments/string literals before whole-word context-name matching
+  (`contexts.jsonl` names; qualified/global::/using-alias forms; bare EF usings and
+  non-context interface receivers do not count) and marks repository/service classes via
+  Roslyn symbols, declarations, base lists, or file-name stem; group assignment + selection
+  reuse `pilot_review.classify_and_select` unchanged (strict 1 > 2 > 3 precedence, first 4
+  per group in ordinal path order, max 12, no duplicates, no backfill, no randomness,
+  no use of `operations.jsonl`/`writers-*.csv`/predictions). Outputs genuine-boolean
+  `inventory/pilot-inventory.json` (strictly validated schema: missing/unknown fields,
+  non-boolean flags, unsafe/duplicate paths rejected) plus `pilot-inventory-manifest.json`
+  (repo id, verified commit, extraction manifest ref + SHA-256, generator version, rules,
+  eligible total, exclusion counts, group counts, inventory SHA-256, UTC timestamp isolated
+  from deterministic content via `manifest_deterministic_sha256`). Validates pinned commit +
+  clean working tree via git; refuses compile-error/incompleteBuild/commit-mismatch
+  extractions; refuses declared files that are excluded (`startupSeeding` scanner gap) or
+  missing from the checkout; never overwrites non-empty outputs.
+- `analysis/build_pilot_inventory.py` (new): CLI (`python -m analysis.build_pilot_inventory`).
+- `scripts/build-pilot-inventory.ps1` (new): Windows wrapper, independent of
+  extraction/graph/partitioning reruns; `scripts/run-pilot.ps1` now builds the inventory as
+  its last step (root-cause fix); `scripts/prepare-pilot-review.ps1` now validates inputs and
+  never overwrites existing outputs.
+- `analysis/prepare_pilot_review.py`: inventory loading hardened through the strict
+  `load_inventory_records` validator; actionable error message when the inventory is missing.
+- Protocol correction (0.5.1-draft): `protocol/extraction-signatures.json` no longer lists
+  `Attach`/`AttachRange` as explicit writes; `attach_note` added (Proposal Table C6:
+  "Attach or AttachRange alone supplies no write"). Extractor semantics unchanged (extractor
+  already treats Attach as non-write). Generated annotation guide
+  (`pilot_review._annotation_guide_markdown`) and `docs/how-to-complete-pilot-review.md`
+  corrected. New DRAFT fingerprint
+  `72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8`
+  (was `47c5eb002726f7e256fcb81aae23262fda4021aac55f5e8899d69320b745be18`);
+  entry added to `protocol/protocol-change-log.md` — researcher review required.
+- Tests: `analysis/tests/test_pilot_inventory.py` (65 new) + Attach-correction test in
+  `test_pilot_review.py`. Sandbox run: **Ran 224 tests, OK (skipped=1)** — the skipped test
+  is the dotnet end-to-end (no .NET SDK here). Counts previously researcher-reported
+  (61 C# / 121 Python) remain unverified here.
+- Docs: `docs/pilot-inventory.md` (new spec), `docs/pilot-execution-guide.md`,
+  `docs/manual-review-guide.md`, `docs/testing.md`, protocol freeze/readiness fingerprint
+  updates. Real MyMeetings/Windows inventory generation and review-package generation remain
+  **pending** (researcher machine); the researcher-reported baseline (Run ID
+  `20261228_100816`, 877 classes, 2654 call sites, 4 contexts, 36 operations, Rule E/T
+  16/16, invariants 10/10, Leiden 70/30/40/0) is still not independently verified here.

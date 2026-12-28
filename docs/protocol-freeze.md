@@ -16,7 +16,14 @@ The machine-readable protocol lives under `protocol/`:
 Run `python -m analysis.verify_protocol` (or `scripts\verify-protocol.ps1`) to validate that protocol values match the implemented constants in `analysis/persistence_graph/leiden.py` and to compute the deterministic SHA-256 fingerprint.
 
 Current draft fingerprint (computed 2026-12-28):
-`47c5eb002726f7e256fcb81aae23262fda4021aac55f5e8899d69320b745be18`
+`72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8`
+
+**Changed on 2026-12-28 (0.5.1-draft):** `extraction-signatures.json` no longer
+lists `Attach`/`AttachRange` as explicit writes (Proposal Table C6: "Attach or
+AttachRange alone supplies no write"); an explicit `attach_note` was added.
+This corrected an annotation-documentation/protocol inconsistency; no
+extractor semantics changed. See `protocol/protocol-change-log.md`. The
+previous fingerprint was `47c5eb002726f7e256fcb81aae23262fda4021aac55f5e8899d69320b745be18`.
 
 ## Stage 5C verification (2026-12-28)
 
