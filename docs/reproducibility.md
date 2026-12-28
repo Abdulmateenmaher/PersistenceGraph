@@ -81,3 +81,55 @@ both graph builds.
 - Never overwrite a previous output directory: every tool refuses non-empty
   outputs. Replays and retries use fresh timestamped directories, and the
   failed first attempt stays in the ledger of its own run.
+
+## Recreating the Python environment (Windows)
+
+Virtual environments are **not** part of the repository. `.venv/`, `venv/`,
+`env/` and `analysis/.venv/` are ignored by `.gitignore`, and previously
+tracked environment files were removed from Git tracking in the hygiene
+cleanup (files remain on the local machine — `git rm --cached` only untracks).
+
+If you pull the cleanup (or clone the repo) and the Python environment is
+missing, recreate it from the pinned dependency specification:
+
+**1. Create the venv** (from the repository root, in PowerShell):
+
+```powershell
+python -m venv .venv
+```
+
+**2. Install the pinned analysis dependencies:**
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r analysis\requirements.lock.txt
+```
+
+**3. Verify the install:**
+
+```powershell
+.\.venv\Scripts\python.exe -c "import igraph, texttable; print(igraph.__version__)"
+# expected: 0.11.9
+```
+
+**4. Use the venv's interpreter for all analysis commands** (it is the one the
+documentation and `scripts/Complete-Stage5.ps1` preflight expect):
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s analysis\tests
+.\.venv\Scripts\python.exe -m analysis.verify_protocol
+```
+
+Notes:
+
+- `analysis\requirements.lock.txt` is the authoritative pin:
+  `igraph==0.11.9`, `texttable==1.7.6`. A fresh install from this file
+  reproduces exactly the pinned versions (verified during the cleanup).
+- `analysis\requirements.txt` contains the runtime-only pin (`igraph==0.11.9`)
+  for environments that do not need the reporting tables; the lock file is
+  recommended for full reproduction.
+- Any standard venv location works; the tools only require a Python 3.12
+  interpreter with the pinned packages importable. Point `Complete-Stage5.ps1`
+  at your interpreter with `-PythonExecutable` if you keep the venv elsewhere.
+- The .NET side (Stages 1–2 extractor, C# tests) is unaffected by this cleanup
+  and is restored from the .NET SDK / NuGet restore, not from the venv.

@@ -740,3 +740,14 @@ Stage 6 is not started by this change.
   against `main` (state `OPEN`, not merged — the merge remains a researcher action per the
   freeze constraints). `Ran 269 tests, OK (skipped=1)`; `verify_protocol` valid, fingerprint
   `72df430c…` unchanged. Remaining work is researcher-only (see above).
+
+- **2026-12-28 (repository hygiene cleanup):** removed 538 Git-tracked virtual environment files
+  from the root `.venv/` using `git rm --cached` (local working copies preserved on disk; no
+  history rewrite, no force-push). Verified all tracked `.venv/` content was generated
+  environment files (site-packages `igraph 0.11.9` / `texttable 1.7.6`, `pip`, `Scripts`,
+  `Include`, `pyvenv.cfg`) with no source or research artifacts inside. Added `.gitignore`
+  rules for `.venv/`, `venv/`, `env/`, `ENV/` and `analysis/.venv/`. Reproducibility of the
+  Python environment verified from `analysis/requirements.lock.txt` in a fresh venv
+  (`igraph==0.11.9`, `texttable==1.7.6`). Regression suite re-run: `Ran 269 tests, OK
+  (skipped=1)`; protocol fingerprint unchanged (`72df430c…`). Windows recreation steps
+  documented in `docs/reproducibility.md`.
