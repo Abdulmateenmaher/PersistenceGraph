@@ -7,7 +7,8 @@ param(
     [Parameter(Mandatory = $true)][string]$PilotRepoDir,
     [Parameter(Mandatory = $true)][string]$OutputDir,
     [string]$ExpectedCommit = "91c8ef24b4cb6ef558c95d8267fa07d68c7059f8",
-    [string]$ProjectRelativePath = "src/API/CompanyName.MyMeetings.API/CompanyName.MyMeetings.API.csproj"
+    [string]$ProjectRelativePath = "src/API/CompanyName.MyMeetings.API/CompanyName.MyMeetings.API.csproj",
+    [switch]$DisableNuGetAudit
 )
 
 $ErrorActionPreference = "Stop"
@@ -30,7 +31,12 @@ try {
 
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     Write-Host "=== dotnet restore ===" -ForegroundColor Cyan
-    dotnet restore $projectPath 2>&1 | Tee-Object -FilePath (Join-Path $OutputDir "restore.log")
+    if ($DisableNuGetAudit) {
+        Write-Warning "NuGetAudit disabled for isolated static-analysis restore only (not for runtime/deployment)."
+        dotnet restore $projectPath -p:NuGetAudit=false 2>&1 | Tee-Object -FilePath (Join-Path $OutputDir "restore.log")
+    } else {
+        dotnet restore $projectPath 2>&1 | Tee-Object -FilePath (Join-Path $OutputDir "restore.log")
+    }
     if ($LASTEXITCODE -ne 0) { throw "Pilot restore failed with exit code $LASTEXITCODE" }
 
     Write-Host "=== dotnet build (Release #1) ===" -ForegroundColor Cyan
@@ -46,6 +52,7 @@ try {
         commit = $head
         project = $ProjectRelativePath
         configuration = "Release"
+        nuget_audit_disabled = [bool]$DisableNuGetAudit
         duration_seconds = [math]::Round($sw.Elapsed.TotalSeconds, 2)
         completed_at_utc = (Get-Date).ToUniversalTime().ToString("o")
         status = "SUCCEEDED"
