@@ -227,3 +227,43 @@ powershell -ExecutionPolicy Bypass -File scripts\compare-synthetic-runs.ps1 `
 - Explicit researcher protocol approval / freeze.
 
 Stage 6 begins only after these are resolved and the protocol is frozen.
+
+## 14. Closure addendum — startup-seeding fix and verified pilot of record (2026-12-28)
+
+This addendum supersedes the execution-status items in §13 where noted. All
+numbers below are researcher-verified Windows terminal results (exact values,
+not invented); the sandbox re-ran only the Python suite and protocol
+verification for the docs-only closure change.
+
+**Startup-seeding exclusion (PR #8, merge `b84a696`).** The approved
+`startupSeeding` exclusion is now enforced in `ProductionClassScanner.
+IsExcluded` (any declaration in a file named exactly `Program.cs`/`Startup.cs`,
+case-insensitive; class names alone never exclude). The pilot-inventory
+generator's refusal is retained unchanged as stale-artifact protection and was
+verified against the pre-fix run `20261228_100816`. PR #9 (merge `8397f46`)
+forwarded the scoped `-DisableNuGetAudit` restore exception through
+`run-pilot.ps1`; no `protocol/*.json` changed in either PR.
+
+**Verified totals (researcher Windows terminal):**
+
+- `dotnet test PersistenceGraph.sln -c Release` → **63/63 passed** (0 failed, 0 skipped).
+- Python `unittest discover -s analysis/tests` → **224/224 OK** (0 skipped).
+- `python -m analysis.verify_protocol` → valid; fingerprint
+  `72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8` unchanged.
+
+**Fresh pilot of record — run `20261228_122615`** (pinned commit `91c8ef24…`):
+875 classes, 2632 call sites, 0 compile errors, 4 contexts, 20 entities,
+36 operations (19 reads / 17 writesA / 0 writesB), writers E/T 16/16,
+invariants 10/10, G2–G4 unavailable (zero-total Q layer), Leiden 70 runs =
+30 success / 40 unavailable / 0 failure, fresh-process replay passed.
+Inventory: 826 eligible files; groups available 32/1/793, selected 4/1/4.
+Review package generated (forms strictly blank) and `verify-pilot.ps1`
+reported "Pilot verification passed." Run-directory bookkeeping for all five
+runs (`100549`, `100816`, `122246`, `122615`, `122712`) is recorded as a run
+registry in `PROGRESS.md`; nothing was deleted.
+
+**Remaining before Stage 6:** human manual review of the 9 selected files
+with recorded timings; protocol freeze decisions — 0.5.1-draft approval,
+the G0 metadata-only question, and the Group 2 observation (exactly one
+Group 2-eligible production file under the approved rule; a fact for freeze
+review, not a proposed rule change — see `docs/protocol-readiness.md`).

@@ -51,6 +51,19 @@ approved and is **not** frozen automatically. Researcher approval is mandatory.
 | Security / dependency records | Preserved | `scripts/build-pilot.ps1` `-DisableNuGetAudit` is opt-in and scoped; NU1902 (IdentityServer4 4.1.2) preserved | None | Researcher | Non-blocking |
 | **Protocol approval / freeze** | **PENDING** | researcher sign-off required | Researcher approval mandatory | Researcher | **Blocking** |
 
+## Verified pilot observation — Table C9 Group 2 (2026-12-28)
+
+Recorded from the post-fix pilot run `20261228_122615` (pinned MyMeetings
+commit `91c8ef24…`, researcher-verified): applying the approved
+Repository/Service classification rule exactly as specified yields
+**exactly one** eligible production file in Group 2 (available G1/G2/G3 =
+32/1/793; selected 4/1/4 = 9 files). This matches the application's
+architecture, which uses command handlers + Dapper queries rather than
+repository classes. This is a **fact for researcher review at protocol
+freeze**, recorded so the shortfall is explicit — it is **not** a proposed
+change to the Table C9 rule, the per-group limit, or the no-backfill
+selection policy.
+
 ## Outstanding researcher decisions
 
 1. **Synthetic discrepancy (metadata-only configuration expressions).** Decide whether
@@ -58,11 +71,14 @@ approved and is **not** frozen automatically. Researcher approval is mandatory.
    current approved definition includes them. Excluding them is a methodological change
    requiring approval and a protocol-change-log entry plus a new fingerprint. See
    `docs/synthetic-extraction-audit.md`.
-2. **Local Windows pilot execution.** Confirm the Stage 5 MyMeetings pilot build, extraction,
-   graph construction, and Leiden partitioning on the researcher machine, then regenerate the
-   diagnostics into a timestamped output directory.
-3. **Manual review.** Complete review of up to 12 pilot files and record active review
-   durations (see `docs/how-to-complete-pilot-review.md`).
+2. **Local Windows pilot execution — completed 2026-12-28.** Fresh post-fix run
+   `20261228_122615` (pilot of record) completed build, extraction, graph construction,
+   Leiden partitioning, reproducibility replay, inventory generation and pilot
+   verification on the researcher machine; see "Verified pilot observation" above and
+   `PROGRESS.md`.
+3. **Manual review.** Complete review of the 9 selected pilot files from run
+   `20261228_122615` and record active review durations (see
+   `docs/how-to-complete-pilot-review.md`); Group 2 has only 1 available file (see above).
 4. **Jellyfin cell count `k`.** Confirm the nonempty independent sampling cell count before
    finalizing the independent sample cap. Do not assume `k = 4`; Jellyfin is not inspected in
    Stage 5.

@@ -82,15 +82,37 @@ row; partial classes produce one row per declaration file (Proposal §4.4
 keeps both locations); nested classes share their file's single row. 877
 production classes do **not** mean 877 files.
 
-### Known scanner gap (researcher decision pending)
+### Startup-seeding exclusion (resolved — enforced in the extractor since PR #8)
 
-`ProductionClassScanner` declares a `ReasonStartupSeeding` constant but never
-applies it in `IsExcluded` (manifest `Exclusions` likewise lists
-`startupSeeding` without enforcing it). The inventory follows the approved
-protocol (startup/seeding excluded). If an extraction ever declares a class
-in `Startup.cs`/`Program.cs`, the generator **refuses** with a clear error
-instead of silently deviating from either rule — see *Remaining methodological
-ambiguities* below.
+Resolved 2026-12-28 by researcher-approved PR #8 (merge `b84a696`):
+`ProductionClassScanner.IsExcluded` now enforces `ReasonStartupSeeding` — a
+class is excluded when **any** of its declarations is in a file named exactly
+`Program.cs` or `Startup.cs` (case-insensitive), checked after `migrations`
+in the precedence order above. The file-level rule is whole-file, so a
+partial class with any declaration in an entry-point file is excluded
+entirely; a class merely *named* `Program`/`Startup` but declared in another
+file is **not** excluded. The manifest `Exclusions` list already advertised
+`startupSeeding`; since PR #8 it is truthful, and the extractor and this
+generator use the same filename set.
+
+The generator's refusal is retained unchanged as stale-artifact protection:
+if `classes.jsonl` declares a production class in an excluded file (for
+example a pre-fix extraction such as `20261228_100816`, or any foreign/stale
+artifact), the generator **refuses** with a clear error instead of silently
+accepting an extraction inconsistent with the approved exclusions. The
+remedy is always to re-run extraction against the pinned revision into a
+**fresh** run-id directory — never to overwrite or reuse a historical run.
+
+**Sanity note (run `20261228_122615`):** exclusion counts were
+`noProductionClass: 109`, `startupSeeding: 3`, `testProject: 124`, and zero
+`generated`/`migrations`. Checked against the committed tree at the pinned
+commit `91c8ef24…` (`git ls-files`, 1062 `.cs` files): no `.cs` file has a
+`Migrations` path segment (only `.sql` scripts under
+`src/Database/…/Scripts/Migrations/`), and no `*.g.cs`/`*.Designer.cs`/
+`*.generated.cs`/`*.AssemblyAttributes.cs` exists — the only generated-pattern
+names are 6 `AssemblyInfo.cs` files inside test projects, counted under
+`testProject` by precedence; the 3 entry-point files (API `Program.cs`,
+API `Startup.cs`, `DatabaseMigrator/Program.cs`) match `startupSeeding: 3`.
 
 ## Classification (Table C9 groups)
 
@@ -167,5 +189,10 @@ partitioning, so a full pilot run ends with `inventory/` populated.
 ## Status
 
 - Completed implementation + automated verification (Python; synthetic
-  fixtures). Real MyMeetings/Windows execution is **pending** (researcher
-  machine).
+  fixtures).
+- **Real MyMeetings execution completed 2026-12-28 (researcher Windows
+  machine), run `20261228_122615` (pilot of record):** inventory generated
+  with 826 eligible files (groups available 32/1/793, selected 4/1/4) and
+  the review package built successfully. The historical pre-fix run
+  `20261228_100816` inventory refusal was verified against that run before
+  the fix; its artifacts are preserved and must not be overwritten or reused.

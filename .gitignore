@@ -433,3 +433,6 @@ review/private/
 review/locked/
 credentials/
 *.pfx
+
+# JetBrains IDE settings (local only; must never be committed)
+.idea/
