@@ -1,0 +1,38 @@
+{
+  "protocol_version": "0.5.0-draft",
+  "framework_version": "0.5.0-stage5",
+  "status": "DRAFT — RESEARCHER REVIEW REQUIRED",
+  "approved_research_title": "A Persistence-Aware Weighted Graph Framework for Microservice Boundary Identification in .NET Monolithic Applications",
+  "researcher_approval": {
+    "approved": false,
+    "approved_by": null,
+    "approved_date": null
+  },
+  "mathematical_model": {
+    "layers": ["S", "P", "Q"],
+    "similarity": "Jaccard(X, Y) = |X intersect Y| / |X union Y|; 0 when union is empty",
+    "normalization": "Independent per-layer normalization over unordered class pairs",
+    "primary_comparisons": ["G1 - G0", "G2 - G1", "G2 - G0"],
+    "required_identity": "G2 - G1 = 0.25 * (Q - P)",
+    "zero_total_layer_policy": "mark_unavailable_no_redistribution"
+  },
+  "extraction_rules": {
+    "Rule E": "Supported EF Core reads and explicit writes",
+    "Rule T": "Supported EF Core reads, explicit writes, and supported tracked modifications"
+  },
+  "leiden": {
+    "graph_type": "undirected",
+    "objective_function": "modularity",
+    "resolution": 1.0,
+    "beta": 0.01,
+    "n_iterations": -1,
+    "initial_membership": "singleton",
+    "seeds": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  },
+  "outstanding_decisions": [
+    "Confirm whether EF Core model-configuration property expressions (e.g., Ignore(c => c.ScratchNote)) count as structural call sites (79 vs 82 synthetic discrepancy).",
+    "Confirm local Windows execution of Stage 5 MyMeetings pilot build, extraction, graph construction, and Leiden partitioning.",
+    "Complete manual review of up to 12 pilot files and record active review durations.",
+    "Confirm Jellyfin nonempty cell count k before finalizing independent sample cap."
+  ]
+}

@@ -1,0 +1,96 @@
+"""Unit tests for Table C9 pilot manual review sampling and blank form generation."""
+
+from __future__ import annotations
+
+import csv
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from analysis.persistence_graph.pilot_review import (
+    PilotFileRecord,
+    classify_and_select,
+    write_pilot_review_package,
+)
+
+
+class TestPilotReviewSampling(unittest.TestCase):
+    def test_group_precedence_and_no_duplicates(self) -> None:
+        records = [
+            PilotFileRecord("src/A_Both.cs", has_context_reference=True, is_repository_or_service=True),
+            PilotFileRecord("src/B_Repo.cs", has_context_reference=False, is_repository_or_service=True),
+            PilotFileRecord("src/C_Other.cs", has_context_reference=False, is_repository_or_service=False),
+        ]
+        inventory, selected = classify_and_select(records, per_group_limit=4)
+        by_path = {r["relative_path"]: r for r in inventory}
+        self.assertEqual(by_path["src/A_Both.cs"]["group"], 1)
+        self.assertEqual(by_path["src/B_Repo.cs"]["group"], 2)
+        self.assertEqual(by_path["src/C_Other.cs"]["group"], 3)
+        self.assertEqual(len(selected), 3)
+        self.assertEqual(len({r["relative_path"] for r in selected}), 3)
+
+    def test_ordinal_sorting_and_per_group_limit(self) -> None:
+        records = [
+            PilotFileRecord(f"src/file_{i}.cs", has_context_reference=True)
+            for i in [5, 1, 4, 2, 3, 0]
+        ]
+        inventory, selected = classify_and_select(records, per_group_limit=4)
+        self.assertEqual(len(inventory), 6)
+        self.assertEqual(len(selected), 4)
+        self.assertEqual(
+            [r["relative_path"] for r in selected],
+            ["src/file_0.cs", "src/file_1.cs", "src/file_2.cs", "src/file_3.cs"],
+        )
+
+    def test_fewer_than_four_and_empty_groups(self) -> None:
+        records = [PilotFileRecord("src/only_other.cs")]
+        inventory, selected = classify_and_select(records, per_group_limit=4)
+        self.assertEqual(len(inventory), 1)
+        self.assertEqual(len(selected), 1)
+        self.assertEqual(selected[0]["group"], 3)
+
+    def test_duplicate_paths_rejected(self) -> None:
+        records = [
+            PilotFileRecord("src\\dup.cs"),
+            PilotFileRecord("src/dup.cs"),
+        ]
+        with self.assertRaises(ValueError):
+            classify_and_select(records)
+
+    def test_blank_forms_generated_and_overwrite_refused(self) -> None:
+        records = [
+            PilotFileRecord("src/Ctx.cs", has_context_reference=True),
+            PilotFileRecord("src/Repo.cs", is_repository_or_service=True),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "review"
+            manifest = write_pilot_review_package(records, out_dir, source_commit="abc123")
+            self.assertEqual(manifest["human_review_status"], "PENDING_MANUAL_REVIEW")
+            self.assertFalse(manifest["forms_prefilled"])
+
+            with (out_dir / "pilot-review-form.csv").open(encoding="utf-8", newline="") as f:
+                rows = list(csv.DictReader(f))
+            self.assertEqual(len(rows), 2)
+            for row in rows:
+                self.assertEqual(row["explicit_negative_file"], "")
+                self.assertEqual(row["reviewer_notes"], "")
+                self.assertEqual(row["review_date"], "")
+
+            with (out_dir / "pilot-timing-form.csv").open(encoding="utf-8", newline="") as f:
+                trows = list(csv.DictReader(f))
+            self.assertEqual(len(trows), 2)
+            for row in trows:
+                self.assertEqual(row["active_review_minutes"], "")
+
+            self.assertTrue((out_dir / "pilot-annotation-guide.md").is_file())
+            self.assertTrue((out_dir / "pilot-review-instructions.md").is_file())
+            saved = json.loads((out_dir / "pilot-sampling-manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(saved["source_commit"], "abc123")
+
+            with self.assertRaises(FileExistsError):
+                write_pilot_review_package(records, out_dir)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -73,7 +73,7 @@ public class EfCoreFixtureTests
 
         Assert.Equal(5, sales.Entities.Count);
         Assert.Equal(2, billing.Entities.Count);
-        Assert.Equal(1, audited.Entities.Count);
+        Assert.Single(audited.Entities);
         Assert.Equal(8, result.DiscoveredContexts.Sum(c => c.Entities.Count));
 
         // Inherited DbSet (declared on the abstract base) resolves into the derived context.
@@ -261,7 +261,7 @@ public class EfCoreFixtureTests
         var ops = OpsOf(result, "OrderWriter").Where(o => o.MethodId.Contains("RenameOrderNoTrackingAsync")).ToList();
         Assert.Contains(ops, o => o.Category == OperationCategory.Read && o.OperationKind == "FirstAsync");
         Assert.DoesNotContain(ops, o => o.Category == OperationCategory.WriteB);
-        var unresolved = Assert.Single(ops.Where(o => o.Category == OperationCategory.Unresolved));
+        var unresolved = Assert.Single(ops, o => o.Category == OperationCategory.Unresolved);
         Assert.Equal("noTrackingSource", unresolved.DiagnosticReason);
     }
 
@@ -518,13 +518,13 @@ public class EfCoreFixtureTests
     public async Task EmptyPersistenceInventoriesForNonEfFixture()
     {
         var (result, outDir) = await Extract(CallsProject, "synthetic");
-        Assert.Equal(0, result.DiscoveredContexts.Count);
+        Assert.Empty(result.DiscoveredContexts);
         Assert.Empty(result.PersistenceOperations);
         Assert.Empty(result.WritersE);
         Assert.Empty(result.WritersT);
         Assert.Equal(0, result.Manifest.Counts["reads"]);
         Assert.True(File.Exists(Path.Combine(outDir, "operations.jsonl")));
         Assert.Equal(0, File.ReadAllLines(Path.Combine(outDir, "operations.jsonl")).Count(l => l.Length > 0));
-        Assert.Equal(1, File.ReadAllLines(Path.Combine(outDir, "writers-E.csv")).Length); // header only
+        Assert.Single(File.ReadAllLines(Path.Combine(outDir, "writers-E.csv"))); // header only
     }
 }

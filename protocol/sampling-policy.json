@@ -1,0 +1,19 @@
+{
+  "description": "Pilot manual review sampling and workload policy (Proposal Table C9).",
+  "pilot_groups_precedence": [
+    "Group 1 - Context-referencing production files",
+    "Group 2 - Other repository or service files",
+    "Group 3 - Remaining eligible production files"
+  ],
+  "per_group_limit": 4,
+  "max_pilot_files": 12,
+  "ordering": "stable_ordinal_path",
+  "workload_formula": {
+    "budget_minutes_default": 900,
+    "max_per_cell_cap": 15,
+    "max_total_planned_sample": 60,
+    "formula": "cap = min(15, floor(B / (k * m)))",
+    "zero_duration_policy": "ignore_for_median",
+    "missing_duration_policy": "pending"
+  }
+}
