@@ -1,0 +1,492 @@
+"""Stage 5 completion / readiness checker (Phases J and K).
+
+Produces a machine-readable JSON and human-readable Markdown readiness report
+covering the 22 Stage 5 completion checks. Every check is categorized as one of:
+
+    PASS                  - verified present and correct in this environment.
+    FAIL                  - present but inconsistent / defective.
+    PENDING_RESEARCHER    - requires an explicit researcher decision or approval.
+    PENDING_LOCAL_EXECUTION - requires artifacts produced by local Windows execution.
+    NOT_APPLICABLE        - not applicable to this stage.
+
+Missing local artifacts (the web environment has no Windows pilot artifacts) are
+reported as ``PENDING_LOCAL_EXECUTION``, never as success. Stage 5 is never
+reported as fully complete while required research evidence or approvals are
+missing.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .errors import GraphInputError
+from .pilot_review_validation import (
+    MODE_COMPLETED,
+    MODE_STRUCTURE_ONLY,
+    validate_manual_review_package,
+)
+from .protocol import compute_protocol_fingerprint, validate_protocol
+from .workload import calculate_workload, load_timing_csv
+
+STATUS_PASS = "PASS"
+STATUS_FAIL = "FAIL"
+STATUS_PENDING_RESEARCHER = "PENDING_RESEARCHER"
+STATUS_PENDING_LOCAL = "PENDING_LOCAL_EXECUTION"
+STATUS_NA = "NOT_APPLICABLE"
+
+
+@dataclass
+class ReadinessItem:
+    check_id: str
+    component: str
+    status: str
+    evidence: str
+    remaining_action: str = ""
+
+    def to_dict(self) -> dict:
+        return {
+            "check_id": self.check_id,
+            "component": self.component,
+            "status": self.status,
+            "evidence": self.evidence,
+            "remaining_action": self.remaining_action,
+        }
+
+
+@dataclass
+class ReadinessReport:
+    run_id: str
+    items: list[ReadinessItem] = field(default_factory=list)
+
+    def add(self, check_id: str, component: str, status: str, evidence: str, remaining_action: str = "") -> None:
+        self.items.append(ReadinessItem(check_id, component, status, evidence, remaining_action))
+
+    @property
+    def counts(self) -> dict[str, int]:
+        counts = {s: 0 for s in (STATUS_PASS, STATUS_FAIL, STATUS_PENDING_RESEARCHER, STATUS_PENDING_LOCAL, STATUS_NA)}
+        for item in self.items:
+            counts[item.status] = counts.get(item.status, 0) + 1
+        return counts
+
+    def blocking_items(self) -> list[ReadinessItem]:
+        return [
+            i
+            for i in self.items
+            if i.status in (STATUS_FAIL, STATUS_PENDING_RESEARCHER, STATUS_PENDING_LOCAL)
+        ]
+
+    def to_dict(self) -> dict:
+        return {
+            "run_id": self.run_id,
+            "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+            "counts": self.counts,
+            "items": [i.to_dict() for i in self.items],
+        }
+
+
+def _sha256(path: Path) -> str | None:
+    if not path.is_file():
+        return None
+    hasher = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(65536), b""):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
+def _read_json(path: Path) -> dict | None:
+    if not path.is_file():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def build_readiness(
+    run_id: str,
+    *,
+    run_dir: Path | None = None,
+    manual_review_dir: Path | None = None,
+    protocol_dir: Path,
+    disclosure_path: Path | None = None,
+    reconciliation_dir: Path | None = None,
+) -> ReadinessReport:
+    """Build the Stage 5 readiness report for a pilot run."""
+    protocol_dir = Path(protocol_dir)
+    report = ReadinessReport(run_id=run_id)
+    run_dir = Path(run_dir) if run_dir else None
+    manual_review_dir = Path(manual_review_dir) if manual_review_dir else None
+
+    # --- 1. Source acquisition provenance -------------------------------------
+    acquisition = _read_json(run_dir / "acquisition" / "acquisition-metadata.json") if run_dir else None
+    if acquisition and acquisition.get("status") == "VERIFIED":
+        report.add("1", "Source acquisition provenance", STATUS_PASS,
+                   f"acquisition-metadata.json status={acquisition.get('status')}; commit={acquisition.get('verified_commit')}")
+    elif run_dir is None:
+        report.add("1", "Source acquisition provenance", STATUS_PENDING_LOCAL,
+                   "run directory not available in this environment",
+                   "Run scripts/setup-pilot.ps1 on the researcher machine and record acquisition-metadata.json")
+    else:
+        report.add("1", "Source acquisition provenance", STATUS_PENDING_LOCAL,
+                   "acquisition-metadata.json not found or not VERIFIED",
+                   "Run scripts/setup-pilot.ps1 and verify the pinned commit")
+
+    # --- 2. Official pilot run identity ----------------------------------------
+    if run_dir and run_dir.is_dir():
+        report.add("2", "Official pilot run identity", STATUS_PASS, f"run directory present: {run_dir}")
+    else:
+        report.add("2", "Official pilot run identity", STATUS_PENDING_LOCAL,
+                   "run directory not available in this environment",
+                   f"Confirm run directory artifacts/pilot/MyMeetings/{run_id} on the researcher machine")
+
+    # --- 3. Pinned commit ------------------------------------------------------
+    case_manifest = _read_json(protocol_dir / "case-manifest.json")
+    expected_commit = (case_manifest or {}).get("pilot", {}).get("commit")
+    if acquisition and acquisition.get("verified_commit") == expected_commit:
+        report.add("3", "Pinned commit", STATUS_PASS, f"verified commit {expected_commit}")
+    elif run_dir is None:
+        report.add("3", "Pinned commit", STATUS_PENDING_LOCAL,
+                   f"protocol pins commit {expected_commit}; local verification not available",
+                   "Verify the checkout commit equals the pinned commit on the researcher machine")
+    else:
+        report.add("3", "Pinned commit", STATUS_PENDING_LOCAL,
+                   "acquisition commit could not be verified", "Verify the pinned commit locally")
+
+    # --- 4. Extraction integrity ----------------------------------------------
+    extraction_manifest = _read_json(run_dir / "extraction" / "manifest.json") if run_dir else None
+    if extraction_manifest is not None:
+        compile_errors = extraction_manifest.get("compileErrors")
+        notes = str(extraction_manifest.get("Notes", ""))
+        if compile_errors == 0 and "incompleteBuild" not in notes:
+            report.add("4", "Extraction integrity", STATUS_PASS,
+                       f"compileErrors=0, Notes='{notes}', productionClasses={extraction_manifest.get('productionClasses')}")
+        else:
+            report.add("4", "Extraction integrity", STATUS_FAIL,
+                       f"compileErrors={compile_errors}, Notes='{notes}'", "Re-run extraction on a clean build")
+    elif run_dir is None:
+        report.add("4", "Extraction integrity", STATUS_PENDING_LOCAL,
+                   "extraction manifest not available", "Run scripts/run-pilot.ps1 and verify extraction/manifest.json")
+    else:
+        report.add("4", "Extraction integrity", STATUS_PENDING_LOCAL,
+                   "extraction manifest missing", "Re-run extraction")
+
+    # --- 5. Graph invariants --------------------------------------------------
+    graph_summary = _read_json(run_dir / "graphs" / "graph-summary.json") if run_dir else None
+    if graph_summary is not None:
+        invariants = graph_summary.get("invariants", {})
+        passed = invariants.get("passed") if isinstance(invariants, dict) else None
+        if passed:
+            report.add("5", "Graph invariants", STATUS_PASS, f"graph-summary invariants passed={passed}")
+        else:
+            report.add("5", "Graph invariants", STATUS_FAIL, f"graph-summary invariants={invariants}", "Investigate invariant failure")
+    elif run_dir is None:
+        report.add("5", "Graph invariants", STATUS_PENDING_LOCAL, "graph summary not available", "Run Stage 3 graph construction")
+    else:
+        report.add("5", "Graph invariants", STATUS_PENDING_LOCAL, "graph summary missing", "Run Stage 3 graph construction")
+
+    # --- 6. Partition status --------------------------------------------------
+    partition_manifest = _read_json(run_dir / "partitions" / "partition-manifest.json") if run_dir else None
+    if partition_manifest is not None:
+        report.add("6", "Partition status", STATUS_PASS,
+                   f"partition-manifest present; runs={partition_manifest.get('run_count', partition_manifest.get('total_runs', 'n/a'))}")
+    elif run_dir is None:
+        report.add("6", "Partition status", STATUS_PENDING_LOCAL, "partition manifest not available", "Run Stage 4 Leiden partitioning")
+    else:
+        report.add("6", "Partition status", STATUS_PENDING_LOCAL, "partition manifest missing", "Run Stage 4 Leiden partitioning")
+
+    # --- 7. Reproducibility evidence -------------------------------------------
+    if run_dir is not None:
+        primary = _sha256(run_dir / "partitions" / "memberships.csv")
+        replay = _sha256(run_dir / "reproducibility" / "memberships.csv")
+        if primary and replay and primary == replay:
+            report.add("7", "Reproducibility evidence", STATUS_PASS,
+                       f"fresh-process memberships.csv SHA-256 identical ({primary[:16]}...)")
+        elif primary and replay:
+            report.add("7", "Reproducibility evidence", STATUS_FAIL,
+                       "fresh-process memberships.csv differs from primary", "Investigate reproducibility mismatch")
+        else:
+            report.add("7", "Reproducibility evidence", STATUS_PENDING_LOCAL,
+                       "reproducibility replay artifacts missing", "Run the fresh-process replay")
+    else:
+        report.add("7", "Reproducibility evidence", STATUS_PENDING_LOCAL,
+                   "reproducibility artifacts not available", "Run the fresh-process replay on the researcher machine")
+
+    # --- 8. Pilot diagnostics -------------------------------------------------
+    if run_dir is not None and (run_dir / "diagnostics-stage5b" / "pilot-diagnostics-summary.json").is_file():
+        report.add("8", "Pilot diagnostics", STATUS_PASS, "diagnostics-stage5b reports present")
+    else:
+        report.add("8", "Pilot diagnostics", STATUS_PENDING_LOCAL,
+                   "diagnostics-stage5b reports not available",
+                   "Run scripts/analyze-pilot-results.ps1 -RunId <run-id>")
+
+    # --- 9. Inventory generation ----------------------------------------------
+    inventory = _read_json(run_dir / "inventory" / "pilot-inventory.json") if run_dir else None
+    if inventory is not None:
+        report.add("9", "Inventory generation", STATUS_PASS,
+                   f"pilot-inventory.json present ({inventory.get('total_eligible_source_files', 'n/a')} eligible files)")
+    elif run_dir is None:
+        report.add("9", "Inventory generation", STATUS_PENDING_LOCAL, "inventory not available",
+                   "Run scripts/build-pilot-inventory.ps1")
+    else:
+        report.add("9", "Inventory generation", STATUS_PENDING_LOCAL, "inventory missing", "Run scripts/build-pilot-inventory.ps1")
+
+    # --- 10. Sampling integrity ----------------------------------------------
+    sampling_manifest = _read_json(manual_review_dir / "pilot-sampling-manifest.json") if manual_review_dir else None
+    if sampling_manifest is not None:
+        report.add("10", "Sampling integrity", STATUS_PASS,
+                   f"selected={sampling_manifest.get('total_selected_files')}, groups={sampling_manifest.get('selected_group_counts')}")
+    elif manual_review_dir is None:
+        report.add("10", "Sampling integrity", STATUS_PENDING_LOCAL, "sampling manifest not available",
+                   "Run scripts/prepare-pilot-review.ps1")
+    else:
+        report.add("10", "Sampling integrity", STATUS_PENDING_LOCAL, "sampling manifest missing",
+                   "Run scripts/prepare-pilot-review.ps1")
+
+    # --- 11. Manual review coverage -------------------------------------------
+    if manual_review_dir is not None:
+        try:
+            structure = validate_manual_review_package(manual_review_dir, mode=MODE_STRUCTURE_ONLY)
+            if not structure.errors:
+                report.add("11", "Manual review coverage", STATUS_PASS,
+                           f"StructureOnly valid; {structure.reviewed_files}/{structure.selected_file_count} files reviewed")
+            else:
+                report.add("11", "Manual review coverage", STATUS_FAIL,
+                           f"StructureOnly errors: {structure.errors[0].message}", "Fix review package structure")
+        except (GraphInputError, OSError) as exc:
+            report.add("11", "Manual review coverage", STATUS_PENDING_LOCAL, str(exc), "Generate the review package")
+    else:
+        report.add("11", "Manual review coverage", STATUS_PENDING_LOCAL, "manual review package not available",
+                   "Run scripts/prepare-pilot-review.ps1 and complete the review")
+
+    # --- 12. Actual timing completeness ---------------------------------------
+    if manual_review_dir is not None:
+        try:
+            completed = validate_manual_review_package(manual_review_dir, mode=MODE_COMPLETED)
+            if completed.status == "VALID":
+                report.add("12", "Actual timing completeness", STATUS_PASS,
+                           f"Completed valid; {completed.timed_files}/{completed.selected_file_count} files timed")
+            else:
+                report.add("12", "Actual timing completeness", STATUS_PENDING_RESEARCHER,
+                           f"Completed status={completed.status}; {completed.timed_files}/{completed.selected_file_count} timed",
+                           "Complete the timed manual review of all selected files")
+        except (GraphInputError, OSError) as exc:
+            report.add("12", "Actual timing completeness", STATUS_PENDING_LOCAL, str(exc), "Generate the review package")
+    else:
+        report.add("12", "Actual timing completeness", STATUS_PENDING_RESEARCHER,
+                   "no timed review available", "Complete the timed manual review")
+
+    # --- 13. Review disclosure -------------------------------------------------
+    if disclosure_path is not None and Path(disclosure_path).is_file():
+        report.add("13", "Review disclosure", STATUS_PASS, f"disclosure present: {disclosure_path.name}")
+    else:
+        report.add("13", "Review disclosure", STATUS_PENDING_RESEARCHER,
+                   "AI-assistance / repeat-review disclosure not recorded",
+                   "Complete the disclosure template and record it with the review")
+
+    # --- 14. Workload calculation status ---------------------------------------
+    if manual_review_dir is not None:
+        timing_csv = manual_review_dir / "pilot-timing-form.csv"
+        if timing_csv.is_file():
+            try:
+                durations = load_timing_csv(timing_csv)
+                wl = calculate_workload(durations, nonempty_cells=None)
+                if wl.median_minutes is not None:
+                    report.add("14", "Workload calculation status", STATUS_PASS,
+                               f"k-independent statistics computed (median={wl.median_minutes} min, "
+                               f"{wl.completed_nonzero_durations} nonzero, pending k)")
+                else:
+                    report.add("14", "Workload calculation status", STATUS_PENDING_RESEARCHER,
+                               "no nonzero timings yet", "Complete the timed review")
+            except (GraphInputError, ValueError) as exc:
+                report.add("14", "Workload calculation status", STATUS_PENDING_RESEARCHER, str(exc), "Fix timing data")
+        else:
+            report.add("14", "Workload calculation status", STATUS_PENDING_LOCAL, "timing form missing", "Generate the review package")
+    else:
+        report.add("14", "Workload calculation status", STATUS_PENDING_RESEARCHER,
+                   "no timing data", "Complete the timed review")
+
+    # --- 15. Reconciliation status --------------------------------------------
+    if reconciliation_dir is not None and (Path(reconciliation_dir) / "reconciliation-report.json").is_file():
+        report.add("15", "Reconciliation status", STATUS_PASS, "reconciliation report present")
+    else:
+        report.add("15", "Reconciliation status", STATUS_PENDING_RESEARCHER,
+                   "reconciliation not yet run (enabled only after completed, validated review)",
+                   "Run scripts/reconcile-pilot-review.ps1 after the review is validated")
+
+    # --- 16. G0 decision status ------------------------------------------------
+    report.add("16", "G0 decision status", STATUS_PENDING_RESEARCHER,
+               "metadata-only EF Core configuration expressions in G0: current definition includes them; "
+               "excluding them is a methodological change",
+               "Researcher decides whether to keep or exclude metadata-only expressions (see docs/synthetic-extraction-audit.md)")
+
+    # --- 17. Attach correction approval ---------------------------------------
+    change_log = (protocol_dir / "protocol-change-log.md")
+    if change_log.is_file() and "attach" in change_log.read_text(encoding="utf-8").lower():
+        report.add("17", "Attach correction approval", STATUS_PENDING_RESEARCHER,
+                   "0.5.1-draft Attach/AttachRange correction documented in protocol-change-log.md",
+                   "Researcher reviews and approves the Attach correction")
+    else:
+        report.add("17", "Attach correction approval", STATUS_PENDING_RESEARCHER,
+                   "Attach correction documentation not found", "Document and approve the Attach correction")
+
+    # --- 18. Group 2 observation decision -------------------------------------
+    readiness_doc = Path("docs/protocol-readiness.md")
+    if readiness_doc.is_file() and "Group 2" in readiness_doc.read_text(encoding="utf-8"):
+        report.add("18", "Group 2 observation decision", STATUS_PENDING_RESEARCHER,
+                   "single Group 2 eligible file documented in docs/protocol-readiness.md",
+                   "Researcher reviews the Group 2 shortfall as a dataset characteristic")
+    else:
+        report.add("18", "Group 2 observation decision", STATUS_PENDING_RESEARCHER,
+                   "Group 2 observation not documented", "Document and review the Group 2 observation")
+
+    # --- 19. Jellyfin k determination ----------------------------------------
+    report.add("19", "Jellyfin k determination", STATUS_PENDING_RESEARCHER,
+               "nonempty independent Jellyfin sampling cell count k is a data-dependent quantity determined "
+               "from Jellyfin extraction (Stage 6); not inspected in Stage 5",
+               "Determine k from authorized Jellyfin extraction, or record the Stage 6 dependency")
+
+    # --- 20. Protocol validation ----------------------------------------------
+    try:
+        protocol_report = validate_protocol(protocol_dir)
+        if protocol_report["valid"]:
+            report.add("20", "Protocol validation", STATUS_PASS,
+                       f"valid=true, fingerprint={protocol_report['fingerprint']}")
+        else:
+            report.add("20", "Protocol validation", STATUS_FAIL,
+                       f"invalid: {protocol_report['errors']}", "Fix protocol JSON inconsistencies")
+    except (OSError, ValueError) as exc:
+        report.add("20", "Protocol validation", STATUS_FAIL, str(exc), "Fix protocol files")
+
+    # --- 21. Researcher approval ----------------------------------------------
+    main_proto = _read_json(protocol_dir / "research-protocol.json") or {}
+    approval = main_proto.get("researcher_approval", {})
+    if approval.get("approved") is True:
+        report.add("21", "Researcher approval", STATUS_PASS, "researcher_approval.approved=true")
+    else:
+        report.add("21", "Researcher approval", STATUS_PENDING_RESEARCHER,
+                   "researcher_approval.approved is not true",
+                   "Researcher must explicitly approve the protocol (no automatic approval)")
+
+    # --- 22. Protocol freeze status -------------------------------------------
+    status = str(main_proto.get("status", ""))
+    if status.upper().startswith("FROZEN"):
+        report.add("22", "Protocol freeze status", STATUS_PASS, f"protocol status={status}")
+    else:
+        report.add("22", "Protocol freeze status", STATUS_PENDING_RESEARCHER,
+                   f"protocol status={status or 'unknown'} (not frozen)",
+                   "Researcher must freeze the protocol explicitly after approval")
+
+    return report
+
+
+def summarize(report: ReadinessReport) -> dict:
+    """Derive the four readiness dimensions and an overall Stage 5 status."""
+    counts = report.counts
+    blocking = report.blocking_items()
+
+    engineering_readiness = "COMPLETE" if counts.get(STATUS_FAIL, 0) == 0 and not any(
+        i.status == STATUS_FAIL for i in report.items
+    ) else "INCOMPLETE"
+
+    human_validation_readiness = (
+        "COMPLETE"
+        if all(i.status in (STATUS_PASS, STATUS_NA) for i in report.items if i.check_id in ("11", "12", "13", "14"))
+        else "PENDING"
+    )
+
+    protocol_readiness = (
+        "COMPLETE"
+        if all(i.status in (STATUS_PASS, STATUS_NA) for i in report.items if i.check_id in ("20", "21", "22"))
+        else "PENDING"
+    )
+
+    overall = "COMPLETE" if not blocking else "PENDING_WITH_BLOCKERS"
+    return {
+        "engineering_readiness": engineering_readiness,
+        "human_validation_readiness": human_validation_readiness,
+        "protocol_readiness": protocol_readiness,
+        "overall_stage5_status": overall,
+        "blocking_checks": [
+            {"check_id": i.check_id, "component": i.component, "status": i.status, "remaining_action": i.remaining_action}
+            for i in blocking
+        ],
+        "recommended_next_action": _next_action(blocking),
+        "counts": counts,
+    }
+
+
+def _next_action(blocking: list[ReadinessItem]) -> str:
+    if not blocking:
+        return "No blocking items; Stage 5 is complete."
+    priorities = {
+        "21": "Researcher: explicitly approve the protocol.",
+        "22": "Researcher: freeze the protocol after approval.",
+        "12": "Researcher: complete the timed manual review of all selected files.",
+        "13": "Researcher: record the AI-assistance / repeat-review disclosure.",
+        "16": "Researcher: decide the G0 metadata-only expression question.",
+        "17": "Researcher: review and approve the Attach correction.",
+        "18": "Researcher: review the Group 2 observation.",
+        "19": "Researcher: determine the Jellyfin nonempty cell count k (Stage 6 dependency).",
+        "15": "Researcher: run reconciliation after the review is validated and preserved.",
+    }
+    for item in blocking:
+        if item.check_id in priorities:
+            return priorities[item.check_id]
+    return "Address the blocking items listed above; local execution may be required."
+
+
+def write_readiness_reports(
+    report: ReadinessReport,
+    output_json: Path,
+    output_md: Path,
+) -> dict:
+    """Write stage5-readiness.json and stage5-readiness.md."""
+    summary = summarize(report)
+    payload = {**report.to_dict(), "summary": summary}
+    output_json = Path(output_json)
+    output_json.parent.mkdir(parents=True, exist_ok=True)
+    output_json.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+    counts = summary["counts"]
+    lines = [
+        "# Stage 5 Readiness Report",
+        "",
+        f"- Run ID: **{report.run_id}**",
+        f"- Generated at (UTC): **{payload['generated_at_utc']}**",
+        f"- Overall Stage 5 status: **{summary['overall_stage5_status']}**",
+        "",
+        "## Summary",
+        "",
+        f"- Engineering readiness: **{summary['engineering_readiness']}**",
+        f"- Human validation readiness: **{summary['human_validation_readiness']}**",
+        f"- Protocol readiness: **{summary['protocol_readiness']}**",
+        f"- Counts: PASS={counts.get(STATUS_PASS, 0)}, FAIL={counts.get(STATUS_FAIL, 0)}, "
+        f"PENDING_RESEARCHER={counts.get(STATUS_PENDING_RESEARCHER, 0)}, "
+        f"PENDING_LOCAL_EXECUTION={counts.get(STATUS_PENDING_LOCAL, 0)}, "
+        f"NOT_APPLICABLE={counts.get(STATUS_NA, 0)}",
+        "",
+        f"**Recommended next action:** {summary['recommended_next_action']}",
+        "",
+        "## Checks",
+        "",
+        "| # | Component | Status | Evidence | Remaining action |",
+        "|---|---|---|---|---|",
+    ]
+    for item in report.items:
+        lines.append(
+            f"| {item.check_id} | {item.component} | {item.status} | {item.evidence} | {item.remaining_action} |"
+        )
+    lines += [
+        "",
+        "Stage 5 is **not** reported as fully complete while required research evidence or approvals are missing.",
+        "",
+    ]
+    output_md = Path(output_md)
+    output_md.parent.mkdir(parents=True, exist_ok=True)
+    output_md.write_text("\n".join(lines), encoding="utf-8")
+    return {"json": str(output_json), "markdown": str(output_md), "summary": summary}

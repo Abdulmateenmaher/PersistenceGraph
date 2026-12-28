@@ -632,3 +632,105 @@ Sandbox note for this closure change: C# could not be re-run here (no .NET
 SDK); the 63/63 figure is the researcher's Windows result recorded above.
 Python tests and protocol verification were re-run in the sandbox for this
 change (docs/config only — no extractor or Python semantics changed).
+
+---
+
+# PROGRESS — Stage 5-final (remaining engineering completion, 2026-12-28 session, sandbox)
+
+Stage: Stage 5-final (remaining automatable Stage 5 requirements) on branch
+`arena/32defaab-persistencegraph` (base `65fc296` "Merge pull request #11"). Previous
+Stage 5/5B/5C/5D work merged via PRs #3–#11. Boundaries honoured: no Stage 6, no
+Todo/Jellyfin analysis, no formal experiments, no fabricated evidence or human labels,
+no changes to approved formulas/normalization/partitioning/sampling, no protocol
+approval or freeze, no C# modification.
+
+## Environment of this session (actual)
+- Linux sandbox, no .NET SDK, no `dotnet`. Outbound hosts restricted to GitHub/PyPI/npm-class.
+- Verification used an isolated venv with **CPython 3.11.2** and pinned **igraph 0.11.9**
+  (same C library 0.10.16 as the protocol environment; the protocol record must still come
+  from CPython 3.12 on the researcher machine).
+- C# solution could **not** be built/tested here; no C# was modified. C# commands are
+  provided for the researcher machine.
+
+## Gap assessment (Phase A) and corrections implemented
+1. **Manual review form validator** (`analysis/persistence_graph/pilot_review_validation.py`):
+   validates `pilot-review-form.csv` against `pilot-selected-files.csv` — every selected file
+   represented, multiple rows per file allowed, unknown IDs / inconsistent path+group /
+   duplicate operation annotations / contradictory positive+negative decisions rejected,
+   explicit negative decision required for negative files, category-appropriate evidence
+   required, valid `Unsupported`/`Unresolved` labels preserved.
+2. **Timing form validator** — exactly one row per selected file, duplicate rejection,
+   timestamp validation, negative-duration rejection, active-duration consistency with
+   permitted rounding (1 min), pause validation, `identified_operations` and
+   `negative_file_indicator` cross-checks, zero-duration handling.
+3. **Validation modes** — `StructureOnly` (package integrity, blank fields allowed) and
+   `Completed` (genuine annotations/evidence/timings; incomplete forms never valid).
+4. **Review timer** (`analysis/persistence_graph/pilot_timer.py` +
+   `analysis/pilot_review_timer.py` + `scripts/Start-PilotReviewTimer.ps1`): start/pause/
+   resume/finish/status/reset, state persisted across invocations, double-start / finish-
+   before-start / invalid-resume prevention, exact pause subtraction (no double subtraction),
+   finished-timing overwrite protection, in-place timing-row update preserving unrelated rows
+   and encoding, timestamped backups.
+5. **Guided one-command workflow** (`scripts/Complete-Stage5.ps1`): modes `Preflight`,
+   `Review`, `Validate`, `Workload`, `Readiness`, `Guided`. Guided mode verifies tools/run/
+   source-commit/artifacts/package, backs up human data, processes one file at a time, asks
+   for readiness before starting the timer, opens the file in VS Code (safe fallback),
+   supports pause/resume, lets the researcher enter their own observations, finishes the
+   timer, writes the timing row, verifies the record, then runs completed validation,
+   workload and readiness. It never reads/classifies the source for the researcher and never
+   uses extractor predictions as labels.
+6. **`scripts/Validate-PilotReviewCsvs.ps1`** wrapper; `scripts/verify-manual-review.ps1`
+   corrected to delegate to the real validator (it previously only ran the workload calc).
+7. **Reconciliation** (`analysis/persistence_graph/reconciliation.py` +
+   `analysis/reconcile_pilot_review.py` + `scripts/reconcile-pilot-review.ps1`): archive-first
+   with SHA-256 fingerprints, comparison of completed human annotations vs automated
+   extraction by file + category + line proximity. Derived metrics gated behind explicit
+   researcher approval of the matching rules; raw matched/unmatched counts always reported;
+   undefined metrics never substituted; original annotations never modified.
+8. **Stage 5 readiness checker** (`analysis/persistence_graph/stage5_readiness.py` +
+   `analysis/check_stage5_readiness.py`): 22 checks categorised PASS/FAIL/
+   PENDING_RESEARCHER/PENDING_LOCAL_EXECUTION/NOT_APPLICABLE; emits `stage5-readiness.json`
+   and `.md`. Missing local artifacts are reported pending, never as success; Stage 5 is
+   never reported complete while research evidence/approvals are missing.
+9. **Disclosure template** (`docs/stage5-review-disclosure-template.md`): reproducible
+   AI-assistance / repeat-review disclosure with an independent-reviewer blank-form option;
+   no invented dates/signatures/approvals.
+
+## Documentation
+- New: `docs/stage5-final-report.md`, `docs/stage5-researcher-decisions.md` (D1–D7),
+  `docs/stage5-local-completion-guide.md`, `docs/stage5-review-disclosure-template.md`.
+- Updated: `README.md`, `AGENTS.md`, `docs/manual-validation.md`,
+  `docs/how-to-complete-pilot-review.md`, `docs/testing.md`,
+  `protocol/protocol-freeze-checklist.md`, `PROGRESS.md`.
+
+## Tests (sandbox, CPython 3.11.2 + igraph 0.11.9)
+- `python -m unittest discover -s analysis/tests` → **Ran 269 tests, OK (skipped=1)** —
+  267 executed, 1 skipped (dotnet end-to-end; no SDK in sandbox). New suites:
+  `test_pilot_review_validation` (19), `test_pilot_timer` (14), `test_reconciliation` (7),
+  `test_stage5_readiness` (4), plus a historical-distribution sampling test in
+  `test_pilot_review` (now 9).
+- `python -m analysis.verify_protocol` → `valid: true`, fingerprint
+  `72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8` **unchanged**
+  (no `protocol/*.json` modified).
+
+## Not executed here (requires researcher machine, .NET 10 + CPython 3.12)
+```powershell
+dotnet restore PersistenceGraph.sln
+dotnet build PersistenceGraph.sln -c Release
+dotnet test PersistenceGraph.sln -c Release
+analysis\.venv\Scripts\python.exe -m unittest discover -s analysis/tests -v
+powershell -ExecutionPolicy Bypass -File scripts\Complete-Stage5.ps1 -Mode Preflight -RunId "20261228_122615" -SourceRoot "D:\Research\Pilot\modular-monolith-with-ddd"
+powershell -ExecutionPolicy Bypass -File scripts\Complete-Stage5.ps1 -Mode Guided -RunId "20261228_122615" -SourceRoot "D:\Research\Pilot\modular-monolith-with-ddd"
+powershell -ExecutionPolicy Bypass -File scripts\Complete-Stage5.ps1 -Mode Readiness -RunId "20261228_122615"
+```
+Baseline to preserve: 63 C# tests, 224 Python tests (now 269 after Stage 5-final). Never
+claim unexecuted tests passed.
+
+## Remaining researcher-only tasks (not automated)
+- Timed repeat human review of the 9 selected files; record the disclosure.
+- Decide G0 metadata-only expressions (D1), approve the Attach correction (D2), review the
+  Group 2 observation (D3), determine Jellyfin `k` (D4).
+- Approve matching rules and run reconciliation (D7).
+- Explicitly approve and freeze the protocol (D5); resolve the version-label note (D6).
+
+Stage 6 is not started by this change.

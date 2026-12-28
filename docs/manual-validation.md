@@ -17,6 +17,25 @@ Paths are sorted in strict ordinal order. Up to **4 files per group** (maximum *
 - `pilot-review-instructions.md`
 - `pilot-sampling-manifest.json`
 
+## Form validation
+
+`analysis/validate_pilot_review.py` (wrapper `scripts/Validate-PilotReviewCsvs.ps1`) validates
+the review and timing forms **read-only** against `pilot-selected-files.csv`, in two modes:
+
+- **`StructureOnly`** — validates package integrity (required files, headers, selected
+  identities, structural consistency); blank human fields are allowed.
+- **`Completed`** — requires genuine annotations, category-appropriate evidence and measured
+  timings. An incomplete form can never receive a completed-review status.
+
+The review validator requires every selected file to be represented, permits multiple
+operation rows per file, rejects unknown file IDs, inconsistent paths/groups, duplicate
+operation annotations, contradictory positive/negative decisions, and missing evidence. It
+preserves valid `Unsupported` and `Unresolved` labels. The timing validator requires exactly
+one timing row per selected file, rejects duplicates, validates timestamps, rejects negative
+durations, checks active-duration consistency with permitted rounding, and cross-checks
+`identified_operations` and `negative_file_indicator` against the annotations. Zero
+durations are allowed but ignored for the median.
+
 ## Workload Formula
 - `m` = median nonzero active review duration (minutes) per completed pilot file
 - `B` = available manual review budget in minutes (default: `900`)

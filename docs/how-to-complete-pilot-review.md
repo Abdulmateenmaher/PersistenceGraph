@@ -121,18 +121,31 @@ In `pilot-timing-form.csv`, for each file record:
 **Active time is recorded separately from pauses.** Pauses are not added to the
 median; only nonzero `active_review_minutes` are used.
 
+The timer script `scripts\Start-PilotReviewTimer.ps1` records the timing for you and
+persists state across separate PowerShell invocations (start / pause / resume / finish /
+status / reset). It never replaces a finished timing and never touches the review form. The
+`-Mode Guided` workflow of `scripts\Complete-Stage5.ps1` drives the timer for you, one file
+at a time, and writes the timing row safely after you confirm your annotations are saved.
+
 ## 7. How to validate the completed forms
 
 After completing all selected files:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\verify-manual-review.ps1 `
-    -ManualReviewDir "<your pilot review package directory>"
+# StructureOnly: package integrity, blank fields allowed.
+powershell -ExecutionPolicy Bypass -File scripts\Validate-PilotReviewCsvs.ps1 `
+    -ManualReviewDir "<your pilot review package directory>" -Mode StructureOnly
+
+# Completed: requires genuine annotations, evidence and measured timings.
+powershell -ExecutionPolicy Bypass -File scripts\Validate-PilotReviewCsvs.ps1 `
+    -ManualReviewDir "<your pilot review package directory>" -Mode Completed
 ```
 
-This checks that the review and timing CSVs are readable and that
-`active_review_minutes` is valid (numeric, non-negative, no duplicate `file_id`).
-It does **not** judge correctness — that remains the researcher's responsibility.
+`scripts\verify-manual-review.ps1` runs the same validation and, in `Completed` mode, the
+workload calculation. Validation checks the full approved schema (required files, identities,
+multiple rows per file, negative files, evidence per category, timestamps, duration
+consistency, operation-count and negative-indicator cross-checks). It does **not** judge
+correctness — that remains the researcher's responsibility.
 
 ## 8. How to calculate the pilot workload
 

@@ -1,0 +1,172 @@
+"""Unit tests for the Stage 5 readiness checker (Phases J/K)."""
+
+from __future__ import annotations
+
+import csv
+import tempfile
+import unittest
+from pathlib import Path
+
+from analysis.persistence_graph.pilot_review import PilotFileRecord, write_pilot_review_package
+from analysis.persistence_graph.stage5_readiness import (
+    STATUS_PASS,
+    STATUS_PENDING_RESEARCHER,
+    build_readiness,
+    summarize,
+    write_readiness_reports,
+)
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+PROTOCOL_DIR = REPO_ROOT / "protocol"
+PINNED_COMMIT = "91c8ef24b4cb6ef558c95d8267fa07d68c7059f8"
+
+
+def _build_completed_review(dir_path: Path) -> None:
+    write_pilot_review_package(
+        [
+            PilotFileRecord("src/ContextA.cs", has_context_reference=True),
+            PilotFileRecord("src/RepoB.cs", is_repository_or_service=True),
+        ],
+        dir_path,
+        source_commit=PINNED_COMMIT,
+    )
+    review_fields = ["file_id", "relative_path", "group", "class_or_record", "method", "source_line",
+                     "source_span", "context", "mapped_entity", "operation_family", "read_evidence",
+                     "explicit_write_evidence", "tracked_modification_evidence",
+                     "unsupported_operation_evidence", "unresolved_evidence", "explicit_negative_file",
+                     "reviewer_notes", "review_date"]
+    with (dir_path / "pilot-selected-files.csv").open(encoding="utf-8", newline="") as handle:
+        selected = list(csv.DictReader(handle))
+    id_by_path = {row["relative_path"]: row["file_id"] for row in selected}
+    id_a = id_by_path["src/ContextA.cs"]
+    id_b = id_by_path["src/RepoB.cs"]
+    review_rows = [
+        {"file_id": id_a, "relative_path": "src/ContextA.cs", "group": "1",
+         "operation_family": "Read", "source_line": "10", "read_evidence": "FirstOrDefault"},
+        {"file_id": id_b, "relative_path": "src/RepoB.cs", "group": "2",
+         "operation_family": "", "source_line": "", "explicit_negative_file": "true"},
+    ]
+    with (dir_path / "pilot-review-form.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=review_fields)
+        writer.writeheader()
+        writer.writerows(review_rows)
+    timing_rows = [
+        {"file_id": id_a, "relative_path": "src/ContextA.cs", "group": "1",
+         "start_time": "2026-12-28 10:00:00", "finish_time": "2026-12-28 10:10:00",
+         "paused_minutes": "0", "active_review_minutes": "10", "identified_operations": "1",
+         "negative_file_indicator": "false"},
+        {"file_id": id_b, "relative_path": "src/RepoB.cs", "group": "2",
+         "start_time": "2026-12-28 11:00:00", "finish_time": "2026-12-28 11:01:00",
+         "paused_minutes": "0", "active_review_minutes": "1", "identified_operations": "0",
+         "negative_file_indicator": "true"},
+    ]
+    with (dir_path / "pilot-timing-form.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(timing_rows[0].keys()))
+        writer.writeheader()
+        writer.writerows(timing_rows)
+
+
+def _build_full_run(run_dir: Path) -> None:
+    (run_dir / "acquisition").mkdir(parents=True)
+    (run_dir / "acquisition" / "acquisition-metadata.json").write_text(
+        '{"status":"VERIFIED","verified_commit":"%s"}' % PINNED_COMMIT, encoding="utf-8")
+    (run_dir / "extraction").mkdir(parents=True)
+    (run_dir / "extraction" / "manifest.json").write_text(
+        '{"compileErrors":0,"Notes":"","productionClasses":1}', encoding="utf-8")
+    (run_dir / "graphs").mkdir(parents=True)
+    (run_dir / "graphs" / "graph-summary.json").write_text(
+        '{"invariants":{"passed":true}}', encoding="utf-8")
+    (run_dir / "partitions").mkdir(parents=True)
+    (run_dir / "partitions" / "partition-manifest.json").write_text('{"run_count":10}', encoding="utf-8")
+    (run_dir / "partitions" / "memberships.csv").write_text("a,b\n1,2\n", encoding="utf-8")
+    (run_dir / "reproducibility").mkdir(parents=True)
+    (run_dir / "reproducibility" / "memberships.csv").write_text("a,b\n1,2\n", encoding="utf-8")
+    (run_dir / "diagnostics-stage5b").mkdir(parents=True)
+    (run_dir / "diagnostics-stage5b" / "pilot-diagnostics-summary.json").write_text("{}", encoding="utf-8")
+    (run_dir / "inventory").mkdir(parents=True)
+    (run_dir / "inventory" / "pilot-inventory.json").write_text(
+        '{"total_eligible_source_files":826}', encoding="utf-8")
+
+
+class TestReadiness(unittest.TestCase):
+    def test_missing_local_artifacts_are_pending_not_success(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            report = build_readiness("20261228_122615", run_dir=None, manual_review_dir=None,
+                                     protocol_dir=PROTOCOL_DIR)
+            counts = report.counts
+            # Artifact-dependent checks are pending, never success.
+            self.assertGreater(counts.get("PENDING_LOCAL_EXECUTION", 0), 0)
+            # Protocol validation still passes.
+            item20 = next(i for i in report.items if i.check_id == "20")
+            self.assertEqual(item20.status, STATUS_PASS)
+            # Researcher approval is pending.
+            item21 = next(i for i in report.items if i.check_id == "21")
+            self.assertEqual(item21.status, STATUS_PENDING_RESEARCHER)
+
+    def test_full_run_engineering_passes_but_overall_not_complete(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run_dir = root / "run"
+            _build_full_run(run_dir)
+            review = root / "manual-review"
+            _build_completed_review(review)
+            disclosure = review / "pilot-review-disclosure.md"
+            disclosure.write_text("# Disclosure\n\nRepeat human review.", encoding="utf-8")
+
+            report = build_readiness(
+                "20261228_122615",
+                run_dir=run_dir,
+                manual_review_dir=review,
+                protocol_dir=PROTOCOL_DIR,
+                disclosure_path=disclosure,
+            )
+            # Engineering and human-validation checks pass.
+            for check_id in ("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14"):
+                item = next(i for i in report.items if i.check_id == check_id)
+                self.assertEqual(item.status, STATUS_PASS, msg=f"check {check_id}: {item.status} {item.evidence}")
+            # Researcher decisions remain pending.
+            for check_id in ("16", "17", "18", "19", "21", "22"):
+                item = next(i for i in report.items if i.check_id == check_id)
+                self.assertEqual(item.status, STATUS_PENDING_RESEARCHER, msg=f"check {check_id}")
+
+            summary = summarize(report)
+            self.assertEqual(summary["engineering_readiness"], "COMPLETE")
+            self.assertEqual(summary["human_validation_readiness"], "COMPLETE")
+            self.assertEqual(summary["protocol_readiness"], "PENDING")
+            self.assertEqual(summary["overall_stage5_status"], "PENDING_WITH_BLOCKERS")
+
+    def test_incomplete_human_review_blocks_human_validation(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run_dir = root / "run"
+            _build_full_run(run_dir)
+            review = root / "manual-review"
+            write_pilot_review_package(
+                [PilotFileRecord("src/ContextA.cs", has_context_reference=True)],
+                review,
+                source_commit=PINNED_COMMIT,
+            )  # blank, not completed
+            report = build_readiness("20261228_122615", run_dir=run_dir, manual_review_dir=review,
+                                     protocol_dir=PROTOCOL_DIR)
+            item12 = next(i for i in report.items if i.check_id == "12")
+            self.assertEqual(item12.status, STATUS_PENDING_RESEARCHER)
+            summary = summarize(report)
+            self.assertEqual(summary["human_validation_readiness"], "PENDING")
+            self.assertEqual(summary["overall_stage5_status"], "PENDING_WITH_BLOCKERS")
+
+    def test_write_readiness_reports(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            report = build_readiness("20261228_122615", run_dir=None, manual_review_dir=None,
+                                     protocol_dir=PROTOCOL_DIR)
+            out_json = Path(tmp) / "stage5-readiness.json"
+            out_md = Path(tmp) / "stage5-readiness.md"
+            result = write_readiness_reports(report, out_json, out_md)
+            self.assertTrue(out_json.is_file())
+            self.assertTrue(out_md.is_file())
+            self.assertIn("overall_stage5_status", result["summary"])
+            md = out_md.read_text(encoding="utf-8")
+            self.assertIn("Stage 5 Readiness Report", md)
+
+
+if __name__ == "__main__":
+    unittest.main()
