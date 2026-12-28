@@ -14,7 +14,11 @@ param(
     [switch]$PrepareOnly,
     [switch]$VerifyOnly,
     [switch]$SkipAcquisition,
-    [switch]$SkipBuild
+    [switch]$SkipBuild,
+    # Opt-in, scoped NuGet audit exception for the isolated static-analysis restore only
+    # (see docs/dependency-security-record.md). Recorded as nuget_audit_disabled in
+    # build-summary.json; never set globally and never written into the pinned sources.
+    [switch]$DisableNuGetAudit
 )
 
 $ErrorActionPreference = "Stop"
@@ -50,10 +54,13 @@ if ($PrepareOnly) {
 }
 
 if (-not $SkipBuild) {
-    & (Join-Path $PSScriptRoot "build-pilot.ps1") `
-        -PilotRepoDir $pilotRepoDir `
-        -OutputDir (Join-Path $OutputRoot "build") `
-        -ExpectedCommit $ExpectedCommit
+    $buildPilotArgs = @{
+        PilotRepoDir    = $pilotRepoDir
+        OutputDir       = (Join-Path $OutputRoot "build")
+        ExpectedCommit  = $ExpectedCommit
+    }
+    if ($DisableNuGetAudit) { $buildPilotArgs['DisableNuGetAudit'] = $true }
+    & (Join-Path $PSScriptRoot "build-pilot.ps1") @buildPilotArgs
 }
 
 $extractionDir = Join-Path $OutputRoot "extraction"

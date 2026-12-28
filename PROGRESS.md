@@ -547,3 +547,38 @@ powershell -ExecutionPolicy Bypass -File scripts\verify-pilot.ps1 -RunDir ".\art
 ```
 
 Stage 6 is not started by this change.
+
+## Researcher Windows verification of the merged fix + first fresh pilot attempt (2026-12-28, after PR #8 merge `b84a696`)
+
+Researcher terminal output (Windows, .NET 10.0.13 runtime, after PR #8 merged):
+
+- `dotnet restore PersistenceGraph.sln` → complete; `dotnet build PersistenceGraph.sln -c Release`
+  → **Build succeeded** (all projects incl. StartupSeeding fixture dependencies).
+- `dotnet test PersistenceGraph.sln -c Release` → **total: 63, failed: 0, succeeded: 63,
+  skipped: 0** (44.7s). The startup-seeding exclusion is now researcher-verified on Windows,
+  including the 2 new `StartupSeedingFixtureTests` otherwise hand-derived in the sandbox.
+- `analysis\.venv\Scripts\python.exe -m unittest discover -s analysis/tests -v` →
+  **Ran 224 tests in 13.598s, OK** (no skips reported — the dotnet end-to-end test ran and passed).
+- `python -m analysis.verify_protocol` → `valid: true`, fingerprint
+  `72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8` — unchanged.
+- Fresh pilot attempt (`scripts\run-pilot.ps1 -WorkspaceRoot "D:\Research\Pilot"`, RunId
+  `20261228_122246`): pinned checkout verified at `91c8ef24…`, then the MyMeetings
+  `dotnet restore` **failed (exit 1)** with `NU1902: Warning As Error` for **IdentityServer4
+  4.1.2** advisories `GHSA-55p7-v223-x366` and `GHSA-ff4q-64jc-gx98`
+  (`CompanyName.MyMeetings.Modules.UserAccess.Infrastructure.csproj` via the API project).
+  No extraction occurred; the failed run directory `20261228_122246` is preserved as a failed
+  attempt and must not be reused. Root cause is the external pinned source's warnings-as-errors
+  audit posture, not the extractor (the fix's own solution restored/built/tested green above).
+- Fix applied in this follow-up (repo scripts only, pinned sources untouched):
+  `scripts/run-pilot.ps1` now accepts `-DisableNuGetAudit` and forwards it to the existing
+  scoped exception in `scripts/build-pilot.ps1` (`-p:NuGetAudit=false`, static-analysis restore
+  only, recorded `nuget_audit_disabled=true` in `build-summary.json`; see
+  `docs/dependency-security-record.md`). Default behaviour (auditing enabled) is unchanged.
+  Next attempt must use a **fresh** run-id:
+  `powershell -ExecutionPolicy Bypass -File scripts\run-pilot.ps1 -WorkspaceRoot "D:\Research\Pilot" -DisableNuGetAudit`
+- The `<new-run-id>` placeholder errors in the researcher terminal (`Test-Path: Illegal
+  characters in path`) are expected when the placeholder is pasted literally; substitute the
+  actual fresh run-id from the successful pilot output in the `prepare-pilot-review.ps1` /
+  `verify-pilot.ps1` commands.
+
+Stage 6 remains not started.
