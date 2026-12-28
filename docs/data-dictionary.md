@@ -77,4 +77,69 @@ See `docs/graph-construction.md` for the file list. Edge CSVs share the header
 `LowerWeight`, `Difference`, `Classification`. `graph-summary.json` records layer/configuration
 availability and sums, contrast statistics, the `G2−G1 = 0.25(Q−P)` deviation, connectivity
 group counts, and per-invariant pass/fail with detail. `graph-manifest.json` records input and
-output SHA-256 hashes (its own hash excluded by construction).
+output SHA-256 hashes (its own hash excluded by construction). Stage 3 construction *requires*
+the extractor `manifest.json` in its input directory and rejects incomplete extractions
+(`Counts.compileErrors > 0` or Notes containing `incompleteBuild`); that file's hash is then
+also recorded in `graph-manifest.json` `inputFiles`.
+
+## Partition outputs (Stage 4)
+
+See `docs/leiden-clustering.md` for semantics. Run identifiers are synthetic-development ids
+`dev-<case>-<ConfigId>-s<seed:02d>-a<attempt:02d>` — never formal Tables C11a–C11g ids.
+`ConfigId` ∈ {`G0`, `T-G1`, `T-G2`, `T-G3`, `T-G4`, `E-G1`, `E-G2`}; `Rule` ∈ {`S`, `T`, `E`}
+(G0 is shared, rule `S`). Booleans are `true`/`false`; floats are unrounded (`repr`); empty
+means undefined/unavailable — never zero.
+
+### `memberships.csv` (deterministic; successful runs only)
+
+Header `RunId,Case,ConfigId,GraphLabel,Rule,Seed,Attempt,ClassId,VertexIndex,OriginalMembership,
+CanonicalCommunityId,CommunitySize,SingletonCommunity,IsolatedInGraph,IsolatedG0`.
+One row per class per successful run, in canonical run order then vertex (ordinal class) order.
+`OriginalMembership` is the raw Leiden label; `CanonicalCommunityId` is the lowest ordinal class
+id in the community. `IsolatedG0` is empty when `nodes.csv` carried no `Isolated` column.
+
+### `communities.csv` (deterministic; successful runs only)
+
+Header `RunId,Case,ConfigId,GraphLabel,Rule,Seed,Attempt,CanonicalCommunityId,OriginalMembership,
+Size,Singleton,IsolatedVertex,Members`. `Members` is the `;`-joined ordinal member class list.
+`IsolatedVertex` = singleton community consisting of a vertex isolated in this graph.
+
+### `partition-summary.csv` (deterministic; successful runs only)
+
+Header `RunId,Case,ConfigId,GraphLabel,Rule,Formula,GraphFile,Seed,Attempt,Vertices,Edges,
+Communities,MinCommunitySize,MedianCommunitySize,MaxCommunitySize,SingletonCount,LargestShare,
+Collapsed,Modularity,SizeVector`. `MedianCommunitySize` may end in `.5`; `Modularity` is empty
+where undefined (edgeless/empty); `SizeVector` lists community sizes in canonical community
+order, `;`-joined. Sizes always sum to `Vertices`.
+
+### `run-ledger.csv` (execution evidence; every attempt)
+
+Header `RunId,Case,ConfigId,GraphLabel,Rule,Formula,GraphFile,Seed,Attempt,Status,FailureReason,
+Vertices,Edges,Communities,SingletonCount,LargestCommunitySize,LargestShare,Collapsed,Modularity,
+DurationSeconds,InputFileHash`. One row per attempt in canonical run order, including failures
+and unavailable configurations (shape fields empty for those). `Status` ∈
+{`success`, `failure`, `unavailable`}. `DurationSeconds` includes the in-process replay
+recomputation and is the only intended byte-level difference between replays.
+
+### `partition-diagnostics.jsonl` (execution evidence; every attempt)
+
+One JSON object per line (keys sorted): `runId, case, configId, graphLabel, rule, formula,
+graphFile, seed, attempt, status, failureReason, vertices, edges, communities, communitySizes,
+singletonCount, largestShare, collapsed, modularity, durationSeconds, inputFileHash`.
+Null (not 0) marks undefined numeric fields for non-successful attempts.
+
+### `reproducibility-checks.json` (deterministic)
+
+`tool, toolVersion, case, attempt, passed, replayChecks[], identicalGraphChecks[],
+completeness{successfulRuns, allClassesAssignedOnce, isolatedSingletonViolations[]},
+unavailableConfigurations[], notes`. Each replay/identical check records `equivalent` plus
+`disagreeingPairs/totalPairs/disagreementFraction` from exact co-membership counting.
+
+### `partition-manifest.json` (deterministic)
+
+`tool, toolVersion, case, attempt, seeds, selectedConfigurations, leidenConfiguration{...},
+pythonVersion, igraphVersion, igraphCLibraryVersion, inputDirectoryName, inputFiles{...},
+upstreamExtractionFiles{...}, outputs{...}, notes`. `inputFiles` hashes the Stage 3 files read
+(incl. `graph-manifest.json` itself); `upstreamExtractionFiles` carries Stage 3's recorded
+extraction hashes for provenance; `outputs` hashes only the four deterministic result files
+(ledger/diagnostics excluded because durations legitimately vary; manifest itself excluded).

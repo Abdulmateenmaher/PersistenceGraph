@@ -90,3 +90,192 @@ Expected console: contexts=3 entities=8 operations=68 reads=36 writesA=26 writes
 
 ## Next stage and entry conditions
 Stage 4 (Leiden clustering over G0–G4) only after the Stage 2 gate above is green and reviewed. No real-codebase (MyMeetings/Todo/Jellyfin) analysis has been started, per protocol.
+
+---
+
+# PROGRESS — Stage 4 Leiden partitioning (2026-12-28 session, sandbox)
+
+Stage: 4 (reproducible Leiden community detection) implemented on branch
+`arena/7321391e-persistencegraph` (base `a7d7757` "framework successfully executed
+through Stage 3"). Accepted proposal PDF was supplied this session
+(`Abdulmatin_Maher_MSCS_Proposal_v3_Final.pdf`, 49 pp.); Sections 4.6–4.10,
+Table C1 (G0 λ=0 ρ unused; G1 λ=ρ=0.5/0; G2 0.5/0.5; G3 0.25/0.5; G4 0.75/0.5),
+Tables C11a–C11g (140 formal attempts) were cross-checked against the code and
+the plan in `PersistenceGraph_Implementation_Plan.md` Stage 4 before coding.
+Boundaries honoured: synthetic fixtures only; no MyMeetings/Todo/Jellyfin;
+no formal 140 runs; no Stage 5+ metrics; no new dependencies (igraph already pinned).
+
+## Result provenance (read first — three different kinds of result)
+
+1. **Researcher-reported (not reproduced in the sandbox):** local Windows run
+   2026-12-28 — C# 60/60 tests, Python 29/29 then, invariants 10/10, synthetic
+   EF Core extraction (17 classes, 79 sites, 3 contexts, 8 entities, 68 ops =
+   36 reads + 26 A + 1 B + 4 U + 1 Unsupported, writers E=5/T=6) and graph sums
+   (all 1.0; G0 16 pairs, others 28). Artifacts were under
+   `artifacts/manual/20261228_082541/` (git-ignored, not in this checkout).
+2. **Independently reproduced in this sandbox:** all Python results below
+   (Stage 3 regression 33 tests, Stage 4 suites, synthetic 70-attempt demo).
+   Sandbox Python is CPython 3.11.2 with pinned igraph 0.11.9 (abi3 wheel);
+   the protocol environment is CPython 3.12 — manifests record the actual
+   version, and the algorithm lives in igraph C 0.10.16 in both cases.
+3. **Implemented but NOT verified here (needs researcher machine):** the two
+   small C# changes below and their regression test. This sandbox has no .NET
+   SDK and Microsoft/NuGet hosts are blocked (probed: dotnet download hosts and
+   GitHub release-asset host fail TLS; only github.com/api, PyPI, npm-class
+   hosts reachable). No C# was modified on the basis of compilation guesses
+   beyond the two minimal, statically-reviewed edits; expected C# total after
+   them: **61 tests** (60 reported + 1 new regression test).
+
+## Environment of this session (actual)
+
+- Linux sandbox, git 2.39.5, system Python 3.11.2; `dotnet` absent, attempt to
+  fetch CPython 3.12 standalone from GitHub releases blocked at the asset host.
+- Isolated venv `/tmp/pgvenv` (outside repo) with `igraph==0.11.9` +
+  `texttable==1.7.6` from `analysis/requirements.lock.txt`.
+  `check_environment` values: python_igraph=0.11.9, igraph_c_library=0.10.16,
+  leiden_available=True. API verified by inspection: `community_leiden`
+  parameters (objective_function, weights, resolution, beta, n_iterations,
+  initial_membership) match the approved call exactly.
+- **igraph degenerate bug probed:** `community_leiden(n_iterations=-1)` never
+  terminates on edgeless graphs (verified for n=1 and n=3, with/without an
+  explicit weight attribute) and modularity is NaN there. Stage 4 guards only
+  vcount==0 (→ []) and ecount==0 (→ singletons, modularity undefined); every
+  graph with ≥1 positive edge uses the approved igraph call unchanged.
+
+## Previous-stage correctness review (items 1–9 from the handover brief)
+
+1. *Roslyn CFG supported APIs* — OK as-is: `ControlFlowGraph.Create` over the
+   analyzed operation roots (method/constructor/block/initializer) or
+   `(SyntaxNode, SemanticModel)`, `GetLocalFunction/AnonymousFunctionControlFlowGraph`,
+   `FallThroughSuccessor/ConditionalSuccessor.Destination`. No change (compiles
+   per researcher-reported local run; not recompilable here).
+2. *Missing CFG ⇒ confirmed write?* — Already safe: `CanReach` returns false
+   without a graph; `EmitTrackedEpisode` requires `feasible` (graph present AND
+   reachable) for WriteB, else Category U `controlFlowUnavailable`. No change.
+3. *Uncertain tracked modifications* — Already safe: NoTracking/Untraceable and
+   insufficient-evidence episodes emit only Category U + diagnostics. No change.
+   Minor diagnostic fix applied: leftover-episode reason now accumulates
+   `_blockMappingFailed` across all reachability probes (was last-probe-only);
+   reason string only, never confirmation.
+4. *Ignored/NotMapped properties* — **Confirmed defect, fixed.** Discovery applied
+   fluent `Ignore`/`[NotMapped]`, but `PersistenceOperationDetector` recomputed
+   mapped properties from the CLR type alone, re-admitting fluent-ignored
+   properties as tracked modifications. Fix: tracked records now take the
+   discovered entity's `MappedProperties` for the retrieval context
+   (`MappedPropertiesKnown` flag preserves the legacy permissive fallback only
+   for untraceable sources). Regression fixture: `Customer.ScratchNote`
+   (fluent-ignored in Sales) + `Customer.TransientLabel` (`[NotMapped]`)
+   assigned inside the existing tracked episode; counts unchanged (68 ops),
+   episode evidence must stay `ModifiedProperties=["Name"]`, 2 locations.
+   New test `IgnoredAndNotMappedPropertiesExcludedFromTrackedEpisode`.
+   **Requires local C# verification.**
+5. *Incomplete extraction rejected by graph construction* — **Confirmed gap, fixed:**
+   Stage 3 `load_inputs` never read `manifest.json`. Now required and validated:
+   corrupt/missing manifest, `compileErrors` missing/non-integer/>0/negative,
+   `Notes` containing `incompleteBuild`, or `productionClasses` ≠ classes.jsonl
+   all reject with GraphInputError. +4 regression tests (Stage 3 suite 29→33).
+6. *Manifests with compilation errors rejected* — same fix as (5).
+7. *Malformed/inconsistent identities* — Stage 3 already validates classes/calls/
+   accesses/writers and Wi⊆Ai; Stage 4 loader adds graph-level identity, duplicate/
+   self-loop/unknown-edge, summary-count, and SHA-256 inventory validation.
+8. *Overwrite protection* — Already present (C# extractor, Stage 3 pipeline);
+   Stage 4 CLI/pipeline refuse non-empty outputs identically. No change.
+9. *Determinism* — Already sound (ordinal order, sorted IDs, repr floats);
+   Stage 4 canonical ids + sorted construction preserve it end-to-end.
+
+Also reviewed (no change): `FindBlockDirect.ContainsDescendant` is effectively a
+span-containment ancestor test — acceptable; block-mapping failure downgrades to
+unresolved rather than confirming.
+
+## Stage 4 implemented (new files)
+
+- `analysis/persistence_graph/graph_loader.py` — strict Stage 3 directory loader:
+  7 canonical configurations (G0 shared, T-G1..T-G4, E-G1, E-G2), ordinal class
+  order with isolated classes kept, canonical sorted endpoints, positive finite
+  weights, duplicate/self-loop/unknown rejection, graph-manifest SHA-256
+  verification, summary availability/count/sum cross-checks; unavailable stays
+  unavailable; empty node set rejected; alias-tolerant config resolution.
+- `analysis/persistence_graph/leiden.py` — approved call verbatim + documented
+  edgeless/empty guard; lazy igraph import with actionable error; seed validation;
+  modularity helper (None where undefined).
+- `analysis/persistence_graph/membership.py` — canonical communities (id = lowest
+  member class id), full shape statistics (min/median/max, singletons, largest
+  share, collapsed flag), O(N) co-membership equivalence/difference counting.
+- `analysis/persistence_graph/partition_exports.py` + `partition_pipeline.py` —
+  pipeline mirroring Stage 3 evidence rules; run ids `dev-<case>-<cfg>-s<seed>-a<attempt>`
+  (kept distinct from formal C11 ids); seed-spec parsing (`1-10`, `3`, `1,4,7`,
+  `1-3,7`; duplicates/descending/negative rejected); in-process replay per run;
+  identical-graph matched-seed checks; completeness/isolated-singleton checks;
+  exports + manifest (hashes deterministic outputs only; ledger/diagnostics carry
+  durations and are deliberately unhashed).
+- `analysis/partition_graphs.py` — CLI mirroring `build_graphs.py`
+  (`--input/--output/--case/--seeds/--graphs/--attempt`, exit 0/1/2 semantics).
+- Tests: `analysis/tests/graph_fixture.py` (hand-built Stage 3 dirs),
+  `test_membership.py` (20), `test_leiden.py` (31, incl. loader validation),
+  `test_partition_pipeline.py` (14, incl. Stage 3 integration, fresh-process
+  subprocess reproducibility, conditional dotnet end-to-end).
+- Package version 0.1.0 → 0.2.0 (`__init__.py` docstring updated).
+
+Modified existing files: `analysis/persistence_graph/inputs.py` (manifest
+validation), `analysis/tests/test_graph_construction.py` (fixture writes
+manifest.json + 4 tests), `src/PersistenceGraph.Extractor/PersistenceOperationDetector.cs`
+(fluent-Ignore fix + diagnostic flag), EF Core fixture
+(`Entities.cs`, `SalesDbContext.cs`, `OrderWriter.cs`) +
+`EfCoreFixtureTests.cs` (1 test), docs (README, architecture, graph-construction,
+known-limitations, testing, data-dictionary) and new docs
+(`leiden-clustering.md`, `reproducibility.md`, `windows-powershell-guide.md`),
+`scripts/run-synthetic.ps1`.
+
+## Actual execution here (sandbox, CPython 3.11.2 + igraph 0.11.9)
+
+- `python -m unittest discover -s analysis/tests` → **Ran 98 tests, OK
+  (skipped=1)** — 97 passed, 1 skipped (dotnet end-to-end, no SDK here).
+  Suites: test_graph_construction 33, test_membership 20, test_leiden 31,
+  test_partition_pipeline 14. Without igraph (system python): Ran 98,
+  OK (skipped=28) — graceful degradation; CLI exits 2 with install guidance.
+- Synthetic demo (hand-built extraction fixture, 7 classes A1–A3/B1–B3/Iso,
+  tracked-only writes A3/Invoice + B3/Audit; NOT the C# fixture):
+  `build_graphs` → all sums 1.0, G0 7 pairs, G1–G4/E-replays 10 pairs,
+  invariants 10/10. `partition_graphs --seeds 1-10` →
+  **total=70 success=70 failure=0 unavailable=0**, reproducibility passed.
+  G0: 3 communities (3;3;1 — Iso singleton) at every seed. Every persistence
+  configuration: 2 communities (4;3 — Iso joins the A readers of shared Order)
+  at every seed. Modularity range 0.3671875…0.46203041672086365. Identical-graph
+  checks: T-G1≡E-G1 (identical graphs, P_E=P_T) equivalent at all 10 seeds;
+  T-G2/E-G2 (different weights) coincidentally equivalent memberships at all
+  seeds — both reported, neither tuned for.
+- Fresh-process replay (second `partition_graphs` process):
+  memberships/communities/partition-summary/reproducibility-checks/
+  partition-manifest **byte-identical** (SHA-256 compared in-session);
+  ledger/diagnostics differ only in durations by design.
+- Artifacts of the demo are under `artifacts/dev/stage4/` (git-ignored) and
+  were generated with the venv python; regenerate identically with the guide
+  commands on the researcher machine (Python 3.12 manifest will differ in
+  `pythonVersion` only, by design).
+
+## To close the Stage 4 gate (researcher machine, Windows + .NET 10 + Python 3.12)
+
+```
+dotnet restore PersistenceGraph.sln
+dotnet build PersistenceGraph.sln -c Release
+dotnet test PersistenceGraph.sln -c Release
+analysis\.venv\Scripts\python.exe -m unittest discover -s analysis/tests -v
+powershell -ExecutionPolicy Bypass -File scripts\run-synthetic.ps1
+```
+Gate conditions: C# green at 61 tests (incl. the new fluent-Ignore regression);
+Python green with **0 skips** (dotnet end-to-end runs); synthetic extraction
+still 68 operations / writers 5/6 (fixture property additions must not change
+inventories); script's fresh-process hash comparison passes. Record actual
+outputs here before Stage 5. Full step-by-step: `docs/windows-powershell-guide.md`.
+
+## Remaining limitations / Stage 5 entry conditions
+
+- C# fix unverified until the local green run above (sandbox cannot compile).
+- Formal CPython 3.12 partitioning not yet executed (sandbox 3.11.2; igraph C
+  library identical, but the protocol record must come from 3.12).
+- Stage 5 (MyMeetings pilot + freeze) only after the gate above is green and
+  reviewed. Entry conditions unchanged from the plan: pinned commits, pilot
+  verification (MeetingMemberCommentLikeRepository AddAsync/Remove writer),
+  timing budget, protocol freeze/tag. No Todo/Jellyfin analysis before their
+  stages; no formal 140 attempts before Stage 8. Stage 7 metrics (writer
+  separation, crossing calls, shuffles) are intentionally not implemented yet.

@@ -13,9 +13,14 @@ From the repository root:
 python -m analysis.build_graphs --input artifacts/dev/efcore --output artifacts/dev/graphs --case efcore
 ```
 
-- `--input` must contain `classes.jsonl`, `calls.jsonl`, `accesses-E.csv`, `accesses-T.csv`,
-  `writers-E.csv`, `writers-T.csv`. Missing/malformed/inconsistent input fails fast
-  (exit code 2) with a precise message; `W_i ⊆ A_i` violations are rejected.
+- `--input` must contain `manifest.json`, `classes.jsonl`, `calls.jsonl`, `accesses-E.csv`,
+  `accesses-T.csv`, `writers-E.csv`, `writers-T.csv`. Missing/malformed/inconsistent input
+  fails fast (exit code 2) with a precise message; `W_i ⊆ A_i` violations are rejected.
+  The extractor `manifest.json` is validated: a corrupted manifest, a recorded
+  `productionClasses` count disagreeing with `classes.jsonl`, `Counts.compileErrors > 0`,
+  or Notes containing `incompleteBuild` all reject the input — graphs are never built
+  from an incomplete extraction (Stage 4 review fix; regression tests in
+  `test_graph_construction.py::TestErrorsAndProtection`).
 - `--output` must be empty or nonexistent — existing evidence is never overwritten (exit 2).
 - Exit code 1 means outputs were written but an invariant failed.
 

@@ -19,6 +19,13 @@ public class Customer
     public int Id { get; set; }
 
     public string Name { get; set; } = "";
+
+    /// <summary>Plain property that SalesDbContext excludes with fluent Ignore(...) (Stage 4 regression fixture).</summary>
+    public string ScratchNote { get; set; } = "";
+
+    /// <summary>Excluded from mapping by attribute in every context (Stage 4 regression fixture).</summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public string TransientLabel { get; set; } = "";
 }
 
 /// <summary>Registered in SalesDbContext through DbContext.Set&lt;Product&gt;() (see SalesDbContext.ProductSet).</summary>

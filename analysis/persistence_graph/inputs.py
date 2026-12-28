@@ -23,6 +23,7 @@ from pathlib import Path
 from .errors import GraphInputError
 
 REQUIRED_FILES = (
+    "manifest.json",
     "classes.jsonl",
     "calls.jsonl",
     "accesses-E.csv",
@@ -193,6 +194,60 @@ def _load_writer_sets(
     return writers
 
 
+def _validate_extraction_manifest(input_dir: Path, class_count: int) -> None:
+    """Rejects missing/corrupt manifests and incomplete (compile-error) extractions.
+
+    The extractor writes manifest.json with PascalCase keys and camelCase count keys;
+    matching is case-insensitive. compileErrors must be a present non-negative integer;
+    a productionClasses count, when recorded, must agree with classes.jsonl.
+    """
+    path = input_dir / "manifest.json"
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise GraphInputError(f"Cannot read required input file 'manifest.json': {exc}") from exc
+    try:
+        obj = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise GraphInputError(f"manifest.json: invalid JSON document: {exc}") from exc
+    if not isinstance(obj, dict):
+        raise GraphInputError("manifest.json: top-level value is not a JSON object")
+    manifest = _lower_keys(obj)
+
+    notes = manifest.get("notes")
+    if isinstance(notes, str) and "incompleteBuild" in notes:
+        raise GraphInputError(
+            "manifest.json: extraction is marked incompleteBuild; refusing to build graphs "
+            "from an incomplete extraction"
+        )
+
+    counts = manifest.get("counts")
+    if not isinstance(counts, dict):
+        raise GraphInputError("manifest.json: missing or malformed 'Counts' object (corrupted manifest)")
+    counts = _lower_keys(counts)
+
+    compile_errors = counts.get("compileerrors")
+    if compile_errors is None or isinstance(compile_errors, bool) or not isinstance(compile_errors, int):
+        raise GraphInputError("manifest.json: Counts.compileErrors must be an integer (corrupted manifest)")
+    if compile_errors > 0:
+        raise GraphInputError(
+            f"manifest.json: extraction recorded {compile_errors} compilation error(s); "
+            "refusing to build graphs from an incomplete extraction"
+        )
+    if compile_errors < 0:
+        raise GraphInputError("manifest.json: Counts.compileErrors is negative (corrupted manifest)")
+
+    recorded_classes = counts.get("productionclasses")
+    if recorded_classes is not None:
+        if isinstance(recorded_classes, bool) or not isinstance(recorded_classes, int):
+            raise GraphInputError("manifest.json: Counts.productionClasses must be an integer (corrupted manifest)")
+        if recorded_classes != class_count:
+            raise GraphInputError(
+                f"manifest.json: Counts.productionClasses={recorded_classes} disagrees with "
+                f"classes.jsonl ({class_count} classes); inconsistent extraction evidence"
+            )
+
+
 def load_inputs(input_dir: Path) -> ExtractionInputs:
     """Load and validate all Stage 2 outputs in a directory. Raises GraphInputError on any problem."""
     input_dir = Path(input_dir)
@@ -208,6 +263,7 @@ def load_inputs(input_dir: Path) -> ExtractionInputs:
         hashes[name] = sha256_hex((input_dir / name).read_bytes())
 
     class_ids, class_meta = _read_classes(input_dir)
+    _validate_extraction_manifest(input_dir, len(class_ids))
     known = set(class_ids)
     calls = _read_calls(input_dir)
 

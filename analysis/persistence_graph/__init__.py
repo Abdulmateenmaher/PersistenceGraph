@@ -1,10 +1,12 @@
-"""PersistenceGraph Stage 3: weighted graph construction from Stage 2 extraction outputs.
+"""PersistenceGraph Stages 3-4: weighted graph construction and Leiden partitioning.
 
-The C# extractor owns source analysis; this package owns only the approved mathematical model
-(raw structural/access/write layers, normalization, the five graph configurations G0-G4,
-edge-difference analysis, and structural-connectivity diagnostics). See docs/mathematical-model.md.
+Stage 3 builds the weighted graphs (layers, normalization, configurations G0-G4,
+edge differences, connectivity) from Stage 2 extraction outputs. Stage 4 partitions
+those graphs with the approved reproducible Leiden configuration (see
+docs/leiden-clustering.md). The C# extractor owns source analysis; this package owns
+only the mathematical model and its partitioning. See docs/mathematical-model.md.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = ["__version__"]

@@ -5,11 +5,12 @@ A persistence-aware weighted graph framework for identifying microservice bounda
 - **Stage 1 (C#)**: eligible production classes + direct call sites (`classes.jsonl`, `calls.jsonl`, `unresolved.jsonl`, `manifest.json`), multi-project aware, deterministic.
 - **Stage 2 (C#)**: EF Core contexts/entities discovery, semantic reads, Category A/B writes, unresolved/unsupported classification, Rule E/T inventories, full evidence exports (14 files). See `docs/ef-core-extraction.md`.
 - **Stage 3 (Python)**: raw layers, normalization, configurations G0–G4 (Rule T primary, Rule E replay), edge differences with the `G2−G1 = 0.25(Q−P)` identity check, 10 invariants, G0 connectivity groups A–D, hashed exports. See `docs/graph-construction.md` and `docs/mathematical-model.md`.
-- **Not yet**: Leiden clustering (Stage 4), any real-codebase pilot. Synthetic fixtures only.
+- **Stage 4 (Python)**: reproducible Leiden partitioning of all seven configurations (G0 shared; T-G1…T-G4; E-G1/E-G2) with the approved settings (modularity, resolution 1.0, beta 0.01, to stability, singleton start, seeds 1–10), canonical memberships, per-attempt ledger with failures/unavailable preserved, in-process + fresh-process reproducibility checks. See `docs/leiden-clustering.md` and `docs/reproducibility.md`.
+- **Not yet**: Stage 5 pilot (MyMeetings), Stage 7 metrics, formal 140-attempt runs. Synthetic fixtures only.
 
 ## Setup
 - .NET 10 SDK (`dotnet --list-sdks`); pinned packages in `src/PersistenceGraph.Extractor/PersistenceGraph.Extractor.csproj`.
-- Python 3.12 venv: `analysis/.venv` with `igraph==0.11.9` (`analysis/requirements.txt`, lock `analysis/requirements.lock.txt`) — only needed from Stage 4; Stage 3 uses the standard library.
+- Python 3.12 venv: `analysis/.venv` with `igraph==0.11.9` (`analysis/requirements.txt`, lock `analysis/requirements.lock.txt`) — igraph is needed only from Stage 4; Stages 1–3 code runs on the standard library (Stage 4 tests skip cleanly without it).
 - Check: `analysis\.venv\Scripts\python.exe analysis/check_environment.py` (Windows) or `python3 analysis/check_environment.py`.
 
 ## Build, test and replay
@@ -19,9 +20,11 @@ dotnet build PersistenceGraph.sln
 dotnet test PersistenceGraph.sln
 dotnet run --project src/PersistenceGraph.Cli -- extract --project tests/Fixtures/EfCore/EfCore.App/EfCore.App.csproj --case efcore --out artifacts/dev/efcore
 python -m analysis.build_graphs --input artifacts/dev/efcore --output artifacts/dev/graphs --case efcore
+python -m analysis.partition_graphs --input artifacts/dev/graphs --output artifacts/dev/partitions --case efcore --seeds 1-10
 python -m unittest discover -s analysis/tests -v
 ```
-Outputs land under `artifacts/` (git-ignored). PROGRESS.md records actual commands, versions, failures and next steps — including the pending first C# build of the Stage 2 code (see its environment note).
+One-click synthetic pipeline (fresh timestamped directory, stop-on-error, fresh-process replay check): `powershell -ExecutionPolicy Bypass -File scripts\run-synthetic.ps1` — see `docs/windows-powershell-guide.md` for the step-by-step commands.
+Outputs land under `artifacts/` (git-ignored). PROGRESS.md records actual commands, versions, failures and next steps, distinguishing researcher-reported local results (Stage 2/3 gate executed on Windows 2026-12-28) from sandbox-verified results.
 
 ## Documentation
-`docs/architecture.md` · `docs/extraction-rules.md` · `docs/ef-core-extraction.md` · `docs/graph-construction.md` · `docs/mathematical-model.md` · `docs/data-dictionary.md` · `docs/known-limitations.md` · `docs/testing.md`
+`docs/architecture.md` · `docs/extraction-rules.md` · `docs/ef-core-extraction.md` · `docs/graph-construction.md` · `docs/mathematical-model.md` · `docs/leiden-clustering.md` · `docs/reproducibility.md` · `docs/windows-powershell-guide.md` · `docs/data-dictionary.md` · `docs/known-limitations.md` · `docs/testing.md`
