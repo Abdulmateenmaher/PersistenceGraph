@@ -438,3 +438,112 @@ methodology and reusing the existing Table C9 machinery:
   **pending** (researcher machine); the researcher-reported baseline (Run ID
   `20261228_100816`, 877 classes, 2654 call sites, 4 contexts, 36 operations, Rule E/T
   16/16, invariants 10/10, Leiden 70/30/40/0) is still not independently verified here.
+
+---
+
+# PROGRESS — Stage 5C follow-up: startup-seeding exclusion enforced in the extractor (2026-12-28)
+
+Researcher decision (approved, Option A; the alternative of weakening the inventory guard was
+explicitly **not** approved): enforce the approved `protocol/source-exclusions.json` exclusion
+"Startup seeding classes" in the C# extractor. The inventory generator's refusal when
+`classes.jsonl` declares a class in an excluded file is kept unchanged as protection against
+stale (pre-fix) or foreign extraction artifacts.
+
+## Root cause (researcher-verified on Windows, 2026-12-28)
+
+`ProductionClassScanner.IsExcluded` declared `ReasonStartupSeeding = "startupSeeding"` but never
+applied it, while the extraction manifest `Exclusions` list advertised it. Real extractions
+therefore declared the API `Program.cs` entry-point class in `classes.jsonl`, and
+`build-pilot-inventory.ps1` correctly refused (file-level `startupSeeding` rule vs declared
+production class) — the fail-safe worked as designed; the extractor was the gap.
+
+## Fix (this session)
+
+- `src/PersistenceGraph.Extractor/ProductionClassScanner.cs`: added compiled case-insensitive
+  `StartupSeedingFile` regex `^(Program|Startup)\.cs$` (same filename set as the Python
+  inventory rule, `_STARTUP_FILENAMES`); in `IsExcluded`, after the `migrations` check (precedence
+  `testProject`, `generated`, `external`, `migrations`, then `startupSeeding` — mirroring the
+  Python order for the shared reasons), a class is excluded with reason `startupSeeding` when
+  **any** of its `DeclarationsOf(type, rootPath)` file names matches. The manifest `Exclusions`
+  list already contained `startupSeeding` and required no change; it is now truthful. No other
+  extractor semantics changed (no G0–G4, normalization, Q-weight, partitioning or sampling change;
+  no `protocol/*.json` change).
+- New fixture `tests/Fixtures/StartupSeeding/` (`Program.cs`: `EntryPointFromProgram` + partial
+  `Spanning(pt.1)`; `Startup.cs`: `EntryPointFromStartup`; `Spanning.Other.cs`: `Spanning(pt.2)`;
+  `NamedProgramAndStartup.cs`: classes named `Program`/`Startup`; `Helper.cs`: `Helper`) and new
+  suite `StartupSeedingFixtureTests` (2 tests): direct `IsExcluded` reason assertions and
+  end-to-end hand-derived counts (**3 production classes** `{Helper, Program, Startup}`, **2 call
+  sites** `Program.Seed→Helper.Ping`, `Startup.Boot→Helper.Ping`, **0 unresolved**, 0 compile
+  errors; every excluded body also calls `Helper.Ping()`, so a regression changes all counts).
+- `FeaturesFixtureTests.ExclusionsLeaveProductionClassesOnly`: strengthened to assert the classes
+  named `Program`/`Startup` declared in `Exclusions.cs` remain production classes (name alone
+  never excludes).
+
+## Hand-derived impact on pre-existing fixtures (no expectation changes needed)
+
+All expected values below derived from fixture sources before running anything:
+
+- `Calls` (A.Part1/A.Part2/B/C): no `Program.cs`/`Startup.cs` file → unchanged
+  (3 classes / 3 sites / 1 unresolved).
+- `Features`: `Program`/`Startup` are declared in `Exclusions.cs` → still included (13 production
+  classes by hand count); their empty bodies contribute no sites either way; existing assertions
+  unaffected.
+- `EfCore`: there is **no** `Program.cs` in `EfCore.App` (sibling files only: InvoiceClerk,
+  OperationFamilyProbe, OrderReader, OrderRepositoryAndService, OrderWriter, ProductAndAudit) and
+  no class is declared in an entry-point file → 68 operations (36 reads + 26 A + 1 B + 4 U +
+  1 Unsupported), accesses 12/12, writers 5/6 all unchanged.
+
+## Actual execution in this sandbox (Linux, no .NET SDK)
+
+- `dotnet`: **not available** (`command not found`) — C# build/test **pending** the researcher
+  Windows run. Hand-counted C# total after this change: **63** (Core 19 + Calls 4 + Features 8 +
+  EfCore 30 + StartupSeeding 2; previously researcher-verified 61). No C# result is claimed here.
+- Python (isolated venv, CPython 3.11.2 + igraph 0.11.9):
+  `python -m unittest discover -s analysis/tests` → **Ran 224 tests, OK (skipped=1)** — 223
+  passed, 0 failed, 1 skipped (dotnet end-to-end; no SDK in sandbox).
+  `python -m unittest analysis.tests.test_pilot_inventory` → Ran 65 tests, OK.
+- `python -m analysis.verify_protocol` → `valid: true`, fingerprint
+  `72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8` (0.5.1-draft) — **unchanged**;
+  no `protocol/*.json` file was modified.
+
+## Python-side changes (wording only; guard behaviour unchanged)
+
+- `analysis/persistence_graph/pilot_inventory.py` module docstring and
+  `analysis/tests/test_pilot_inventory.py` (`test_production_class_in_excluded_file_rejected`):
+  replaced "scanner does not enforce startupSeeding" wording with the resolved rule; the test now
+  documents the guard as stale/foreign-artifact protection and still asserts refusal.
+
+## Docs updated
+
+- `docs/pilot-inventory.md`: "Known scanner gap" section replaced by "Startup-seeding exclusion
+  (resolved 2026-12-28)"; example commands now use a fresh `<new-run-id>` placeholder and warn
+  never to reuse `20261228_100816`.
+- `docs/ef-core-extraction.md`: new "Production-class exclusions" section (full precedence order
+  and the startupSeeding any-declaration rule).
+- `docs/extraction-rules.md`: startupSeeding row added; "no name-only exclusion" clarified.
+- `docs/testing.md`: StartupSeeding suite row added, EfCore suite count corrected 25 → 30
+  (hand-counted `[Fact]`s), pilot-inventory row reworded, environment note updated.
+- `AGENTS.md`: no change — it does not mention the scanner gap.
+
+## Consequences / remaining researcher steps (Windows)
+
+The next extraction excludes entry-point classes (at least the API `Program.cs` class), so
+production-class, call-site and downstream Stage 3/4 counts **will differ** from the historical
+`20261228_100816` run (877 classes, 2654 call sites, …). Those historical numbers are pre-fix
+evidence, preserved and never overwritten — not targets. The researcher must re-run the pilot
+into a **fresh** run-id directory:
+
+```powershell
+dotnet restore PersistenceGraph.sln
+dotnet build PersistenceGraph.sln -c Release
+dotnet test PersistenceGraph.sln -c Release
+analysis\.venv\Scripts\python.exe -m unittest discover -s analysis/tests -v
+python -m analysis.verify_protocol
+powershell -ExecutionPolicy Bypass -File scripts\run-pilot.ps1 -WorkspaceRoot "D:\Research\Pilot"
+powershell -ExecutionPolicy Bypass -File scripts\prepare-pilot-review.ps1 `
+    -InventoryJson ".\artifacts\pilot\MyMeetings\<new-run-id>\inventory\pilot-inventory.json" `
+    -OutputDir ".\artifacts\pilot\MyMeetings\<new-run-id>\manual-review"
+powershell -ExecutionPolicy Bypass -File scripts\verify-pilot.ps1 -RunDir ".\artifacts\pilot\MyMeetings\<new-run-id>"
+```
+
+Stage 6 is not started by this change.

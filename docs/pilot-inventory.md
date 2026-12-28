@@ -146,16 +146,19 @@ and identical deterministic hashes; only the timestamp differs.
 ## Commands
 
 ```powershell
-# Independent inventory generation (extraction artifacts must already exist)
+# Independent inventory generation (extraction artifacts must already exist).
+# Use a FRESH run-id directory from a post-fix extraction; never reuse the
+# historical pre-fix run 20261228_100816 (its classes.jsonl still declares the
+# API Program.cs entry-point class, so the generator correctly refuses it).
 .\scripts\build-pilot-inventory.ps1 `
     -SourceRoot "D:\Research\Pilot\modular-monolith-with-ddd" `
-    -ExtractionDir ".\artifacts\pilot\MyMeetings\20261228_100816\extraction" `
-    -OutputDir ".\artifacts\pilot\MyMeetings\20261228_100816\inventory"
+    -ExtractionDir ".\artifacts\pilot\MyMeetings\<new-run-id>\extraction" `
+    -OutputDir ".\artifacts\pilot\MyMeetings\<new-run-id>\inventory"
 
 # Then the existing review package step
 .\scripts\prepare-pilot-review.ps1 `
-    -InventoryJson ".\artifacts\pilot\MyMeetings\20261228_100816\inventory\pilot-inventory.json" `
-    -OutputDir ".\artifacts\pilot\MyMeetings\20261228_100816\manual-review"
+    -InventoryJson ".\artifacts\pilot\MyMeetings\<new-run-id>\inventory\pilot-inventory.json" `
+    -OutputDir ".\artifacts\pilot\MyMeetings\<new-run-id>\manual-review"
 ```
 
 `scripts\run-pilot.ps1` now also builds the inventory automatically after

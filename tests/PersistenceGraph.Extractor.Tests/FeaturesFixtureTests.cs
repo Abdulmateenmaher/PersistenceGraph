@@ -100,7 +100,12 @@ public class FeaturesFixtureTests
         Assert.DoesNotContain("IRepo", names);
         Assert.DoesNotContain("RecordPoint", names);
         Assert.DoesNotContain("GeneratedHelper", names);
-        // Program and Startup are not excluded solely by name; they appear when they contain source declarations.
+        // The startupSeeding exclusion matches declaration FILE names (Program.cs/Startup.cs),
+        // never type names: the classes named Program and Startup below are declared in
+        // Exclusions.cs, so they remain production classes. (Classes actually declared in
+        // Program.cs/Startup.cs are covered by StartupSeedingFixtureTests.)
+        Assert.Contains("Program", names);
+        Assert.Contains("Startup", names);
         Assert.Contains("Mailer", names);
         Assert.Contains("Widget", names);
         Assert.Contains("Factory", names);

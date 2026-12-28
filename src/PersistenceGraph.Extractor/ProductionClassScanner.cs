@@ -23,6 +23,10 @@ public sealed class ProductionClassScanner
 
     private static readonly Regex GeneratedFile = new("\\.(g|designer|generated)\\.cs$|\\.AssemblyAttributes\\.cs$|^AssemblyInfo\\.cs$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    // Mirrors the pilot-inventory file-level rule (pilot_inventory._STARTUP_FILENAMES):
+    // a file named exactly Program.cs or Startup.cs (case-insensitive) is startup seeding.
+    private static readonly Regex StartupSeedingFile = new("^(Program|Startup)\\.cs$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     public List<ProductionClass> Scan(Solution solution, ProjectId rootId, string rootPath)
     {
         var productionProjects = ProductionProjects(solution, rootId);
@@ -119,6 +123,13 @@ public sealed class ProductionClassScanner
         if (DeclarationsOf(type, rootPath).Count == 0) return true;
         reason = ReasonMigrations;
         if (IsMigration(type)) return true;
+        reason = ReasonStartupSeeding;
+        // Approved exclusion (protocol/source-exclusions.json, "Startup seeding classes"):
+        // the file-level rule excludes the whole entry-point file, so a class declared in
+        // Program.cs/Startup.cs — including a partial class with any declaration there —
+        // cannot be a graph node. The class *name* alone never excludes (a class named
+        // Program/Startup declared in another file remains a production class).
+        if (DeclarationsOf(type, rootPath).Any(d => StartupSeedingFile.IsMatch(Path.GetFileName(d.File)))) return true;
         reason = "";
         return false;
     }

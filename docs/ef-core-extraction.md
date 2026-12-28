@@ -12,6 +12,34 @@ semantic (Roslyn symbols + traced query sources); method names alone never class
 - **Writer**: one distinct (class, entity) pair; multiple operation sites collapse to one writer
   while preserving every supporting site.
 
+## Production-class exclusions
+
+`ProductionClassScanner.IsExcluded` decides graph-node eligibility in this precedence order
+(first match wins; the reason is the value recorded as `startupSeeding`-style evidence in the
+manifest `Exclusions` list, which enumerates exactly these seven reasons):
+
+1. `interface` — `TypeKind.Interface`;
+2. `recordStruct` — record structs;
+3. `testProject` — project name contains `Tests`, or its csproj references `Microsoft.NET.Test.Sdk`;
+4. `generated` — `[GeneratedCode]`/`[DebuggerNonUserCode]`, or a declaration in a generated file
+   (`*.g.cs`, `*.designer.cs`, `*.generated.cs`, `*.AssemblyAttributes.cs`, `AssemblyInfo.cs`);
+5. `external` — no source declarations (metadata-only types);
+6. `migrations` — EF Core `Migration` subclasses;
+7. `startupSeeding` — **any** declaration of the class is in a file named exactly `Program.cs` or
+   `Startup.cs` (case-insensitive). This enforces the approved "Startup seeding classes"
+   exclusion in `protocol/source-exclusions.json` (researcher-approved Stage 5C follow-up,
+   2026-12-28) with the same filename set the pilot-inventory generator applies at file level.
+   The rule matches declaration **file names**, never type names: a class merely named
+   `Program`/`Startup` but declared in another file remains a production class, while a partial
+   class with any declaration in an entry-point file is excluded as a whole, because the
+   file-level rule excludes the entire entry-point file.
+
+Excluded classes are not graph nodes: their call sites and persistence operations are not
+extracted. Consequently the next MyMeetings extraction excludes at least the API `Program.cs`
+entry-point class, and its production-class, call-site and downstream counts are a new baseline
+— they supersede, and must not be compared as targets against, the historical pre-fix
+`20261228_100816` run (877 classes, 2654 call sites; preserved, never overwritten).
+
 ## Context and entity discovery
 
 For every `DbContext` subclass in production projects (abstract bases included, so inherited sets
