@@ -88,6 +88,18 @@ function Invoke-Python([string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { Fail "Python command failed (exit $LASTEXITCODE): $($Arguments -join ' ')" }
 }
 
+function Verify-ReadinessOutput([string]$OutputDir) {
+    $jsonPath = Join-Path $OutputDir "stage5-readiness.json"
+    $mdPath = Join-Path $OutputDir "stage5-readiness.md"
+    $missing = @()
+    if (-not (Test-Path -LiteralPath $jsonPath -PathType Leaf)) { $missing += $jsonPath }
+    if (-not (Test-Path -LiteralPath $mdPath -PathType Leaf)) { $missing += $mdPath }
+    if ($missing.Count -gt 0) {
+        Fail "Stage 5 readiness report files were not generated: $($missing -join ', ')"
+    }
+    Write-Host "  readiness report verified: $jsonPath, $mdPath" -ForegroundColor Green
+}
+
 function Test-Tools {
     Write-Step "Checking required tools"
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Fail "git was not found on PATH." }
@@ -228,7 +240,7 @@ function Get-NegativeIndicator([string]$FileId) {
 # Mode: Preflight
 # ============================================================================
 if ($Mode -eq "Preflight") {
-    Write-Host "=== PersistenceGraph Stage 5 — Preflight ===" -ForegroundColor Cyan
+    Write-Host "=== PersistenceGraph Stage 5 -- Preflight ===" -ForegroundColor Cyan
     Test-Tools
 
     Write-Step "Verifying selected pilot run directory"
@@ -330,7 +342,9 @@ if ($Mode -eq "Readiness") {
         $readinessArgs += @("--reconciliation-dir", $reconDir)
     }
     Invoke-Python $readinessArgs
-    Write-Host "Readiness report written to: $OutputDir" -ForegroundColor Green
+    Verify-ReadinessOutput $OutputDir
+    Write-Host "Readiness report generated and verified: $OutputDir" -ForegroundColor Green
+    Write-Host "NOTE: report generation succeeded; Stage 5 overall status may still be PENDING or INCOMPLETE." -ForegroundColor Yellow
     exit 0
 }
 
@@ -338,7 +352,7 @@ if ($Mode -eq "Readiness") {
 # Mode: Guided
 # ============================================================================
 if ($Mode -eq "Guided") {
-    Write-Host "=== PersistenceGraph Stage 5 — Guided Review ===" -ForegroundColor Cyan
+    Write-Host "=== PersistenceGraph Stage 5 -- Guided Review ===" -ForegroundColor Cyan
     Write-Host "Run ID        : $RunId"
     Write-Host "Manual review : $ManualReviewDir"
     Write-Host "NOTE: You are the sole annotator. This workflow never reads or classifies the" -ForegroundColor Yellow
@@ -453,6 +467,7 @@ if ($Mode -eq "Guided") {
         "--output-json", (Join-Path $OutputDir "stage5-readiness.json"),
         "--output-md", (Join-Path $OutputDir "stage5-readiness.md")
     )
+    Verify-ReadinessOutput $OutputDir
 
     Write-Host ""
     Write-Host "Guided review workflow complete. Review package: $ManualReviewDir" -ForegroundColor Green
@@ -462,5 +477,6 @@ if ($Mode -eq "Guided") {
     exit 0
 }
 
-Write-Host "Completed." -ForegroundColor Green
-exit 0
+# Defensive: every mode above exits explicitly. Reaching this point means a
+# mode block was skipped (e.g. a parse problem); never report false success.
+Fail "No recognized mode executed (mode: $Mode). This is unexpected; check the script for parse errors."

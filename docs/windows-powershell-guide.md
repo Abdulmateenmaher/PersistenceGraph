@@ -136,3 +136,69 @@ Import-Csv "$run\partitions\communities.csv" | Format-Table RunId, CanonicalComm
 `partition-summary.csv` is the quickest defence artefact: one row per
 successful partition (graph, seed, community count/sizes, collapsed flag,
 modularity). `memberships.csv` is the full class-by-class assignment.
+
+## 13. Stage 5 completion workflow (`Complete-Stage5.ps1`)
+
+`scripts/Complete-Stage5.ps1` is the single guided entry point for the
+remaining Stage 5 work (Preflight, Review, Validate, Workload, Readiness,
+Guided). It reuses the existing Python modules and never duplicates business
+rules.
+
+**Encoding requirement (important):** all PowerShell executable scripts in
+`scripts/` are kept **pure ASCII**. Windows PowerShell 5.1 reads a UTF-8 file
+*without BOM* as ANSI (cp1252); any non-ASCII byte such as an em dash can
+decode to a quotation-mark character and break string literals, producing
+`CommandNotFoundException` errors. Do not reintroduce em dashes, en dashes or
+smart quotes into `.ps1` files. If you edit a script, save it as ASCII (or
+UTF-8 with BOM) and keep punctuation ASCII.
+
+**Preflight** (non-destructive prerequisite check):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\Complete-Stage5.ps1 `
+    -Mode Preflight -RunId "20261228_122615" `
+    -SourceRoot "D:\Research\Pilot\modular-monolith-with-ddd"
+```
+
+**Readiness** (generates `stage5-readiness.json` and `stage5-readiness.md`
+into `artifacts\pilot\MyMeetings\<run-id>\stage5-output\`). The script now
+verifies both files exist before reporting success; if either is missing it
+fails instead of printing a false success:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\Complete-Stage5.ps1 `
+    -Mode Readiness -RunId "20261228_122615"
+```
+
+Note that **report generation succeeding is not the same as Stage 5 being
+complete**: the report's overall status may still be `PENDING` or
+`PENDING_WITH_BLOCKERS`. The script prints this distinction explicitly.
+
+**Guided** (interactive one-file-at-a-time review with a real timer):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\Complete-Stage5.ps1 `
+    -Mode Guided -RunId "20261228_122615" `
+    -SourceRoot "D:\Research\Pilot\modular-monolith-with-ddd"
+```
+
+**Verification of the two fixes (Windows PowerShell 5.1 and 7):**
+
+```powershell
+# 1. Confirm every .ps1 script is pure ASCII (no byte > 0x7F).
+Get-ChildItem scripts\*.ps1 | ForEach-Object {
+    $bytes = [System.IO.File]::ReadAllBytes($_.FullName)
+    $bad = $bytes | Where-Object { $_ -gt 127 }
+    if ($bad) { Write-Error "$($_.Name) has non-ASCII bytes: $bad" }
+    else { Write-Host "$($_.Name) OK (ASCII)" }
+}
+
+# 2. Confirm the Readiness mode verifies both output files before success.
+Select-String -Path scripts\Complete-Stage5.ps1 -Pattern "Verify-ReadinessOutput"
+
+# 3. Run Readiness and confirm both report files are created.
+powershell -ExecutionPolicy Bypass -File scripts\Complete-Stage5.ps1 `
+    -Mode Readiness -RunId "20261228_122615"
+Test-Path "artifacts\pilot\MyMeetings\20261228_122615\stage5-output\stage5-readiness.json"
+Test-Path "artifacts\pilot\MyMeetings\20261228_122615\stage5-output\stage5-readiness.md"
+```
