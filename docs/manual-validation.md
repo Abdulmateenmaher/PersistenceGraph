@@ -24,3 +24,20 @@ Paths are sorted in strict ordinal order. Up to **4 files per group** (maximum *
 - `cap = min(15, floor(B / (k * m)))`
 
 Zero durations are ignored when computing `m`. Missing durations are reported as pending. Negative durations are rejected. A cap below `1` is flagged as `REQUIRES_WORKLOAD_REVIEW`.
+
+## Stage 5C verification and instructions
+
+- The three mutually exclusive groups, deterministic ordinal ordering, at-most-four-per-group
+  selection (max 12), no duplicates, group precedence, and strictly blank forms are verified by
+  `analysis/tests/test_pilot_review.py`.
+- Full researcher instructions (where to find selected files, how to open source, how to
+  identify reads / explicit writes / tracked modifications / unsupported operations, how to
+  record ambiguous cases and negative files, how to record active review times, how to validate
+  the forms, and how to calculate the workload) are in
+  **`docs/how-to-complete-pilot-review.md`**.
+- Workload boundary cases (incomplete reviews, `k != 4`, cap exactly 1, cap below 1, negative
+  budget/cells, non-finite durations, pauses excluded from the median) are covered by
+  `analysis/tests/test_workload.py`.
+- The final evaluation sample size remains **pending** until the Jellyfin nonempty cell count
+  `k` is known; `k` is not assumed to be 4, and Jellyfin is not inspected during Stage 5.
+- Manual review forms are never prefilled and no human validation results are fabricated.

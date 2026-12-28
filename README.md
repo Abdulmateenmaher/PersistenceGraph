@@ -6,7 +6,15 @@ A persistence-aware weighted graph framework for identifying microservice bounda
 - **Stage 2 (C#)**: EF Core contexts/entities discovery, semantic reads, Category A/B writes, unresolved/unsupported classification, Rule E/T inventories, full evidence exports (14 files). See `docs/ef-core-extraction.md`.
 - **Stage 3 (Python)**: raw layers, normalization, configurations G0–G4 (Rule T primary, Rule E replay), edge differences with the `G2−G1 = 0.25(Q−P)` identity check, 10 invariants, G0 connectivity groups A–D, hashed exports. See `docs/graph-construction.md` and `docs/mathematical-model.md`.
 - **Stage 4 (Python)**: reproducible Leiden partitioning of all seven configurations (G0 shared; T-G1…T-G4; E-G1/E-G2) with the approved settings (modularity, resolution 1.0, beta 0.01, to stability, singleton start, seeds 1–10), canonical memberships, per-attempt ledger with failures/unavailable preserved, in-process + fresh-process reproducibility checks. See `docs/leiden-clustering.md` and `docs/reproducibility.md`.
-- **Not yet**: Stage 5 pilot (MyMeetings), Stage 7 metrics, formal 140-attempt runs. Synthetic fixtures only.
+- **Stage 5 / 5B / 5C (Python + PowerShell)**: MyMeetings pilot tooling — Table C9 manual-review
+  sampling and blank form generation (`pilot_review.py`), workload calculation (`workload.py`),
+  machine-readable protocol validation/fingerprinting (`protocol.py`, `protocol/*.json`), and
+  scientific diagnostics (`pilot_diagnostics.py`) that read the Stage 2 exports with a
+  header-based CSV reader, independently reconstruct the writer inventory from
+  `operations.jsonl`, verify the shared-write (Q) layer, and emit entity/writer inventories and
+  protocol-readiness reports. See `docs/pilot-study.md`.
+- **Not yet**: Stage 6 (independent evaluation data and manual validation), Stage 7 metrics,
+  formal 140-attempt runs. Protocol is `DRAFT — RESEARCHER REVIEW REQUIRED` and is not frozen.
 
 ## Setup
 - .NET 10 SDK (`dotnet --list-sdks`); pinned packages in `src/PersistenceGraph.Extractor/PersistenceGraph.Extractor.csproj`.
@@ -27,4 +35,4 @@ One-click synthetic pipeline (fresh timestamped directory, stop-on-error, fresh-
 Outputs land under `artifacts/` (git-ignored). PROGRESS.md records actual commands, versions, failures and next steps, distinguishing researcher-reported local results (Stage 2/3 gate executed on Windows 2026-12-28) from sandbox-verified results.
 
 ## Documentation
-`docs/architecture.md` · `docs/extraction-rules.md` · `docs/ef-core-extraction.md` · `docs/graph-construction.md` · `docs/mathematical-model.md` · `docs/leiden-clustering.md` · `docs/reproducibility.md` · `docs/windows-powershell-guide.md` · `docs/data-dictionary.md` · `docs/known-limitations.md` · `docs/testing.md`
+`docs/architecture.md` · `docs/extraction-rules.md` · `docs/ef-core-extraction.md` · `docs/graph-construction.md` · `docs/mathematical-model.md` · `docs/leiden-clustering.md` · `docs/reproducibility.md` · `docs/windows-powershell-guide.md` · `docs/data-dictionary.md` · `docs/known-limitations.md` · `docs/testing.md` · `docs/pilot-study.md` · `docs/manual-validation.md` · `docs/manual-review-guide.md` · `docs/how-to-complete-pilot-review.md` · `docs/tracked-write-limitations.md` · `docs/synthetic-extraction-audit.md` · `docs/protocol-freeze.md` · `docs/protocol-readiness.md`

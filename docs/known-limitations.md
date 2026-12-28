@@ -96,3 +96,31 @@ evidence, never as a confirmed write.
   **unavailable** by design; consumers must check `graph-summary.json` instead of assuming
   weights exist.
 - Entity connectivity groups use Rule T writers. Group D overlaps B/C and is a diagnostic only.
+
+## Stage 5C notes
+
+- **CSV diagnostics schema**: `analysis/persistence_graph/pilot_diagnostics.py` reads the
+  access/writer exports with a header-based reader that shares the single authoritative
+  reader in `analysis/persistence_graph/inputs.py` (`read_csv_rows`). The authoritative
+  export schemas are `accesses-*.csv: Rule,ClassId,ContextId,EntityId` and
+  `writers-*.csv: Rule,ContextId,EntityId,WriterClassId,SupportingOperationIds`; columns
+  are resolved by verified header name, never by position. UTF-8 BOM, quoted values, and
+  CRLF/LF endings are handled. Malformed rows, duplicate headers, missing required columns,
+  empty identifiers, rule mismatches, unknown contexts/entities, invalid operation
+  references, and inconsistent entity-to-context mappings all fail fast with filename and
+  row. See `docs/pilot-study.md` and the Stage 5C test suite.
+- **Metadata-only EF Core configuration expressions** (e.g. `Ignore(c => c.ScratchNote)`)
+  are recorded as structural call sites under the approved definition and therefore appear
+  in G0. They are not mapped persistence operations. This is a known structural-layer
+  approximation; excluding them would be a methodological change requiring researcher
+  approval. See `docs/synthetic-extraction-audit.md`.
+- **Tracked-write (Category B) coverage** is limited to single-method, EF Core, mapped-
+  property, same-context-instance episodes verified by CFG reachability. Interprocedural,
+  domain-model, unit-of-work, and non-EF (Dapper/raw SQL) tracked modifications are not
+  detected. A zero Category B count is an extraction-scope observation, not evidence of
+  architectural data independence. See `docs/tracked-write-limitations.md`.
+- **Shared-write (Q) layer**: when no entity has two distinct writer classes the raw Q
+  layer has zero total weight and dependent configurations (G2/G3/G4/E-G2) are marked
+  **unavailable** — never replaced with zero-valued normalized layers and never with
+  redistributed weights. An empty Q layer reflects only the observed EF Core writer
+  relationships and is not proof of architectural data independence.

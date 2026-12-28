@@ -58,6 +58,32 @@ class TestPilotReviewSampling(unittest.TestCase):
         with self.assertRaises(ValueError):
             classify_and_select(records)
 
+    def test_group_precedence_caps_at_four_per_group_and_twelve_total(self) -> None:
+        # Six context-referencing, six repository, six remaining -> 4 each, 12 total.
+        records = []
+        for i in range(6):
+            records.append(PilotFileRecord(f"src/ctx_{i}.cs", has_context_reference=True))
+            records.append(PilotFileRecord(f"src/repo_{i}.cs", is_repository_or_service=True))
+            records.append(PilotFileRecord(f"src/other_{i}.cs"))
+        inventory, selected = classify_and_select(records, per_group_limit=4)
+        by_group: dict[int, list[str]] = {1: [], 2: [], 3: []}
+        for row in selected:
+            by_group[row["group"]].append(row["relative_path"])
+        for grp in (1, 2, 3):
+            self.assertEqual(len(by_group[grp]), 4)
+            self.assertEqual(len(by_group[grp]), len(set(by_group[grp])))
+        self.assertEqual(len(selected), 12)
+        # No file appears twice across the whole selection.
+        self.assertEqual(len({r["relative_path"] for r in selected}), 12)
+        # Context-referencing takes precedence over repository classification.
+        both = PilotFileRecord("src/both.cs", has_context_reference=True, is_repository_or_service=True)
+        inventory, selected = classify_and_select([both])
+        self.assertEqual(selected[0]["group"], 1)
+
+    def test_empty_relative_path_rejected(self) -> None:
+        with self.assertRaises(ValueError):
+            classify_and_select([PilotFileRecord("")])
+
     def test_blank_forms_generated_and_overwrite_refused(self) -> None:
         records = [
             PilotFileRecord("src/Ctx.cs", has_context_reference=True),
