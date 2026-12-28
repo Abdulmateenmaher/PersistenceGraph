@@ -582,3 +582,53 @@ Researcher terminal output (Windows, .NET 10.0.13 runtime, after PR #8 merged):
   `verify-pilot.ps1` commands.
 
 Stage 6 remains not started.
+
+## Run registry (pilot artifact directories, researcher checkout)
+
+All run directories live under `artifacts/pilot/MyMeetings/` in the researcher
+checkout (git-ignored; not present in the sandbox). **Nothing is deleted.**
+Status below is from the researcher-verified terminal record; the sandbox
+could not inspect these artifact manifests directly.
+
+| Run id | Status |
+|---|---|
+| `20261228_100549` | Earliest pre-fix pilot run of the day; superseded by the `100816` baseline. Preserved; not the pilot of record. |
+| `20261228_100816` | **Pre-fix baseline** (877 classes, 2654 call sites). Inventory generation correctly refused (`startupSeeding` gap) — the failure PR #8 fixed. Preserved; never overwrite or reuse for inventory. |
+| `20261228_122246` | **Failed attempt** — MyMeetings restore blocked by `NU1902` (IdentityServer4 4.1.2); no extraction occurred. Preserved as failed-attempt evidence. |
+| `20261228_122615` | **Pilot of record (post-fix).** Full pipeline completed and verified 2026-12-28 (numbers in the closure record below). |
+| `20261228_122712` | **Unexplained later run — flagged, not silently ignored.** Created after the pilot of record in the researcher checkout; its manifest/content could not be inspected from the sandbox. Treat as abandoned/non-record until the researcher confirms its status from its own `extraction/manifest.json`; do not delete and do not use as the pilot of record. |
+
+## Stage 5C closure record (final verified results, 2026-12-28)
+
+Researcher-verified on Windows (exact terminal numbers; not invented):
+
+- `dotnet test PersistenceGraph.sln -c Release` → **63/63 passed** (0 failed, 0 skipped).
+- Python `unittest discover -s analysis/tests` → **224/224 OK** (0 skipped).
+- `python -m analysis.verify_protocol` → valid; fingerprint
+  `72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8` **unchanged**
+  (no `protocol/*.json` modified in PR #8, PR #9, or this closure change).
+- Fresh post-fix pilot run **`20261228_122615`** (pinned commit `91c8ef24…`):
+  **875 classes, 2632 call sites, 0 compile errors, 4 contexts, 20 entities,
+  36 operations (19 reads / 17 writesA / 0 writesB), writers E/T 16/16,
+  invariants 10/10, G2–G4 unavailable (zero-total Q layer), Leiden 70 runs =
+  30 success / 40 unavailable / 0 failure, fresh-process replay passed.**
+- Pilot inventory for that run: **826 eligible files**, groups available
+  **32/1/793**, selected **4/1/4** (9 files; Group 2 shortfall reported, no
+  backfill). The inventory **guard refusal was verified against the pre-fix
+  run `20261228_100816`** before the fix (the original fail-safe behaviour),
+  and the post-fix run generates the inventory successfully.
+- `prepare-pilot-review.ps1` built the manual-review package (forms strictly
+  blank, `PENDING_MANUAL_REVIEW`) and `verify-pilot.ps1` reported
+  **"Pilot verification passed."**
+
+Remaining before Stage 6 (all researcher/human decisions, nothing automated):
+
+- Human manual review of the **9 selected files** with recorded timings.
+- Protocol freeze decisions: **0.5.1-draft approval**, the **G0 metadata-only**
+  question, and the **Group 2 note** (exactly one G2-eligible production file;
+  see `docs/protocol-readiness.md`).
+
+Sandbox note for this closure change: C# could not be re-run here (no .NET
+SDK); the 63/63 figure is the researcher's Windows result recorded above.
+Python tests and protocol verification were re-run in the sandbox for this
+change (docs/config only — no extractor or Python semantics changed).
