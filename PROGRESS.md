@@ -596,7 +596,7 @@ could not inspect these artifact manifests directly.
 | `20261228_100816` | **Pre-fix baseline** (877 classes, 2654 call sites). Inventory generation correctly refused (`startupSeeding` gap) — the failure PR #8 fixed. Preserved; never overwrite or reuse for inventory. |
 | `20261228_122246` | **Failed attempt** — MyMeetings restore blocked by `NU1902` (IdentityServer4 4.1.2); no extraction occurred. Preserved as failed-attempt evidence. |
 | `20261228_122615` | **Pilot of record (post-fix).** Full pipeline completed and verified 2026-12-28 (numbers in the closure record below). |
-| `20261228_122712` | **Unexplained later run — flagged, not silently ignored.** Created after the pilot of record in the researcher checkout; its manifest/content could not be inspected from the sandbox. Treat as abandoned/non-record until the researcher confirms its status from its own `extraction/manifest.json`; do not delete and do not use as the pilot of record. |
+| `20261228_122712` | **Confirmed independent full-pipeline rerun** of the pilot of record (`20261228_122615`) on the researcher machine. All research artifacts byte-identical across the two runs (SHA-256, 11/11 — extraction incl. manifest, partitions memberships, inventory hashes); researcher-verified 2026-12-28. |
 
 ## Stage 5C closure record (final verified results, 2026-12-28)
 
