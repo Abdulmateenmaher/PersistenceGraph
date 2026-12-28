@@ -1,0 +1,22 @@
+{
+  "description": "Supported EF Core persistence operation recognition rules (Proposal Table C6).",
+  "entity_identity": "DbContext + mapped entity type",
+  "writer_identity": "Class + entity identity",
+  "reads": [
+    "LINQ query execution on DbSet/IQueryable (e.g., ToList, ToListAsync, First, FirstAsync, FirstOrDefault, Single, SingleOrDefault, Any, Count, Find, FindAsync)"
+  ],
+  "explicit_writes": [
+    "Add", "AddAsync", "AddRange", "AddRangeAsync",
+    "Update", "UpdateRange",
+    "Remove", "RemoveRange",
+    "Attach", "AttachRange"
+  ],
+  "tracked_modifications": [
+    "Property assignment or collection mutation on a tracked entity loaded from a supported read, followed by SaveChanges/SaveChangesAsync in the same method scope"
+  ],
+  "out_of_scope_libraries": [
+    "Dapper",
+    "ADO.NET raw SQL",
+    "NHibernate"
+  ]
+}

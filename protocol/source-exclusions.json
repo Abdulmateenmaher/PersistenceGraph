@@ -1,0 +1,13 @@
+{
+  "description": "Source inclusion and exclusion policy for eligible production C# classes.",
+  "excluded": [
+    "Test projects",
+    "Generated code (*.g.cs, *.Designer.cs, obj/)",
+    "External library code",
+    "EF Core migration classes",
+    "Startup seeding classes",
+    "Interfaces as graph nodes",
+    "Record structs as graph nodes"
+  ],
+  "note": "Excluded and unresolved evidence are recorded separately."
+}

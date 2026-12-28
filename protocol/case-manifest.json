@@ -1,0 +1,15 @@
+{
+  "description": "Pinned repository revisions (Proposal Table C4). Pilot is strictly separated from formal cases.",
+  "pilot": {
+    "name": "MyMeetings",
+    "repository": "https://github.com/kgrzybek/modular-monolith-with-ddd",
+    "commit": "91c8ef24b4cb6ef558c95d8267fa07d68c7059f8",
+    "build_project": "src/API/CompanyName.MyMeetings.API/CompanyName.MyMeetings.API.csproj",
+    "role": "development_and_feasibility_pilot",
+    "not_for_formal_evaluation": true
+  },
+  "formal_cases": {
+    "status": "LOCKED_OUT_OF_SCOPE_FOR_STAGE_5",
+    "note": "Do not analyze CleanArchitecture Todo or Jellyfin during Stage 5."
+  }
+}

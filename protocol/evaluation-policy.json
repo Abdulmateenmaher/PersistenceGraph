@@ -1,0 +1,8 @@
+{
+  "description": "Evaluation policy placeholder for Stage 7/8 (not executed in Stage 5).",
+  "status": "PENDING_STAGE_7_AND_8",
+  "formal_attempt_budget": 140,
+  "pilot_attempts_excluded_from_formal": true,
+  "best_seed_selection": false,
+  "require_negative_and_neutral_reporting": true
+}
