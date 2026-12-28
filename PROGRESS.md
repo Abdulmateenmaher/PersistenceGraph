@@ -734,3 +734,9 @@ claim unexecuted tests passed.
 - Explicitly approve and freeze the protocol (D5); resolve the version-label note (D6).
 
 Stage 6 is not started by this change.
+
+- **2026-12-28 (Stage 5-final delivery):** all automatable Stage 5 work committed as
+  `74b178a` on `arena/32defaab-persistencegraph` and pushed; pull request **#12** opened
+  against `main` (state `OPEN`, not merged — the merge remains a researcher action per the
+  freeze constraints). `Ran 269 tests, OK (skipped=1)`; `verify_protocol` valid, fingerprint
+  `72df430c…` unchanged. Remaining work is researcher-only (see above).
