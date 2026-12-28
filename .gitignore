@@ -425,6 +425,13 @@ FodyWeavers.xsd
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
 
+# Python virtual environments (all locations; recreate from analysis/requirements.lock.txt)
+.venv/
+venv/
+env/
+ENV/
+analysis/.venv/
+
 # PersistenceGraph research exclusions: personal PDFs, credentials, virtual environments,
 # private review labels and generated output stay out of public Git history.
 *.pdf

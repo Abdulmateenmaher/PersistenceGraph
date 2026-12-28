@@ -6,20 +6,26 @@ A persistence-aware weighted graph framework for identifying microservice bounda
 - **Stage 2 (C#)**: EF Core contexts/entities discovery, semantic reads, Category A/B writes, unresolved/unsupported classification, Rule E/T inventories, full evidence exports (14 files). See `docs/ef-core-extraction.md`.
 - **Stage 3 (Python)**: raw layers, normalization, configurations G0–G4 (Rule T primary, Rule E replay), edge differences with the `G2−G1 = 0.25(Q−P)` identity check, 10 invariants, G0 connectivity groups A–D, hashed exports. See `docs/graph-construction.md` and `docs/mathematical-model.md`.
 - **Stage 4 (Python)**: reproducible Leiden partitioning of all seven configurations (G0 shared; T-G1…T-G4; E-G1/E-G2) with the approved settings (modularity, resolution 1.0, beta 0.01, to stability, singleton start, seeds 1–10), canonical memberships, per-attempt ledger with failures/unavailable preserved, in-process + fresh-process reproducibility checks. See `docs/leiden-clustering.md` and `docs/reproducibility.md`.
-- **Stage 5 / 5B / 5C (Python + PowerShell)**: MyMeetings pilot tooling — Table C9 manual-review
+- **Stage 5 / 5B / 5C / 5-final (Python + PowerShell)**: MyMeetings pilot tooling — Table C9 manual-review
   sampling and blank form generation (`pilot_review.py`), workload calculation (`workload.py`),
   machine-readable protocol validation/fingerprinting (`protocol.py`, `protocol/*.json`), and
   scientific diagnostics (`pilot_diagnostics.py`) that read the Stage 2 exports with a
   header-based CSV reader, independently reconstruct the writer inventory from
   `operations.jsonl`, verify the shared-write (Q) layer, and emit entity/writer inventories and
-  protocol-readiness reports. See `docs/pilot-study.md`.
+  protocol-readiness reports. The Stage 5-final phase adds manual review/timing **form
+  validation** (`pilot_review_validation.py`, `StructureOnly`/`Completed` modes), a **review
+  timer** (`pilot_timer.py` + `Start-PilotReviewTimer.ps1`), a **guided one-command review
+  workflow** (`scripts/Complete-Stage5.ps1`), **reconciliation** of completed human annotations
+  against automated extraction (`reconciliation.py`), and a **Stage 5 readiness checker**
+  (`stage5_readiness.py`). See `docs/pilot-study.md`, `docs/stage5-final-report.md` and
+  `docs/stage5-local-completion-guide.md`.
 - **Not yet**: Stage 6 (independent evaluation data and manual validation), Stage 7 metrics,
   formal 140-attempt runs. Protocol is `DRAFT — RESEARCHER REVIEW REQUIRED` and is not frozen.
 
 ## Setup
 - .NET 10 SDK (`dotnet --list-sdks`); pinned packages in `src/PersistenceGraph.Extractor/PersistenceGraph.Extractor.csproj`.
 - Python 3.12 venv: `analysis/.venv` with `igraph==0.11.9` (`analysis/requirements.txt`, lock `analysis/requirements.lock.txt`) — igraph is needed only from Stage 4; Stages 1–3 code runs on the standard library (Stage 4 tests skip cleanly without it).
-- Check: `analysis\.venv\Scripts\python.exe analysis/check_environment.py` (Windows) or `python3 analysis/check_environment.py`.
+- Check: `analysis\\.venv\\Scripts\\python.exe analysis/check_environment.py` (Windows) or `python3 analysis/check_environment.py`.
 
 ## Build, test and replay
 ```powershell
@@ -31,8 +37,19 @@ python -m analysis.build_graphs --input artifacts/dev/efcore --output artifacts/
 python -m analysis.partition_graphs --input artifacts/dev/graphs --output artifacts/dev/partitions --case efcore --seeds 1-10
 python -m unittest discover -s analysis/tests -v
 ```
-One-click synthetic pipeline (fresh timestamped directory, stop-on-error, fresh-process replay check): `powershell -ExecutionPolicy Bypass -File scripts\run-synthetic.ps1` — see `docs/windows-powershell-guide.md` for the step-by-step commands.
+One-click synthetic pipeline (fresh timestamped directory, stop-on-error, fresh-process replay check): `powershell -ExecutionPolicy Bypass -File scripts\\run-synthetic.ps1` — see `docs/windows-powershell-guide.md` for the step-by-step commands.
 Outputs land under `artifacts/` (git-ignored). PROGRESS.md records actual commands, versions, failures and next steps, distinguishing researcher-reported local results (Stage 2/3 gate executed on Windows 2026-12-28) from sandbox-verified results.
 
+## One-command Stage 5 completion
+```powershell
+# Non-destructive preflight
+powershell -ExecutionPolicy Bypass -File scripts\Complete-Stage5.ps1 -Mode Preflight -RunId "20261228_122615" -SourceRoot "D:\Research\Pilot\modular-monolith-with-ddd"
+# Guided human review (timer + VS Code + safe writes)
+powershell -ExecutionPolicy Bypass -File scripts\Complete-Stage5.ps1 -Mode Guided -RunId "20261228_122615" -SourceRoot "D:\Research\Pilot\modular-monolith-with-ddd"
+# Final readiness report
+powershell -ExecutionPolicy Bypass -File scripts\Complete-Stage5.ps1 -Mode Readiness -RunId "20261228_122615"
+```
+See `docs/stage5-local-completion-guide.md` for the full workflow and `docs/stage5-final-report.md` for status.
+
 ## Documentation
-`docs/architecture.md` · `docs/extraction-rules.md` · `docs/ef-core-extraction.md` · `docs/graph-construction.md` · `docs/mathematical-model.md` · `docs/leiden-clustering.md` · `docs/reproducibility.md` · `docs/windows-powershell-guide.md` · `docs/data-dictionary.md` · `docs/known-limitations.md` · `docs/testing.md` · `docs/pilot-study.md` · `docs/manual-validation.md` · `docs/manual-review-guide.md` · `docs/how-to-complete-pilot-review.md` · `docs/tracked-write-limitations.md` · `docs/synthetic-extraction-audit.md` · `docs/protocol-freeze.md` · `docs/protocol-readiness.md`
+`docs/architecture.md` · `docs/extraction-rules.md` · `docs/ef-core-extraction.md` · `docs/graph-construction.md` · `docs/mathematical-model.md` · `docs/leiden-clustering.md` · `docs/reproducibility.md` · `docs/windows-powershell-guide.md` · `docs/data-dictionary.md` · `docs/known-limitations.md` · `docs/testing.md` · `docs/pilot-study.md` · `docs/manual-validation.md` · `docs/manual-review-guide.md` · `docs/how-to-complete-pilot-review.md` · `docs/tracked-write-limitations.md` · `docs/synthetic-extraction-audit.md` · `docs/protocol-freeze.md` · `docs/protocol-readiness.md` · `docs/stage5-final-report.md` · `docs/stage5-researcher-decisions.md` · `docs/stage5-local-completion-guide.md`

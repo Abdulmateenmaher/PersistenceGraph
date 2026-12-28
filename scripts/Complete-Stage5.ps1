@@ -1,0 +1,466 @@
+<#
+.SYNOPSIS
+  Single guided entry point for completing the remaining Stage 5 work.
+
+.DESCRIPTION
+  One coordinated PowerShell workflow for the remaining Stage 5 tasks. It reuses the
+  existing scripts and Python modules and never duplicates business rules.
+
+  Modes:
+    Preflight  - Non-destructive prerequisite check (tools, run dir, source commit,
+                 artifacts, review package structure, remaining review count).
+    Review     - Validate the review package structure and list remaining files to review.
+    Validate   - Validate the manual review / timing CSV forms (StructureOnly or Completed).
+    Workload   - Compute the Table C9 workload from the timing form.
+    Readiness  - Generate the Stage 5 readiness report (JSON + Markdown).
+    Guided     - Interactive step-by-step human review workflow (one file at a time,
+                 with a real timer, VS Code launch, pause/resume, safe writes, then
+                 validation, workload and readiness).
+
+  The Guided mode never reads or classifies the selected source files for the
+  researcher, never offers AI-generated operation classifications, never uses
+  automated extractor predictions to populate annotations, and never starts a timer
+  before the researcher confirms readiness. All human annotations remain the
+  researcher's own work.
+
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File scripts\Complete-Stage5.ps1 `
+      -Mode Preflight -RunId "20261228_122615" -SourceRoot "D:\Research\Pilot\modular-monolith-with-ddd"
+
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File scripts\Complete-Stage5.ps1 `
+      -Mode Guided -RunId "20261228_122615" -SourceRoot "D:\Research\Pilot\modular-monolith-with-ddd"
+
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File scripts\Complete-Stage5.ps1 `
+      -Mode Readiness -RunId "20261228_122615"
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)]
+    [ValidateSet("Preflight", "Review", "Validate", "Workload", "Readiness", "Guided")]
+    [string]$Mode,
+
+    [Parameter(Mandatory = $true)][string]$RunId,
+
+    [string]$SourceRoot = "",
+
+    [string]$ManualReviewDir = "",
+
+    [string]$PythonExecutable = "",
+
+    [string]$ArtifactsRoot = "",
+
+    [double]$BudgetMinutes = 900,
+
+    [Nullable[int]]$Cells = $null,
+
+    [ValidateSet("StructureOnly", "Completed")]
+    [string]$ValidateMode = "Completed",
+
+    [switch]$DisableNuGetAudit,
+
+    [string]$OutputDir = ""
+)
+
+$ErrorActionPreference = "Stop"
+
+$script:RepoRoot = Split-Path -Parent $PSScriptRoot
+if (-not $PythonExecutable) { $PythonExecutable = Join-Path $script:RepoRoot "analysis\.venv\Scripts\python.exe" }
+if (-not $ArtifactsRoot) { $ArtifactsRoot = Join-Path $script:RepoRoot "artifacts\pilot\MyMeetings" }
+if (-not $ManualReviewDir) { $ManualReviewDir = Join-Path (Join-Path $ArtifactsRoot $RunId) "manual-review" }
+if (-not $OutputDir) { $OutputDir = Join-Path (Join-Path $ArtifactsRoot $RunId) "stage5-output" }
+$script:ExpectedCommit = "91c8ef24b4cb6ef558c95d8267fa07d68c7059f8"
+$script:RunDir = Join-Path $ArtifactsRoot $RunId
+
+function Write-Step([string]$Message) {
+    Write-Host ""
+    Write-Host "=== $Message ===" -ForegroundColor Cyan
+}
+
+function Fail([string]$Message) {
+    Write-Host "ERROR: $Message" -ForegroundColor Red
+    throw $Message
+}
+
+function Invoke-Python([string[]]$Arguments) {
+    & $PythonExecutable @Arguments
+    if ($LASTEXITCODE -ne 0) { Fail "Python command failed (exit $LASTEXITCODE): $($Arguments -join ' ')" }
+}
+
+function Test-Tools {
+    Write-Step "Checking required tools"
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Fail "git was not found on PATH." }
+    Write-Host "  git      : $((git --version) -join ' ')" -ForegroundColor Green
+    if (Get-Command dotnet -ErrorAction SilentlyContinue) {
+        Write-Host "  dotnet   : $((dotnet --version) -join ' ')" -ForegroundColor Green
+    } else {
+        Write-Warning "  dotnet   : not found on PATH (only needed to re-run extraction, not for review)."
+    }
+    if (-not (Test-Path -LiteralPath $PythonExecutable -PathType Leaf)) {
+        Fail "Python executable not found: $PythonExecutable. Create the analysis venv or pass -PythonExecutable."
+    }
+    & $PythonExecutable --version | ForEach-Object { Write-Host "  python   : $_" -ForegroundColor Green }
+}
+
+function Resolve-SourceRoot {
+    param([string]$Prompted)
+    if ($Prompted) { return $Prompted }
+    $default = Join-Path $script:RepoRoot "..\modular-monolith-with-ddd"
+    Write-Host "No -SourceRoot supplied." -ForegroundColor Yellow
+    $answer = Read-Host "Enter the pinned MyMeetings source root (or press Enter to accept default: $default)"
+    if ($answer) { return $answer }
+    return $default
+}
+
+function Test-SourceCommit([string]$SourceRoot) {
+    Write-Step "Verifying pinned source commit and cleanliness"
+    if (-not (Test-Path -LiteralPath $SourceRoot -PathType Container)) {
+        Fail "Source root does not exist: $SourceRoot"
+    }
+    Push-Location $SourceRoot
+    try {
+        $head = (git rev-parse HEAD).Trim()
+        if ($head -ne $script:ExpectedCommit) {
+            Fail "Source commit mismatch: found $head, expected $script:ExpectedCommit"
+        }
+        $dirty = @(git status --porcelain)
+        if ($dirty.Count -gt 0) {
+            Write-Warning "Source working tree has local modifications (reviewed as-is; the pinned commit is correct)."
+        }
+        Write-Host "  commit   : $head" -ForegroundColor Green
+        Write-Host "  clean    : $($dirty.Count -eq 0)" -ForegroundColor Green
+    } finally {
+        Pop-Location
+    }
+}
+
+function Test-RunArtifacts {
+    Write-Step "Verifying required pilot artifacts"
+    if (-not (Test-Path -LiteralPath $script:RunDir -PathType Container)) {
+        Fail "Pilot run directory not found: $script:RunDir. Run scripts\run-pilot.ps1 first."
+    }
+    & (Join-Path $PSScriptRoot "verify-pilot.ps1") -RunDir $script:RunDir
+}
+
+function Test-ReviewPackage {
+    Write-Step "Validating manual review package structure"
+    if (-not (Test-Path -LiteralPath $ManualReviewDir -PathType Container)) {
+        Fail "Manual review package not found: $ManualReviewDir. Run scripts\prepare-pilot-review.ps1 first."
+    }
+    Invoke-Python @("-m", "analysis.validate_pilot_review", "--manual-review-dir", $ManualReviewDir, "--mode", "StructureOnly") | Out-Null
+    Write-Host "  StructureOnly validation passed." -ForegroundColor Green
+}
+
+function Get-SelectedFiles {
+    $selectedCsv = Join-Path $ManualReviewDir "pilot-selected-files.csv"
+    if (-not (Test-Path $selectedCsv)) { Fail "Missing pilot-selected-files.csv: $selectedCsv" }
+    return @(Import-Csv -LiteralPath $selectedCsv)
+}
+
+function Get-TimingRow([string]$FileId) {
+    $timingCsv = Join-Path $ManualReviewDir "pilot-timing-form.csv"
+    if (-not (Test-Path $timingCsv)) { return $null }
+    $row = @(Import-Csv -LiteralPath $timingCsv | Where-Object { $_.file_id -eq $FileId })
+    if ($row.Count -eq 0) { return $null }
+    return $row[0]
+}
+
+function Test-FileCompleted([string]$FileId) {
+    $row = Get-TimingRow -FileId $FileId
+    if (-not $row) { return $false }
+    $finish = ($row.finish_time -as [string])
+    $active = ($row.active_review_minutes -as [string])
+    return (-not [string]::IsNullOrWhiteSpace($finish)) -and (-not [string]::IsNullOrWhiteSpace($active))
+}
+
+function Get-RemainingFiles {
+    $remaining = @()
+    foreach ($file in Get-SelectedFiles) {
+        if (-not (Test-FileCompleted -FileId $file.file_id)) { $remaining += $file }
+    }
+    return $remaining
+}
+
+function Backup-ManualReview {
+    Write-Step "Creating timestamped backup before changes"
+    $backupDir = Join-Path $ManualReviewDir ".backups"
+    New-Item -ItemType Directory -Force -Path $backupDir | Out-Null
+    $stamp = Get-Date -Format "yyyyMMdd_HHmmss"
+    $target = Join-Path $backupDir $stamp
+    New-Item -ItemType Directory -Force -Path $target | Out-Null
+    Copy-Item -Path (Join-Path $ManualReviewDir "*") -Destination $target -Recurse -Force
+    Write-Host "  backup   : $target" -ForegroundColor Green
+}
+
+function Open-InVsCode([string]$AbsolutePath) {
+    if (Get-Command code -ErrorAction SilentlyContinue) {
+        Write-Host "  opening  : $AbsolutePath in VS Code" -ForegroundColor Green
+        try {
+            Start-Process code -ArgumentList @("`"$AbsolutePath`"") -PassThru | Out-Null
+        } catch {
+            Write-Warning "Could not launch VS Code; open the file manually: $AbsolutePath"
+        }
+    } else {
+        Write-Warning "VS Code ('code') not found on PATH. Open the file manually:"
+        Write-Warning "  $AbsolutePath"
+    }
+}
+
+function Get-SuggestedOperationCount([string]$FileId) {
+    $reviewCsv = Join-Path $ManualReviewDir "pilot-review-form.csv"
+    if (-not (Test-Path $reviewCsv)) { return 0 }
+    $count = @(Import-Csv -LiteralPath $reviewCsv |
+        Where-Object { $_.file_id -eq $FileId -and -not [string]::IsNullOrWhiteSpace($_.operation_family) }).Count
+    return $count
+}
+
+function Get-NegativeIndicator([string]$FileId) {
+    $reviewCsv = Join-Path $ManualReviewDir "pilot-review-form.csv"
+    if (-not (Test-Path $reviewCsv)) { return "false" }
+    $neg = @(Import-Csv -LiteralPath $reviewCsv |
+        Where-Object { $_.file_id -eq $FileId -and ($_.explicit_negative_file -eq "true") }).Count
+    if ($neg -gt 0) { return "true" }
+    return "false"
+}
+
+# ============================================================================
+# Mode: Preflight
+# ============================================================================
+if ($Mode -eq "Preflight") {
+    Write-Host "=== PersistenceGraph Stage 5 — Preflight ===" -ForegroundColor Cyan
+    Test-Tools
+
+    Write-Step "Verifying selected pilot run directory"
+    if (-not (Test-Path -LiteralPath $script:RunDir -PathType Container)) {
+        Write-Warning "Pilot run directory not found: $script:RunDir (expected after scripts\run-pilot.ps1)."
+    } else {
+        Write-Host "  run dir  : $script:RunDir" -ForegroundColor Green
+    }
+
+    $resolvedSource = Resolve-SourceRoot -Prompted $SourceRoot
+    Test-SourceCommit -SourceRoot $resolvedSource
+
+    if (Test-Path -LiteralPath $script:RunDir -PathType Container) {
+        Test-RunArtifacts
+    }
+
+    if (Test-Path -LiteralPath $ManualReviewDir -PathType Container) {
+        Test-ReviewPackage
+        $remaining = Get-RemainingFiles
+        Write-Step "Remaining review count"
+        Write-Host "  remaining files to review: $($remaining.Count)" -ForegroundColor Green
+    } else {
+        Write-Warning "Manual review package not found: $ManualReviewDir"
+    }
+
+    Write-Host ""
+    Write-Host "Preflight complete. No files were modified." -ForegroundColor Green
+    Write-Host "Next: run with -Mode Guided to complete the review, or -Mode Readiness to check status." -ForegroundColor Yellow
+    exit 0
+}
+
+# ============================================================================
+# Mode: Review
+# ============================================================================
+if ($Mode -eq "Review") {
+    Test-Tools
+    Test-ReviewPackage
+    $remaining = Get-RemainingFiles
+    Write-Step "Files remaining for manual review"
+    if ($remaining.Count -eq 0) {
+        Write-Host "  All selected files already have a recorded timing." -ForegroundColor Green
+    } else {
+        $i = 1
+        foreach ($file in $remaining) {
+            Write-Host ("  {0,2}. [Group {1}] {2}  ({3})" -f $i, $file.group, $file.relative_path, $file.file_id) -ForegroundColor Green
+            $i++
+        }
+        Write-Host ""
+        Write-Host "Open each file under the MyMeetings source root and annotate it in pilot-review-form.csv." -ForegroundColor Yellow
+        Write-Host "Use -Mode Guided for a timer-guided, step-by-step review." -ForegroundColor Yellow
+    }
+    exit 0
+}
+
+# ============================================================================
+# Mode: Validate
+# ============================================================================
+if ($Mode -eq "Validate") {
+    Test-Tools
+    & (Join-Path $PSScriptRoot "Validate-PilotReviewCsvs.ps1") `
+        -ManualReviewDir $ManualReviewDir -Mode $ValidateMode -PythonExecutable $PythonExecutable
+    if (-not $?) { exit 1 }
+    exit 0
+}
+
+# ============================================================================
+# Mode: Workload
+# ============================================================================
+if ($Mode -eq "Workload") {
+    Test-Tools
+    $timingCsv = Join-Path $ManualReviewDir "pilot-timing-form.csv"
+    if (-not (Test-Path $timingCsv)) { Fail "Missing pilot-timing-form.csv: $timingCsv" }
+    $wlArgs = @("-m", "analysis.calculate_pilot_workload", "--timing", $timingCsv, "--budget", $BudgetMinutes)
+    if ($null -ne $Cells) { $wlArgs += @("--cells", $Cells) }
+    Invoke-Python $wlArgs
+    exit 0
+}
+
+# ============================================================================
+# Mode: Readiness
+# ============================================================================
+if ($Mode -eq "Readiness") {
+    Test-Tools
+    $readinessArgs = @(
+        "-m", "analysis.check_stage5_readiness",
+        "--run-id", $RunId,
+        "--run-dir", $script:RunDir,
+        "--manual-review-dir", $ManualReviewDir,
+        "--protocol-dir", (Join-Path $script:RepoRoot "protocol"),
+        "--output-json", (Join-Path $OutputDir "stage5-readiness.json"),
+        "--output-md", (Join-Path $OutputDir "stage5-readiness.md")
+    )
+    $disclosure = Join-Path $ManualReviewDir "pilot-review-disclosure.md"
+    if (Test-Path $disclosure) {
+        $readinessArgs += @("--disclosure", $disclosure)
+    }
+    $reconDir = Join-Path $ManualReviewDir "reconciliation"
+    if (Test-Path $reconDir) {
+        $readinessArgs += @("--reconciliation-dir", $reconDir)
+    }
+    Invoke-Python $readinessArgs
+    Write-Host "Readiness report written to: $OutputDir" -ForegroundColor Green
+    exit 0
+}
+
+# ============================================================================
+# Mode: Guided
+# ============================================================================
+if ($Mode -eq "Guided") {
+    Write-Host "=== PersistenceGraph Stage 5 — Guided Review ===" -ForegroundColor Cyan
+    Write-Host "Run ID        : $RunId"
+    Write-Host "Manual review : $ManualReviewDir"
+    Write-Host "NOTE: You are the sole annotator. This workflow never reads or classifies the" -ForegroundColor Yellow
+    Write-Host "      source files for you and never uses automated predictions as labels." -ForegroundColor Yellow
+
+    Test-Tools
+
+    Write-Step "Verifying selected pilot run directory"
+    if (-not (Test-Path -LiteralPath $script:RunDir -PathType Container)) {
+        Fail "Pilot run directory not found: $script:RunDir. Run scripts\run-pilot.ps1 first."
+    }
+    Test-RunArtifacts
+
+    $resolvedSource = Resolve-SourceRoot -Prompted $SourceRoot
+    Test-SourceCommit -SourceRoot $resolvedSource
+
+    Test-ReviewPackage
+
+    # Detect already completed reviews and preserve human annotations.
+    Backup-ManualReview
+
+    $remaining = Get-RemainingFiles
+    Write-Step "Remaining review count"
+    Write-Host "  files remaining: $($remaining.Count)" -ForegroundColor Green
+    if ($remaining.Count -eq 0) {
+        Write-Host "  All selected files already have a recorded timing." -ForegroundColor Green
+    }
+
+    $processed = 0
+    foreach ($file in $remaining) {
+        Write-Step ("Review file {0} of {1}: {2}" -f ($processed + 1), $remaining.Count, $file.relative_path)
+        Write-Host "  file_id : $($file.file_id)"
+        Write-Host "  group   : $($file.group)"
+
+        $absolute = Join-Path $resolvedSource ($file.relative_path -replace '/', '\')
+        Write-Host "  path    : $absolute"
+
+        $answer = Read-Host "Ready to start reviewing this file? (y/n)"
+        if ($answer -notin @("y", "Y", "yes", "YES")) {
+            Write-Host "  Skipping this file for now (you can resume later)." -ForegroundColor Yellow
+            continue
+        }
+
+        # Start the timer only after the researcher confirms readiness.
+        & (Join-Path $PSScriptRoot "Start-PilotReviewTimer.ps1") `
+            -Action Start -ManualReviewDir $ManualReviewDir `
+            -RunId $RunId -FileId $file.file_id -RelativePath $file.relative_path -Group $file.group `
+            -PythonExecutable $PythonExecutable
+
+        Open-InVsCode -AbsolutePath $absolute
+
+        # Pause / resume loop.
+        $running = $true
+        while ($running) {
+            $action = Read-Host "Timer is running. Enter 'pause', 'resume', or 'done' when annotations are complete"
+            if ($action -eq "pause") {
+                & (Join-Path $PSScriptRoot "Start-PilotReviewTimer.ps1") -Action Pause -ManualReviewDir $ManualReviewDir -PythonExecutable $PythonExecutable
+                Write-Host "  Timer paused." -ForegroundColor Yellow
+            } elseif ($action -eq "resume") {
+                & (Join-Path $PSScriptRoot "Start-PilotReviewTimer.ps1") -Action Resume -ManualReviewDir $ManualReviewDir -PythonExecutable $PythonExecutable
+                Write-Host "  Timer resumed." -ForegroundColor Green
+            } elseif ($action -eq "done") {
+                $running = $false
+            } else {
+                Write-Host "  Unknown command. Use 'pause', 'resume' or 'done'." -ForegroundColor Yellow
+            }
+        }
+
+        # Confirm annotations are saved before finishing the timer.
+        $annot = Read-Host "Have you saved your annotations for this file in pilot-review-form.csv? (y/n)"
+        if ($annot -notin @("y", "Y", "yes", "YES")) {
+            Write-Host "  Annotations not confirmed. Timer left running; re-run Guided to resume." -ForegroundColor Yellow
+            continue
+        }
+
+        $suggested = Get-SuggestedOperationCount -FileId $file.file_id
+        $neg = Get-NegativeIndicator -FileId $file.file_id
+        $opsAnswer = Read-Host "Number of operations identified for this file (suggested: $suggested)"
+        if ([string]::IsNullOrWhiteSpace($opsAnswer)) { $opsAnswer = $suggested }
+
+        & (Join-Path $PSScriptRoot "Start-PilotReviewTimer.ps1") `
+            -Action Finish -ManualReviewDir $ManualReviewDir `
+            -FileId $file.file_id -IdentifiedOperations $opsAnswer -NegativeFileIndicator $neg `
+            -PythonExecutable $PythonExecutable
+        Write-Host "  Timing recorded for $($file.file_id)." -ForegroundColor Green
+
+        # Verify the saved record.
+        Invoke-Python @("-m", "analysis.validate_pilot_review", "--manual-review-dir", $ManualReviewDir, "--mode", "StructureOnly") | Out-Null
+        Write-Host "  Saved records verified (structure)." -ForegroundColor Green
+        $processed++
+    }
+
+    # Final validation, workload and readiness.
+    Write-Step "Running completed-mode validation"
+    & (Join-Path $PSScriptRoot "Validate-PilotReviewCsvs.ps1") `
+        -ManualReviewDir $ManualReviewDir -Mode Completed -PythonExecutable $PythonExecutable
+    if (-not $?) {
+        Write-Warning "Completed-mode validation did not pass; workload and readiness below will report pending items."
+    }
+
+    Write-Step "Calculating permitted workload statistics"
+    $timingCsv = Join-Path $ManualReviewDir "pilot-timing-form.csv"
+    Invoke-Python @("-m", "analysis.calculate_pilot_workload", "--timing", $timingCsv, "--budget", $BudgetMinutes)
+
+    Write-Step "Generating Stage 5 readiness summary"
+    Invoke-Python @(
+        "-m", "analysis.check_stage5_readiness",
+        "--run-id", $RunId,
+        "--run-dir", $script:RunDir,
+        "--manual-review-dir", $ManualReviewDir,
+        "--protocol-dir", (Join-Path $script:RepoRoot "protocol"),
+        "--output-json", (Join-Path $OutputDir "stage5-readiness.json"),
+        "--output-md", (Join-Path $OutputDir "stage5-readiness.md")
+    )
+
+    Write-Host ""
+    Write-Host "Guided review workflow complete. Review package: $ManualReviewDir" -ForegroundColor Green
+    Write-Host "Readiness report: $OutputDir" -ForegroundColor Green
+    Write-Host "Remaining researcher responsibilities: protocol approval, G0/Attach/Group 2 decisions," -ForegroundColor Yellow
+    Write-Host "Jellyfin k determination, and explicit protocol freeze." -ForegroundColor Yellow
+    exit 0
+}
+
+Write-Host "Completed." -ForegroundColor Green
+exit 0

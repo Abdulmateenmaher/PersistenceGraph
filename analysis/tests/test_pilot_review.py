@@ -84,6 +84,28 @@ class TestPilotReviewSampling(unittest.TestCase):
         with self.assertRaises(ValueError):
             classify_and_select([PilotFileRecord("")])
 
+    def test_historical_distribution_selects_nine_files(self) -> None:
+        """Reproduce the pilot-of-record distribution: 32/1/793 eligible -> 4/1/4 = 9 selected."""
+        records: list[PilotFileRecord] = []
+        for i in range(32):
+            records.append(PilotFileRecord(f"src/ctx/file_{i:03d}.cs", has_context_reference=True))
+        for i in range(1):
+            records.append(PilotFileRecord(f"src/repo/file_{i:03d}.cs", is_repository_or_service=True))
+        for i in range(793):
+            records.append(PilotFileRecord(f"src/other/file_{i:04d}.cs"))
+        inventory, selected = classify_and_select(records, per_group_limit=4)
+        self.assertEqual(len(inventory), 826)
+        self.assertEqual(len(selected), 9)
+        by_group: dict[int, int] = {1: 0, 2: 0, 3: 0}
+        for row in selected:
+            by_group[row["group"]] += 1
+        self.assertEqual(by_group, {1: 4, 2: 1, 3: 4})
+        # Reproducible ordering and no replacement sampling.
+        first = [r["relative_path"] for r in selected]
+        inventory2, selected2 = classify_and_select(records, per_group_limit=4)
+        self.assertEqual(first, [r["relative_path"] for r in selected2])
+        self.assertEqual(len({r["relative_path"] for r in selected}), 9)
+
     def test_blank_forms_generated_and_overwrite_refused(self) -> None:
         records = [
             PilotFileRecord("src/Ctx.cs", has_context_reference=True),

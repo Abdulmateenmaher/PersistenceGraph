@@ -1,0 +1,166 @@
+# Stage 5 Researcher Decisions
+
+This document lists every remaining **researcher-only** decision, with the supporting
+evidence, a recommendation, and the consequences of each choice. These decisions are
+**not** made automatically by any tool or agent. Each requires explicit researcher
+approval before the protocol can be frozen.
+
+---
+
+## D1. G0 metadata-only structural references
+
+**Question.** Do EF Core metadata-only configuration expressions such as
+`Ignore(c => c.ScratchNote)` count as structural call sites in the `S` layer (`G0`)?
+
+**Evidence.**
+- The synthetic extraction discrepancy (79 vs 82 structural sites; 16 vs 17 pairs;
+  28 vs 29 combined pairs) is explained at the code-review level by property-access
+  sites (`customer.ScratchNote` / `customer.TransientLabel`) and the
+  `Ignore(c => c.ScratchNote)` metadata-only expression (1 unresolved `externalTarget`
+  invoke + 1 resolved `propget`). See `docs/synthetic-extraction-audit.md`.
+- The current extractor records metadata-only expressions as structural references; the
+  current approved definition **includes** them in `G0`.
+
+**Options.**
+- **A. Keep the current definition** (metadata-only expressions stay in `G0`).
+- **B. Exclude metadata-only expressions** from `G0`.
+
+**Recommendation.** Option A — preserve the current definition. It is consistent with the
+approved definition of structural coupling, and changing it is a methodological change
+that would require a protocol-change-log entry and a new fingerprint. The choice must
+**not** be driven by favorable empirical results.
+
+**Consequences.**
+- Option A: no protocol change; fingerprint `72df430c…` unchanged.
+- Option B: a methodological change; requires a new fingerprint and updated docs/tests.
+
+**Status.** `PENDING_RESEARCHER`.
+
+---
+
+## D2. Attach / AttachRange correction approval
+
+**Question.** Approve the 0.5.1-draft correction that removes `Attach`/`AttachRange`
+from `explicit_writes` (Proposal Table C6: "Attach or AttachRange alone supplies no
+write").
+
+**Evidence.**
+- `protocol/extraction-signatures.json` now records the `attach_note` and no longer lists
+  `Attach`/`AttachRange` as explicit writes.
+- The extractor already treats `Attach` alone as a non-write
+  (`tests/Fixtures/EfCore/EfCore.App/OrderWriter.cs`).
+- The correction is documented in `protocol/protocol-change-log.md`; the annotation guide
+  and `docs/how-to-complete-pilot-review.md` were corrected to match.
+- Fingerprint updated to `72df430c…` (was `47c5eb00…`).
+
+**Recommendation.** Approve. The correction aligns the protocol, extractor, fixtures,
+tests and documentation with the approved proposal.
+
+**Consequences.** No extractor semantics change; only the machine-readable protocol
+signature and documentation are aligned.
+
+**Status.** `PENDING_RESEARCHER` (approval of the 0.5.1-draft change).
+
+---
+
+## D3. Group 2 observation (single eligible file)
+
+**Question.** Confirm that exactly one eligible production file in Group 2 is a legitimate
+dataset characteristic rather than a classification defect.
+
+**Evidence.**
+- Applying the approved Repository/Service classification rule exactly yields **one**
+  eligible Group 2 file (available G1/G2/G3 = 32/1/793; selected 4/1/4 = 9 files) for the
+  pilot of record `20261228_122615`.
+- MyMeetings uses command handlers + Dapper queries rather than repository classes, which
+  is consistent with a single repository/service file. Recorded in
+  `docs/protocol-readiness.md`.
+
+**Recommendation.** Accept as a dataset characteristic. Do **not** alter the sampling
+distribution to obtain twelve files.
+
+**Consequences.** No methodology change; the shortfall is recorded explicitly.
+
+**Status.** `PENDING_RESEARCHER`.
+
+---
+
+## D4. Jellyfin nonempty sampling cell count `k`
+
+**Question.** Determine the number of nonempty independent Jellyfin sampling cells `k`
+used by the Table C9 workload formula `cap = min(15, floor(B / (k * m)))`.
+
+**Evidence.**
+- `k` depends on formal Jellyfin extraction predictions, which are **out of scope for
+  Stage 5** (`protocol/case-manifest.json`: formal cases are `LOCKED_OUT_OF_SCOPE_FOR_STAGE_5`).
+- `k` cannot be computed from any existing, authorized Stage 5 inventory; it is a
+  **data-dependent quantity** determined during Stage 6.
+
+**Recommendation.** Freeze the **rule** now (the formula and its inputs are fully defined)
+and record the **observed value** later, subject to researcher approval. Do not assume
+`k = 4`. Provide explicitly labelled hypothetical sensitivity calculations for
+`k = 1..4`, separated from actual results.
+
+**Consequences.** The k-independent timing statistics (median, count, min/max, total
+minutes) are computable immediately; the final cap remains pending `k`.
+
+**Status.** `PENDING_RESEARCHER` (Stage 6 dependency).
+
+---
+
+## D5. Protocol approval and freeze
+
+**Question.** Approve the protocol and freeze it before Stage 6.
+
+**Evidence.**
+- `protocol/research-protocol.json` status is `DRAFT — RESEARCHER REVIEW REQUIRED`;
+  `researcher_approval.approved` is `false`.
+- `protocol/protocol-freeze-checklist.md` lists the required verification steps.
+- The protocol fingerprint is `72df430c…` and validates.
+
+**Recommendation.** The researcher must explicitly approve and freeze the protocol after
+D1–D4 are resolved. **No automatic approval or freeze** is performed by any tool.
+
+**Consequences.** Freezing is a researcher action; Stage 6 begins only after it.
+
+**Status.** `PENDING_RESEARCHER`.
+
+---
+
+## D6. Protocol version-label discrepancy (documentation only)
+
+**Question.** `research-protocol.json` records `protocol_version: 0.5.0-draft`, while the
+change log and `AGENTS.md` describe the applied Attach correction as `0.5.1-draft`.
+
+**Evidence.** The SHA-256 fingerprint `72df430c…` is the authoritative identity and is
+consistent everywhere. The `protocol_version` string was not bumped when the
+`extraction-signatures.json` correction was applied.
+
+**Recommendation.** Treat the fingerprint as authoritative. If the researcher wishes the
+version string to match the change log, that is a metadata-only edit — but it **changes
+the fingerprint** and would require updating every recorded fingerprint reference. To
+preserve reproducibility, this session did **not** modify the protocol JSON. The
+researcher may either (a) accept the fingerprint as the identity and leave the string, or
+(b) bump the string and regenerate/re-record the fingerprint everywhere.
+
+**Status.** `PENDING_RESEARCHER` (documentation decision; no code impact).
+
+---
+
+## D7. Reconciliation matching rules approval
+
+**Question.** Approve the matching rule used to compare completed human annotations with
+automated extraction evidence.
+
+**Evidence.** The approved protocol does not fully specify matching. The implemented rule
+matches a human annotation and an automated operation when (1) the same selected file is
+referenced (operation `File` normalized to a selected relative path via a trailing-path
+match), (2) the operation category agrees, and (3) source lines are within a tolerance
+(default 3 lines). See `analysis/persistence_graph/reconciliation.py`.
+
+**Recommendation.** The researcher reviews and explicitly approves (or revises) the
+matching rule. Derived metrics (precision/recall/F1/agreement) are **withheld** until
+approval; raw matched/unmatched counts are always reported. Unmatched cases are reported
+for investigation and are never auto-adjudicated.
+
+**Status.** `PENDING_RESEARCHER`.
