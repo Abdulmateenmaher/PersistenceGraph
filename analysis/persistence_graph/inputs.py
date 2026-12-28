@@ -123,23 +123,72 @@ def _read_calls(input_dir: Path) -> list[dict]:
     return calls
 
 
-def _read_csv(path: Path, required_columns: tuple[str, ...]) -> list[dict[str, str]]:
+def read_csv_rows(path: Path, required_columns: tuple[str, ...]) -> list[dict[str, str]]:
+    """Read a header-based CSV file into normalized ``{lowercased_column: value}`` rows.
+
+    This is the single authoritative CSV reader for extractor exports, shared by the
+    Stage 3 graph pipeline (``_read_csv``) and the Stage 5B pilot diagnostics module so
+    that the two never maintain contradictory parsers.
+
+    Guarantees (fail-fast, never silently degrades malformed input to an empty inventory):
+
+    - Opens with ``utf-8-sig`` so a leading UTF-8 BOM is stripped (also tolerated on
+      files written without one).
+    - ``newline=""`` so quoted fields spanning multiple physical lines and Windows
+      ``CRLF`` / POSIX ``LF`` endings are parsed identically.
+    - Resolves columns by verified header name (case/whitespace-insensitive), never by
+      position.
+    - Rejects a missing header row, missing required columns and ambiguous duplicate
+      header names.
+    - Rejects rows with extra fields (detected through ``csv.DictReader``'s ``None``
+      restkey) so a shifted or padded record is not silently misread.
+    - Normalizes values to stripped strings (``None`` becomes ``""``).
+    - All diagnostics include the filename and the 1-based physical line number.
+    """
     try:
-        with path.open("r", encoding="utf-8", newline="") as handle:
-            reader = csv.DictReader(handle)
-            if reader.fieldnames is None:
-                raise GraphInputError(f"{path.name}: missing header row")
-            field_map = {(name or "").strip().lower(): name for name in reader.fieldnames}
-            missing = [c for c in required_columns if c not in field_map]
-            if missing:
-                raise GraphInputError(f"{path.name}: missing required column(s): {', '.join(missing)}")
-            rows: list[dict[str, str]] = []
-            for row in reader:
-                normalized = {(key or "").strip().lower(): (value if value is not None else "") for key, value in row.items()}
-                rows.append(normalized)
-            return rows
+        handle = path.open("r", encoding="utf-8-sig", newline="")
     except OSError as exc:
         raise GraphInputError(f"Cannot read required input file '{path.name}': {exc}") from exc
+    with handle:
+        reader = csv.DictReader(handle)
+        if reader.fieldnames is None:
+            raise GraphInputError(f"{path.name}: missing header row")
+        normalized_headers = [(name or "").strip().lower() for name in reader.fieldnames]
+        if not all(normalized_headers):
+            raise GraphInputError(f"{path.name}: header contains an empty column name")
+        seen: set[str] = set()
+        duplicates: list[str] = []
+        for name in normalized_headers:
+            if name in seen and name not in duplicates:
+                duplicates.append(name)
+            seen.add(name)
+        if duplicates:
+            raise GraphInputError(
+                f"{path.name}: ambiguous duplicate header column(s): {', '.join(duplicates)}"
+            )
+        missing = [c for c in required_columns if c not in seen]
+        if missing:
+            raise GraphInputError(f"{path.name}: missing required column(s): {', '.join(missing)}")
+        rows: list[dict[str, str]] = []
+        for line_number, row in enumerate(reader, start=2):
+            if None in row:
+                extra = row[None]
+                count = len(extra) if isinstance(extra, list) else 1
+                raise GraphInputError(
+                    f"{path.name} line {line_number}: malformed row with {count} extra "
+                    f"value(s) beyond the declared header"
+                )
+            normalized = {
+                (key or "").strip().lower(): (value.strip() if isinstance(value, str) else "")
+                for key, value in row.items()
+                if key is not None
+            }
+            rows.append(normalized)
+        return rows
+
+
+def _read_csv(path: Path, required_columns: tuple[str, ...]) -> list[dict[str, str]]:
+    return read_csv_rows(path, required_columns)
 
 
 def _load_access_sets(input_dir: Path, rule: str, known_classes: set[str], entity_context: dict[str, str]) -> dict[str, set[str]]:

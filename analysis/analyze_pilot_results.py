@@ -24,6 +24,12 @@ def main(argv: list[str] | None = None) -> int:
         default=DEFAULT_EXAMPLE_FILE,
         help="Repository example filename to verify (default: MeetingMemberCommentLikeRepository.cs).",
     )
+    parser.add_argument(
+        "--protocol-dir",
+        type=Path,
+        default=Path("protocol"),
+        help="Protocol JSON directory for the readiness checklist (default: protocol).",
+    )
     args = parser.parse_args(argv)
 
     result = write_diagnostic_reports(
@@ -31,6 +37,7 @@ def main(argv: list[str] | None = None) -> int:
         args.output,
         run_id=args.run_id,
         example_file=args.example_file,
+        protocol_dir=args.protocol_dir,
     )
     print(json.dumps(result["summary"], indent=2))
     return 0

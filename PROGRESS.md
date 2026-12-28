@@ -279,3 +279,108 @@ outputs here before Stage 5. Full step-by-step: `docs/windows-powershell-guide.m
   timing budget, protocol freeze/tag. No Todo/Jellyfin analysis before their
   stages; no formal 140 attempts before Stage 8. Stage 7 metrics (writer
   separation, crossing calls, shuffles) are intentionally not implemented yet.
+
+---
+
+# PROGRESS — Stage 5C (2026-12-28 session, sandbox)
+
+Stage: 5C (pilot corrections, evidence verification, protocol readiness) on branch
+`arena/2d9452c4-persistencegraph` (base `65ec53c` "Merge pull request #4"). Previous Stage 5/5B
+work merged via PRs #3 and #4. Boundaries honoured: no Stage 6, no Todo/Jellyfin analysis, no
+formal experiments, no fabricated evidence, no human manual review, no formula changes, no
+protocol approval/freeze, no direct merge to main.
+
+## Environment of this session (actual)
+- Linux sandbox, no .NET SDK, no `dotnet`. Outbound hosts restricted to GitHub/PyPI/npm-class.
+- Verification used an isolated venv with **CPython 3.11.2** and pinned **igraph 0.11.9**
+  (same C library 0.10.16 as the protocol environment; the protocol record must still come from
+  CPython 3.12 on the researcher machine).
+- C# solution could **not** be built/tested here; C# commands are provided for the researcher
+  machine and no C# was modified in this session.
+
+## 1. CSV schema compatibility fix (critical)
+- **Root cause**: `analysis/persistence_graph/pilot_diagnostics.py::_read_csv_pairs` read the
+  access/writer CSVs **positionally** as two-column `(class_id, entity_id)` files. The actual
+  C# exporter (`ExtractionService.cs`) writes different schemas:
+  - `accesses-{E,T}.csv`: `Rule,ClassId,ContextId,EntityId` (4 columns)
+  - `writers-{E,T}.csv`: `Rule,ContextId,EntityId,WriterClassId,SupportingOperationIds` (5 columns)
+  The old reader therefore misread the Rule/ClassId/ContextId columns as class/entity pairs and
+  silently produced a wrong (often empty) inventory.
+- **Correction**: added a single authoritative header-based reader `read_csv_rows` in
+  `analysis/persistence_graph/inputs.py` (BOM-safe via `utf-8-sig`, `newline=""` for CRLF/quoted
+  values, case/space-insensitive header resolution, duplicate-header rejection, required-column
+  validation, malformed/extra-field row rejection). Refactored `inputs._read_csv` to delegate to
+  it. `pilot_diagnostics.py` now reads access/writer CSVs by verified header name into
+  `AccessRelationship`/`WriterRelationship` records, validating rule consistency, empty
+  identifiers, entity-to-context prefix consistency, unknown contexts/entities, invalid operation
+  references, duplicate relationships, and cross-file entity-to-context conflicts. The export
+  schema itself was **not** changed.
+
+## 2. Writer-inventory verification (zero shared-write layer)
+- `pilot_diagnostics.reconstruct_writer_inventory` independently rebuilds writer relationships
+  from `operations.jsonl` (supported Category A writes; Rule T adds supported Category B).
+- `verify_writer_inventory` cross-checks the CSV inventories against the reconstruction and
+  reports the 10 required metrics (distinct entities, writer classes, relationships, explicit/
+  tracked write sites, per-entity writer counts, shared-write class pairs, Rule E vs T equality)
+  and the raw Q layer total weight. When no entity has two distinct writer classes the raw Q
+  layer has zero total weight; G2/G3/G4/E-G2 remain **unavailable** (no redistribution, no
+  zero-valued normalized substitutes). An empty Q layer is explicitly documented as an
+  extraction observation, **not** proof of architectural data independence.
+
+## 3. Tracked-write (Category B) limitations
+- Documented in `docs/tracked-write-limitations.md` (single-method CFG scope, mapped-property
+  gate, same-context-instance save, interprocedural/domain-model/unit-of-work/non-EF gaps, and
+  source locations for technical understanding). No interprocedural analysis added; no tracked
+  relationships fabricated.
+
+## 4. Synthetic discrepancy audit
+- `docs/synthetic-extraction-audit.md`: the 79→82 site discrepancy is explained at the
+  code-review level by property-access sites (`propset` for `customer.ScratchNote` /
+  `customer.TransientLabel`) and the `Ignore(c => c.ScratchNote)` metadata-only expression
+  (1 unresolved `externalTarget` invoke + 1 resolved `propget`), consistent with the +3 sites,
+  +1 edge, +1 unresolved. Recommendation: **preserve the current definition** (metadata-only
+  expressions stay in G0); excluding them is a methodological change requiring researcher
+  approval. `scripts/compare-synthetic-runs.ps1` now compares on stable evidence
+  (`File|Span|Caller|Target|Method|CallKind|Dispatch` + manifest Commit), not site ids.
+
+## 5. Manual review, workload, protocol
+- `docs/how-to-complete-pilot-review.md` added (synthetic worked examples only; no forms filled).
+- `test_pilot_review.py` extended (group precedence, 4-per-group cap, max 12, no duplicates).
+- `test_workload.py` extended (boundary cases: `k != 4`, cap exactly 1 / below 1, incomplete
+  reviews, negative budget/cells/durations, non-finite, pauses excluded from median).
+- Protocol fingerprint verified unchanged: `47c5eb002726f7e256fcb81aae23262fda4021aac55f5e8899d69320b745be18`
+  (`python -m analysis.verify_protocol` -> `valid: true`). No protocol value changed.
+- `docs/protocol-readiness.md` and the generated `protocol-readiness-checklist.md` added.
+- `docs/dependency-security-record.md` added (NU1902 / IdentityServer4 4.1.2 preserved; the
+  `-DisableNuGetAudit` restore exception is opt-in, scoped, and never global).
+
+## Actual execution here (sandbox, CPython 3.11.2 + igraph 0.11.9)
+- `python -m unittest discover -s analysis/tests` -> **Ran 158 tests, OK (skipped=1)**.
+  Suites: test_graph_construction 33, test_leiden 31, test_membership 20,
+  test_partition_pipeline 14, test_pilot_diagnostics 31, test_pilot_review 7,
+  test_workload 18, test_protocol 4. (Previously 121; +37 new Stage 5C tests.)
+- End-to-end diagnostics CLI run on a synthetic extraction using the actual exporter schema:
+  `python -m analysis.analyze_pilot_results --extraction ... --output ... --run-id 20261228_100816`
+  -> produced all 8 reports; writer-inventory reconstruction matched the CSVs exactly;
+  raw Q layer empty; protocol fingerprint reproduced. Artifacts under `artifacts/stage5c-e2e/`
+  (git-ignored).
+- `python -m analysis.verify_protocol` -> `valid: true`, fingerprint as above.
+
+## Not executed here (requires researcher machine, .NET 10 + CPython 3.12)
+```powershell
+dotnet restore PersistenceGraph.sln
+dotnet build PersistenceGraph.sln -c Release
+dotnet test PersistenceGraph.sln -c Release
+analysis\.venv\Scripts\python.exe -m unittest discover -s analysis/tests -v
+powershell -ExecutionPolicy Bypass -File scripts\run-synthetic.ps1
+powershell -ExecutionPolicy Bypass -File scripts\analyze-pilot-results.ps1 -RunId "20261228_100816"
+```
+Baseline to preserve: 61 C# tests, 121 Python tests (now 158 after Stage 5C). Never claim
+unexecuted tests passed.
+
+## Next stage and entry conditions
+Stage 6 (independent evaluation data and manual validation) begins **only** after researcher
+review of Stage 5C and explicit protocol freeze approval. Remaining blockers: researcher
+decision on metadata-only expressions in G0; local Windows pilot execution + regenerated
+diagnostics; completion of the 12-file manual review with timings; Jellyfin nonempty cell
+count `k`; explicit protocol approval.

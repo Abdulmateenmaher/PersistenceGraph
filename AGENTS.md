@@ -14,8 +14,12 @@ Master's research framework: *"A Persistence-Aware Weighted Graph Framework for 
 
 ## Current Status
 - **Stages 0–4**: Complete (Roslyn extraction, EF Core extraction, weighted graph construction, Leiden clustering).
-- **Stage 5**: Infrastructure implemented (`pilot_review.py`, `workload.py`, `protocol.py`, `protocol/*.json`, PowerShell automation, unit tests, docs). Local Windows pilot execution and manual review are **pending**.
+- **Stage 5 / 5B / 5C**: Pilot infrastructure and scientific diagnostics implemented. The Stage 5C CSV
+  schema correction (header-based access/writer reader sharing `inputs.read_csv_rows`), writer-inventory
+  reconstruction/verification, protocol-readiness reporting, manual-review instructions, and regression
+  tests are complete. Local Windows pilot execution and human manual review remain **pending**.
 - **Protocol Status**: `DRAFT — RESEARCHER REVIEW REQUIRED` (do not mark frozen/approved automatically).
+  Fingerprint `47c5eb002726f7e256fcb81aae23262fda4021aac55f5e8899d69320b745be18` verified in Stage 5C.
 
 ## Technology Stack
 - .NET 10 SDK / C# / Roslyn / MSBuildWorkspace / EF Core
