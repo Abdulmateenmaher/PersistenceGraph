@@ -60,13 +60,13 @@ hash comparison). See `docs/windows-powershell-guide.md`.
 The Stage 5C development sandbox has no .NET SDK and blocked Microsoft/NuGet
 hosts (verification used CPython 3.11.2 with pinned igraph 0.11.9): all 224
 Python tests above were executed there (1 skipped — the dotnet end-to-end
-test), and the C# solution remains to be built/tested on the researcher machine.
-The researcher-reported 2026-12-28 local results (C# 61/61, Python 224/224 with
-0 skipped, invariants 10/10, synthetic counts) are recorded separately in
-PROGRESS.md as reported — not reproduced — results. The 2026-12-28
-startup-seeding follow-up adds 2 C# tests (63 hand-counted in total:
-Core 19 + Calls 4 + Features 8 + EfCore 30 + StartupSeeding 2) which are
-**pending** the researcher's Windows `dotnet test` run; the Python re-run in
-that session reproduced Ran 224, OK (skipped=1, no .NET SDK in the sandbox).
-See PROGRESS.md for the exact pending Windows commands. No test result is
-claimed as executed unless it was actually run in this session.
+test). The researcher-reported 2026-12-28 local results (previously C# 61/61,
+Python 224/224 with 0 skipped, invariants 10/10, synthetic counts) are recorded
+in PROGRESS.md as reported results. **Updated 2026-12-28 (after PR #8 merge,
+researcher Windows terminal):** `dotnet test PersistenceGraph.sln -c Release`
+→ total 63, failed 0, succeeded 63, skipped 0 — the 2 startup-seeding tests are
+now researcher-verified included in the 63 (Core 19 + Calls 4 + Features 8 +
+EfCore 30 + StartupSeeding 2); Python `Ran 224 tests, OK` with 0 skipped (the
+dotnet end-to-end test ran); `verify_protocol` valid with the unchanged
+fingerprint. No test result is claimed as executed unless it was actually run
+in the session/machine recorded.

@@ -21,8 +21,8 @@ the historical third-party application.
   - It is **not** written into any project file, `Directory.Build.props`, or `NuGet.config`.
   - It is **not** used for runtime or deployment.
   - `scripts/build-pilot.ps1` only applies it when the explicit `-DisableNuGetAudit` switch is
-    passed, and it prints a warning that auditing is disabled for isolated static-analysis
-    restore only.
+    passed (forwarded by `scripts/run-pilot.ps1 -DisableNuGetAudit`), and it prints a warning
+    that auditing is disabled for isolated static-analysis restore only.
 - **Vulnerability auditing is enabled by default** for all normal builds and restores.
 - **Dependency warnings are not suppressed globally.**
 
@@ -45,6 +45,9 @@ powershell -ExecutionPolicy Bypass -File scripts\build-pilot.ps1 -PilotRepoDir <
 
 # Scope-limited static-analysis restore only (opt-in, warns):
 powershell -ExecutionPolicy Bypass -File scripts\build-pilot.ps1 -PilotRepoDir <dir> -OutputDir <dir> -DisableNuGetAudit
+
+# Same exception forwarded through the full pilot pipeline:
+powershell -ExecutionPolicy Bypass -File scripts\run-pilot.ps1 -WorkspaceRoot "D:\Research\Pilot" -DisableNuGetAudit
 ```
 
 The `-DisableNuGetAudit` path records `nuget_audit_disabled = true` in
