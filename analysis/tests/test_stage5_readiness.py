@@ -114,6 +114,32 @@ class TestReadiness(unittest.TestCase):
             item21 = next(i for i in report.items if i.check_id == "21")
             self.assertEqual(item21.status, STATUS_PENDING_RESEARCHER)
 
+    def test_decisions_require_explicit_approval_matching_run_and_fingerprint(self):
+        from analysis.persistence_graph.protocol import compute_protocol_fingerprint
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "stage5-output" / "researcher-decisions.json"
+            target.parent.mkdir()
+            record = dict(run_id="sample", authority="synthetic", recorded_at="2026-12-29",
+                          approved_decisions=["D1", "D4", "D7"], D1="Static coupling",
+                          D2="Not approved", D4="Defer observed k", D7="Exact only", line_tolerance=0,
+                          protocol_fingerprint=compute_protocol_fingerprint(PROTOCOL_DIR))
+
+            def check(run_id):
+                target.write_text(json.dumps(record), encoding="utf-8")
+                report = build_readiness(run_id, run_dir=root, protocol_dir=PROTOCOL_DIR)
+                return {i.check_id: i for i in report.items}
+
+            current = check("sample")
+            for n in ("16", "19"):
+                self.assertEqual(current[n].status, STATUS_PASS)
+            for n in ("15", "17", "18", "21", "22"):
+                self.assertEqual(current[n].status, STATUS_PENDING_RESEARCHER)
+            self.assertIn("zero line tolerance", current["15"].remaining_action)
+            self.assertEqual(check("different")["16"].status, STATUS_PENDING_RESEARCHER)
+            record["protocol_fingerprint"] = "wrong"
+            self.assertEqual(check("sample")["16"].status, STATUS_PENDING_RESEARCHER)
+
     def test_full_run_engineering_passes_but_overall_not_complete(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

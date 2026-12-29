@@ -298,7 +298,7 @@ def build_readiness(
             structure = validate_manual_review_package(manual_review_dir, mode=MODE_STRUCTURE_ONLY)
             if not structure.errors and structure.reviewed_files < structure.selected_file_count:
                 report.add("11", "Manual review coverage", STATUS_PENDING_RESEARCHER,
-                           f"{structure.reviewed_files}/{structure.selected_file_count} decisions recorded",
+                           f"{structure.reviewed_files}/{structure.selected_file_count} files have annotations, including partial reviews",
                            "Complete the timed manual review")
             elif not structure.errors:
                 report.add("11", "Manual review coverage", STATUS_PASS,
@@ -363,15 +363,33 @@ def build_readiness(
         report.add("14", "Workload calculation status", STATUS_PENDING_RESEARCHER,
                    "no timing data", "Complete the timed review")
 
+    # Decision records describe a specific run and draft. They cannot authorize a freeze.
+    decisions = _read_json(run_dir / "stage5-output" / "researcher-decisions.json") if run_dir else None
+    try:
+        if not (isinstance(decisions, dict) and decisions.get("run_id") == run_id
+                and decisions.get("authority") and decisions.get("recorded_at")
+                and decisions.get("protocol_fingerprint") == compute_protocol_fingerprint(protocol_dir)
+                and isinstance(decisions.get("approved_decisions"), list)):
+            decisions = {}
+    except (OSError, ValueError):
+        decisions = {}
+
+    def approved(key: str) -> bool:
+        return (key in decisions.get("approved_decisions", []) and isinstance(decisions.get(key), str)
+                and bool(decisions[key].strip()))
+
     # --- 15. Reconciliation status --------------------------------------------
     recon = _read_json(Path(reconciliation_dir) / "reconciliation-report.json") if reconciliation_dir else None
+    exact_only = approved("D7") and decisions.get("line_tolerance") == 0
     if (completed_valid and recon and recon.get("matching_rules_approved") is True
+            and (not exact_only or recon.get("matching_rules", {}).get("line_tolerance") == 0)
             and all(recon.get("archive", {}).get("fingerprints", {}).get(name) == _sha256(manual_review_dir / name)
                     for name in ("pilot-review-form.csv", "pilot-timing-form.csv"))):
         report.add("15", "Reconciliation status", STATUS_PASS, "reconciliation report present")
     else:
         report.add("15", "Reconciliation status", STATUS_PENDING_RESEARCHER,
                    "no approved reconciliation verified against completed forms",
+                   "Archive validated forms and apply D7 with zero line tolerance" if exact_only else
                    "Approve D7 and archive validated forms before comparing")
 
     # --- 16. G0 decision status ------------------------------------------------
@@ -405,6 +423,15 @@ def build_readiness(
                "nonempty independent Jellyfin sampling cell count k is a data-dependent quantity determined "
                "from Jellyfin extraction (Stage 6); not inspected in Stage 5",
                "Approve the calculation rule now. Record observed k only in authorized Stage 6 work")
+
+    for item in report.items:
+        key = {"16": "D1", "17": "D2", "18": "D3", "19": "D4"}.get(item.check_id)
+        if key and approved(key):
+            item.status = STATUS_PASS
+            item.evidence = f"researcher-decisions.json {key}: {decisions[key]}"
+            item.remaining_action = ""
+            if key == "D4":
+                item.component = "Jellyfin sampling rule decision (observed k deferred)"
 
     # --- 20. Protocol validation ----------------------------------------------
     try:
