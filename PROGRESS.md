@@ -751,3 +751,28 @@ Stage 6 is not started by this change.
   (`igraph==0.11.9`, `texttable==1.7.6`). Regression suite re-run: `Ran 269 tests, OK
   (skipped=1)`; protocol fingerprint unchanged (`72df430c…`). Windows recreation steps
   documented in `docs/reproducibility.md`.
+
+- **2026-12-28 (Stage 5 Windows PowerShell compatibility correction):** fixed two
+  defects in `scripts/Complete-Stage5.ps1`.
+  - *Defect 1 (Preflight failure):* the script was UTF-8 without BOM and contained two
+    em dashes (U+2014, bytes E2 80 94). Windows PowerShell 5.1 reads no-BOM files as
+    ANSI (cp1252); byte 0x94 decodes to a right double quotation mark, which PowerShell
+    treats as a string terminator, breaking the string literal and cascading into a
+    `CommandNotFoundException` for `expected`. Root cause fixed by making the script pure
+    ASCII (em dashes replaced with `--`); all `scripts/*.ps1` verified ASCII-only.
+  - *Defect 2 (missing readiness report):* the Readiness mode invoked the Python readiness
+    CLI, printed a success message and exited 0 without verifying the output files. Added a
+    `Verify-ReadinessOutput` helper that checks both `stage5-readiness.json` and
+    `stage5-readiness.md` exist (used by Readiness and Guided modes), distinguished report
+    generation from research readiness, and turned the final fall-through into a hard
+    failure so a skipped mode can never report false success.
+  - Added `analysis/tests/test_powershell_stage5_scripts.py` (11 regression tests):
+    ASCII/encoding checks for all `.ps1` scripts, Readiness/Guided verification gating,
+    fall-through failure, and runtime smoke tests of the readiness CLI (both files
+    written, missing run dir → pending, unwritable output → exit 2).
+  - Regression: `Ran 280 tests, OK (skipped=1)`; protocol fingerprint unchanged
+    (`72df430c…`). Real PowerShell 5.1/7 execution is not available in the analysis
+    sandbox (no `pwsh`/`dotnet`; PowerShell release download redirects to a host outside
+    the sandbox allow-list) — exact Windows verification commands are in
+    `docs/windows-powershell-guide.md` §13. No research methodology, graph equations,
+    protocol fingerprint, extraction or Stage 6 work touched.
