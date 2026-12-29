@@ -1,5 +1,7 @@
 # Stage 5 Researcher Decisions
 
+**D1 through D7 are PENDING. Human validation is DEFERRED.**
+
 This document records each **researcher-only** decision, with the supporting
 evidence, a recommendation, and the consequences of each choice. These decisions are
 **not** made automatically by any tool or agent. Each requires explicit researcher
@@ -25,8 +27,7 @@ approval before the protocol can be frozen.
 - **A. Keep the current definition** (metadata-only expressions stay in `G0`).
 - **B. Exclude metadata-only expressions** from `G0`.
 
-**Recommendation.** Option A — preserve the current definition. It is consistent with the
-approved definition of structural coupling, and changing it is a methodological change
+**Recommendation.** Option A — preserve the current definition. Proposal section 4.6 covers accessor calls but leaves metadata-only expression trees open to interpretation. Changing the current implementation is a methodological change
 that would require a protocol-change-log entry and a new fingerprint. The choice must
 **not** be driven by favorable empirical results.
 
@@ -34,7 +35,7 @@ that would require a protocol-change-log entry and a new fingerprint. The choice
 - Option A: no protocol change; fingerprint `72df430c…` unchanged.
 - Option B: a methodological change; requires a new fingerprint and updated docs/tests.
 
-**Researcher decision, 29 December 2026.** Retain metadata references as static coupling in G0.
+**Current status**  `PENDING_RESEARCHER`
 
 ---
 
@@ -59,7 +60,7 @@ tests and documentation with the approved proposal.
 **Consequences.** No extractor semantics change; only the machine-readable protocol
 signature and documentation are aligned.
 
-**Researcher decision, 29 December 2026.** Accept the Attach and AttachRange correction.
+**Current status**  `PENDING_RESEARCHER`
 
 ---
 
@@ -81,7 +82,7 @@ distribution to obtain twelve files.
 
 **Consequences.** No methodology change; the shortfall is recorded explicitly.
 
-**Researcher decision, 29 December 2026.** Keep the nine-file sample without backfill.
+**Current status**  `PENDING_RESEARCHER`
 
 ---
 
@@ -96,15 +97,14 @@ used by the Table C9 workload formula `cap = min(15, floor(B / (k * m)))`.
 - `k` cannot be computed from any existing, authorized Stage 5 inventory; it is a
   **data-dependent quantity** determined during Stage 6.
 
-**Recommendation.** Freeze the **rule** now (the formula and its inputs are fully defined)
-and record the **observed value** later, subject to researcher approval. Do not assume
+**Recommendation.** Review the rule separately from its future inputs. Table C9 calls for actual available minutes, a usable pilot median and observed nonempty cells. Defer the observed count to authorized evaluation. Do not assume
 `k = 4`. Provide explicitly labelled hypothetical sensitivity calculations for
 `k = 1..4`, separated from actual results.
 
 **Consequences.** The k-independent timing statistics (median, count, min/max, total
 minutes) are computable immediately; the final cap remains pending `k`.
 
-**Researcher decision, 29 December 2026.** Retain the budget rule. Defer observed k to authorized Stage 6 work.
+**Current status**  `PENDING_RESEARCHER`
 
 ---
 
@@ -122,7 +122,7 @@ minutes) are computable immediately; the final cap remains pending `k`.
 
 **Consequences.** Freezing is a researcher action; Stage 6 begins only after it.
 
-**Researcher decision, 29 December 2026.** Retain draft status. Protocol freeze and Stage 6 remain unauthorized.
+**Current status**  `PENDING_RESEARCHER`
 
 ---
 
@@ -142,7 +142,7 @@ preserve reproducibility, this session did **not** modify the protocol JSON. The
 researcher may either (a) accept the fingerprint as the identity and leave the string, or
 (b) bump the string and regenerate/re-record the fingerprint everywhere.
 
-**Researcher decision, 29 December 2026.** Preserve the original JSON and its fingerprint. Document the two labels separately.
+**Current status**  `PENDING_RESEARCHER`
 
 ---
 
@@ -151,21 +151,17 @@ researcher may either (a) accept the fingerprint as the identity and leave the s
 **Question.** Approve the matching rule used to compare completed human annotations with
 automated extraction evidence.
 
-**Evidence.** The approved protocol does not fully specify matching. The implemented rule
-matches a human annotation and an automated operation when (1) the same selected file is
-referenced (operation `File` normalized to a selected relative path via a trailing-path
-match), (2) the operation category agrees, and (3) source lines are within a tolerance
-(default 3 lines). See `analysis/persistence_graph/reconciliation.py`.
+**Evidence.** The pilot comparator uses selected path, family and line with a configurable tolerance. D7 concerns the pilot only. Section 4.9 of the accepted proposal (page 21) requires formal site agreement on file, span, class, context, entity and operation. The pilot comparator cannot establish formal site accuracy.
 
 **Implementation audit.** Previously, greedy matching could consume an exact candidate on an earlier nearby row, match without line evidence and settle ties by input order. The corrected comparator reserves exact pairs across the file, rejects duplicate automated IDs, leaves missing lines unmatched and stops on competing candidates. The CLI requires explicit approval before comparing. An archive inside the output directory previously caused the report writer to reject its own output. The archive now sits beside the reports.
 
 **Recommendation.** Use a zero-line tolerance for the primary comparison. Investigate unmatched rows within three lines only when source inspection can establish that both references concern the same multiline statement. Preserve all original records and document any adjudication separately. The configurable three-line comparison is an alternative that may pair unrelated adjacent calls. It cannot infer statement identity.
 
-**Researcher decision, 29 December 2026.** Use exact one-to-one file, category and line matching. Review multiline candidates within three lines manually.
+**Current status**  `PENDING_RESEARCHER`
 
 ## Decision register for 29 December 2026
 
-The researcher accepted the recommended options on 29 December 2026. D5 retains the draft pending validation. This record conveys no supervisor approval or authorization to freeze. The exact accepted v3 proposal named by AGENTS.md was unavailable in the thesis directory. The evidence comes from the local protocol, implementation, test fixtures and recorded runs.
+All seven decisions are pending under the latest researcher instruction. The earlier decision record is preserved for historical traceability and no longer authorizes any action. The options below remain recommendations. The protocol remains draft.
 
 | Decision | Evidence | Recommendation | Alternative | Research consequence | Approval |
 |---|---|---|---|---|---|
@@ -173,6 +169,6 @@ The researcher accepted the recommended options on 29 December 2026. D5 retains 
 | D2 Attach | Both method names are absent from WriteAMethods and protocol explicit writes. The AttachOnly fixture passed. | Accept the correction. | Defer for proposal verification. | Neither API alone establishes a write. | Researcher |
 | D3 Sample | The inventory flags reproduce 32, 1 and 793 eligible files. Ordinal selection gives 4, 1 and 4. | Keep nine without backfill. | Audit eligibility again if contrary evidence appears. | Group 2 has only one observation. | Researcher |
 | D4 Budget | Table C9 provides 900 minutes and limits of 15 per cell and 60 total. | Approve the rule now and observe k during authorized Stage 6 extraction. | Defer approval. | The observed cap remains pending. | Researcher |
-| D5 Freeze | Forms are blank and approval is false. | Retain the draft until all gates are documented. | Obtain an additional independent review if required. | Stage 6 remains blocked. | Researcher and any required supervisor approval |
+| D5 Freeze | Human validation is incomplete and approval is false. | Retain the draft until all gates are documented. | Obtain an additional independent review if required. | Stage 6 remains blocked. | Researcher and any required supervisor approval |
 | D6 Version | The seven-JSON hash identifies 0.5.0-draft metadata with the 0.5.1-draft correction. | Keep the hash and document both labels. | Authorize a version bump and record a successor hash. | Preserve earlier hashes and their run associations. | Researcher |
 | D7 Matching | Exact matches, competing candidates, duplicate IDs and absent lines have regression coverage. | Match unique file, category and line exactly. Investigate nearby multiline cases manually. | Approve a three-line tolerance for unique pairs. | Wider tolerance can increase incidental matches. | Researcher before comparison |

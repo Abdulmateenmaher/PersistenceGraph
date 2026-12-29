@@ -157,3 +157,21 @@ Complete the checklist, resolve any supervisor requirements and obtain explicit 
 | Readiness report (MD) | `...\20261228_122615\stage5-output\stage5-readiness.md` |
 
 All `artifacts\` output is git-ignored and never committed.
+
+## Deferred checkpoint recovery
+
+Human review is DEFERRED. These instructions apply only when the researcher explicitly resumes. The writable C: clone holds the current forms. The earlier D: forms are a baseline. Never combine the two or regenerate the sample.
+
+1. Verify the run, source revision, clean checkout, private `stage5-output/review-checkpoint.json` and `manual-review/pilot-timer-state.json`. Compare the saved hashes against the checkpoint before changing anything. A mismatch needs investigation. Retain both copies.
+2. Use `Preflight` and the timer's `Status` action. Confirm two finished timings and one paused timer on the third original selection. The Guided prompt counts the seven remaining files from one. Match by file ID. Leave the existing pause in place until the researcher is ready.
+3. Archive the deferred status record before lifting the deferral. Change only its `human_validation` field to `IN_PROGRESS` when authorized. Leave the seven decisions pending unless the researcher explicitly changes them. Use Guided or the timer's `Resume` action on that same file. Avoid `Start` and `Reset`. The paused interval is excluded on resume.
+4. Preserve the existing annotation and undecided observation. Complete the remaining review with researcher evidence, verify and lock the original forms, finalize the disclosure and confirm the use of repeat timings. Obtain D7 approval before reconciliation. A freeze requires separate approval.
+
+From the writable clone root, these checks leave the timer paused.
+
+```powershell
+$python = 'D:\xps\Documents\Thesis\PersistenceGraph\analysis\.venv\Scripts\python.exe'
+$review = 'artifacts\pilot\MyMeetings\20261228_122615\manual-review'
+.\scripts\Start-PilotReviewTimer.ps1 -Action Status -ManualReviewDir $review -PythonExecutable $python
+.\scripts\Complete-Stage5.ps1 -Mode Preflight -RunId 20261228_122615 -SourceRoot 'D:\Research\Pilot\modular-monolith-with-ddd' -PythonExecutable $python
+```

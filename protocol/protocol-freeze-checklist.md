@@ -16,6 +16,8 @@ Fingerprint: `72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8` 
 
 ## Human review
 
+**DEFERRED.** All D1 through D7 decisions are pending. Retain existing evidence and wait for explicit resumption.
+
 - [ ] Complete the timed manual review of the selected pilot files using
   `scripts\Complete-Stage5.ps1 -Mode Guided` (or the timer + forms manually).
 - [ ] Validate the forms in `Completed` mode: `scripts\Validate-PilotReviewCsvs.ps1 -Mode Completed`.

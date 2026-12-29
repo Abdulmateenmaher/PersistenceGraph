@@ -40,6 +40,10 @@ python -m unittest discover -s analysis/tests -v
 One-click synthetic pipeline (fresh timestamped directory, stop-on-error, fresh-process replay check): `powershell -ExecutionPolicy Bypass -File scripts\\run-synthetic.ps1` — see `docs/windows-powershell-guide.md` for the step-by-step commands.
 Outputs land under `artifacts/` (git-ignored). PROGRESS.md records actual commands, versions, failures and next steps, distinguishing researcher-reported local results (Stage 2/3 gate executed on Windows 2026-12-28) from sandbox-verified results.
 
+## Current research checkpoint
+
+Human validation is **DEFERRED**. D1 through D7 are pending. The protocol remains draft. Preserve the paused review until the researcher explicitly resumes. See the [recovery guide](docs/stage5-local-completion-guide.md#deferred-checkpoint-recovery) and [Stage 6 engineering plan](docs/stage6-engineering-plan.md).
+
 ## One-command Stage 5 completion
 ```powershell
 # Non-destructive preflight
