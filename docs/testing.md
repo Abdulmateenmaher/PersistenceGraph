@@ -93,3 +93,26 @@ EfCore 30 + StartupSeeding 2); Python `Ran 224 tests, OK` with 0 skipped (the
 dotnet end-to-end test ran); `verify_protocol` valid with the unchanged
 fingerprint. No test result is claimed as executed unless it was actually run
 in the session/machine recorded.
+
+## Stage 5 Windows verification on 29 December 2026
+
+Run `analysis\.venv\Scripts\python.exe -m unittest discover -s analysis/tests` from the project root. The Windows run passed 291 tests with zero failures and zero skips. Ten tests were added to the 281-test baseline. Three in `test_windows_review.py` launch Windows PowerShell 5.1 with temporary packages, a disposable Git checkout, a fixture-specific pin in a copied script and a stub editor command. They exercise native argument passing, prompts, pause and recovery, resets, skips, multiple annotations, a negative file, read-only validation, workload, reconciliation gates, preservation and report generation. A real Guided invocation reached the first prompt with a clean pinned source. Actual editor opening awaits confirmation.
+
+`dotnet build -c Release` completed with 12 NU1900 warnings about an unavailable vulnerability feed and zero errors. `dotnet test -c Release` aborted at the VSTest connection timeout before reporting results. A local untracked harness invoked `Xunit.Runners.AssemblyRunner.WithoutAppDomain` on the two Release assemblies. Core passed 19 and Extractor passed 44, with no failures or skips. These are xUnit results. Standard VSTest transport remains unverified in this sandbox.
+
+## Deferred review and Stage 6 preparation
+
+The Windows checkpoint on 29 December 2026 passed all 297 discovered Python tests. `test_stage5_readiness.py` verifies that deferral stays blocking and applies only to the associated run and draft. `test_review_packet.py` uses invented paths and checks the presentation order, UTF-8 CSV, duplicate paths and exclusion of private inputs. The in-memory writer neither reads formal cases nor draws a sample. No C# source changed at this checkpoint.
+
+## Integrated Stage 6 Windows verification
+
+The integrated local suite passed 429 Python tests and 64 C# tests via VSTest with zero failures and zero skips. These results supersede the historical environment notes above. See [reproduction commands](stage6-local-verification.md).
+
+| Suite | Additional coverage |
+|---|---|
+| StartupSeedingFixtureTests | Separate compiled-document manifest, excluded partial, source hash and overwrite refusal |
+| test_stage6_evidence | Temporary Git and .NET projects, restore plus two builds, linked and partial files, exposure accounting, stale inputs, pinned-case guard, four-cell maximum and empty cells |
+| test_review_lock | Blinding and replay, complete evidence, negative and multiple rows, second review, resolution, digest protection and handoff |
+| test_stage6_integration | Fresh paths with spaces, all five modes under Windows PowerShell and pwsh, dry-run safety, retry IDs, blocked formal inputs, fixed groups, size controls and paired statistics |
+
+The tests never need pilot inputs or a formal source tree. Previous Windows case-recovery tests intentionally manipulate only disposable state. Their fixture identities and negative indicators must match their generated timing rows.

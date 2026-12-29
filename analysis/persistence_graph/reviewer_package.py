@@ -1,7 +1,7 @@
 """Blinded reviewer package for formal manual validation (Stage 6).
 
 Builds a reviewer-facing package that cannot disclose automated predictions:
-no extender predictions, writer classifications, sampling-cell membership,
+no extractor predictions, writer classifications, sampling-cell membership,
 keyword-hit status, automated outcomes, graph partitions or known-outcome
 information appear in reviewer materials (checked by token scan in tests).
 
@@ -24,7 +24,12 @@ from __future__ import annotations
 
 import csv
 import json
-import shutil
+import random
+import re
+
+from .review_packet import reviewer_index
+from .stage6_evidence import source_file, write_new
+from .stage6_reporting import hash_tree
 from pathlib import Path
 
 from .stage6_cases import ensure_empty_output_dir, fingerprint_file, normalize_relative_path
@@ -33,8 +38,9 @@ ANNOTATION_COLUMNS = [
     "reviewer_id", "relative_path", "operation_index", "class_or_record", "method",
     "source_line", "source_span", "context", "mapped_entity", "operation_family",
     "read_evidence", "explicit_write_evidence", "tracked_modification_evidence",
-    "unsupported_operation_evidence", "unresolved_evidence",
-    "explicit_negative_file", "reviewer_notes", "review_date",
+    "unsupported_operation_evidence", "unsupported_intent", "unresolved_evidence",
+    "explicit_negative_file", "reviewer_notes", "review_date", "annotator", "confidence", "rationale",
+    "lookup_span", "local_instance", "assignment_spans", "guard_evidence", "save_span",
 ]
 TIMING_COLUMNS = [
     "reviewer_id", "relative_path", "start_time", "finish_time", "paused_minutes",
@@ -75,6 +81,15 @@ def _instructions_markdown(count: int) -> str:
         "7. Complete your review independently. Do not look for automated analysis "
         "outputs concerning these files, and do not edit the review or timing forms "
         "for files you have already finished except to correct your own entries.\n\n"
+        "## Evidence fields\n\n"
+        "Use annotator, ISO review_date, confidence and rationale on every row. "
+        "For each operation enter a sequential operation_index from 1, source_line and "
+        "a one-based startLine:startColumn-endLine:endColumn span. Use Read, WriteA, WriteB, "
+        "Unsupported or Unresolved and the corresponding evidence field. For an unsupported "
+        "operation enter Read or Write in unsupported_intent. Leave uncertain bindings blank. "
+        "For WriteB include lookup_span, local_instance, semicolon-separated assignment_spans, "
+        "guard_evidence and save_span. Use one row per episode. Use ISO timestamps and decimal minutes. "
+        "Mark both negative indicators true on a negative file and false otherwise.\n\n"
         "## Notes\n\n"
         "- EF Core operations only: distinguish them from other data-access approaches.\n"
         "- Attach/AttachRange alone supplies no write (Table C6). Category A requires "
@@ -104,6 +119,9 @@ def write_reviewer_package(selected_paths: list[str], output_dir: Path, *,
                            analyst_mapping_path: Path,
                            source_root: Path | None = None,
                            cell_of_path: dict[str, str] | None = None,
+                           expected_hashes: dict[str, str] | None = None,
+                           presentation_seed: int | None = None,
+                           revision: str | None = None,
                            overwrite: bool = False) -> dict:
     """Writes the blinded reviewer package and the separate analyst mapping.
 
@@ -113,6 +131,10 @@ def write_reviewer_package(selected_paths: list[str], output_dir: Path, *,
     """
     output_dir = Path(output_dir)
     analyst_mapping_path = Path(analyst_mapping_path)
+    if overwrite:
+        raise ValueError("review materials require a fresh directory")
+    if _private_name(output_dir.name) or output_dir.is_symlink() or getattr(output_dir, "is_junction", lambda: False)():
+        raise ValueError("review directory discloses private information")
     if _is_within(analyst_mapping_path, output_dir):
         raise ValueError("analyst mapping must be stored outside the reviewer directory")
     normalized: list[str] = []
@@ -125,18 +147,38 @@ def write_reviewer_package(selected_paths: list[str], output_dir: Path, *,
             raise ValueError(f"duplicate selected path: {rel}")
         seen.add(rel)
         normalized.append(rel)
+    reviewer_index(normalized)
+    if len(set(p.casefold() for p in normalized)) != len(normalized):
+        raise ValueError("ambiguous source aliases")
+    if presentation_seed is not None:
+        if type(presentation_seed) is not int:
+            raise ValueError("presentation_seed must be an integer")
+        normalized.sort()
+        random.Random(presentation_seed).shuffle(normalized)
     if cell_of_path is not None:
-        unknown = set(cell_of_path) - seen
-        if unknown:
-            raise ValueError(f"cell mapping references unselected paths: {sorted(unknown)}")
+        unknown = set(cell_of_path) ^ seen
+        if unknown or not all(cell in {"C1", "C2", "C3", "C4"} for cell in cell_of_path.values()):
+            raise ValueError("cell mapping must cover the selection exactly with C1-C4")
 
-    ensure_empty_output_dir(output_dir, overwrite=overwrite)
+    sources = {}
+    if source_root is not None:
+        for rel in normalized:
+            path = source_file(Path(source_root), rel)
+            content = path.read_bytes()
+            if expected_hashes is not None and expected_hashes.get(rel) != fingerprint_file(path):
+                raise ValueError("source fingerprint mismatch")
+            sources[rel] = content
+    elif expected_hashes is not None:
+        raise ValueError("source root required for verified copies")
+    ensure_empty_output_dir(output_dir)
     if analyst_mapping_path.exists() and not overwrite:
         raise FileExistsError(f"analyst mapping already exists: {analyst_mapping_path} (refusing to overwrite)")
 
     rows: list[dict] = []
     for index, rel in enumerate(normalized, start=1):
-        rows.append({"reviewer_id": f"REV-{index:03d}", "relative_path": rel})
+        rid = f"REV-{index:03d}"
+        rows.append({"reviewer_id": rid, "relative_path": f"files/{rid}/source.cs"})
+    (output_dir / "index.csv").write_bytes(reviewer_index([r["relative_path"] for r in rows]))
 
     _write_csv(output_dir / "review-form.csv", ANNOTATION_COLUMNS,
                [{**r, "operation_index": ""} for r in rows])
@@ -144,18 +186,13 @@ def write_reviewer_package(selected_paths: list[str], output_dir: Path, *,
     (output_dir / "reviewer-instructions.md").write_text(
         _instructions_markdown(len(rows)), encoding="utf-8")
 
-    copied: dict[str, str] = {}
-    if source_root is not None:
-        source_root = Path(source_root)
-        missing = [rel for rel in normalized if not (source_root / Path(rel)).is_file()]
-        if missing:
-            raise FileNotFoundError(f"source files missing under {source_root}: {missing}")
-        for row in rows:
-            target_dir = output_dir / "files" / row["reviewer_id"]
-            target_dir.mkdir(parents=True, exist_ok=True)
-            target = target_dir / Path(row["relative_path"]).name
-            shutil.copyfile(source_root / Path(row["relative_path"]), target)
-            copied[row["reviewer_id"]] = fingerprint_file(target)
+    for row, rel in zip(rows, normalized):
+        if sources:
+            target = output_dir / row["relative_path"]
+            target.parent.mkdir(parents=True)
+            target.write_bytes(sources[rel])
+            if expected_hashes is not None and fingerprint_file(target) != expected_hashes[rel]:
+                raise ValueError("copy does not match source evidence")
 
     reviewer_manifest = {
         "package": "blinded-manual-review",
@@ -163,7 +200,7 @@ def write_reviewer_package(selected_paths: list[str], output_dir: Path, *,
         "reviewer_ids": [r["reviewer_id"] for r in rows],
         "forms": ["review-form.csv", "timing-form.csv"],
         "instructions": "reviewer-instructions.md",
-        "copied_source_sha256": copied,
+        "index": "index.csv",
         "contains_predictions": False,
         "contains_sampling_cells": False,
     }
@@ -172,16 +209,21 @@ def write_reviewer_package(selected_paths: list[str], output_dir: Path, *,
 
     analyst_mapping = {
         "mapping": [
-            {"reviewer_id": r["reviewer_id"], "relative_path": r["relative_path"],
-             "sampling_cell": (cell_of_path or {}).get(r["relative_path"])}
-            for r in rows
+            {"reviewer_id": r["reviewer_id"], "relative_path": rel,
+             "sampling_cell": (cell_of_path or {}).get(rel)}
+            for r, rel in zip(rows, normalized)
         ],
+        "revision": revision, "presentation_seed": presentation_seed,
+        "blank_hashes": hash_tree(output_dir),
+        "second_review": [r["reviewer_id"] for r in rows[4::5]],
         "note": "Analyst-only mapping. Keep outside the reviewer package.",
     }
-    analyst_mapping_path.parent.mkdir(parents=True, exist_ok=True)
-    analyst_mapping_path.write_text(
-        json.dumps(analyst_mapping, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    write_new(analyst_mapping_path, analyst_mapping)
     return analyst_mapping
+
+
+def _private_name(name: str) -> bool:
+    return bool(re.search(r"(?i)(?:^|[^a-z0-9])(?:c[1-4]|cell[ _-]*[1-4]|keyword|prediction|positive|negative|writer|graph|known|analyst)(?:$|[^a-z0-9])", name))
 
 
 def scan_for_leakage(review_root: Path,
@@ -194,15 +236,21 @@ def scan_for_leakage(review_root: Path,
     review_root = Path(review_root)
     tokens = [t.lower() for t in (*FORBIDDEN_REVIEWER_TOKENS, *extra_forbidden_tokens)]
     hits: list[dict] = []
+    if _private_name(review_root.name):
+        hits.append({"file": ".", "token": "private directory name"})
     for path in sorted(review_root.rglob("*")):
+        if path.is_symlink() or getattr(path, "is_junction", lambda: False)() or _private_name(path.name):
+            hits.append({"file": path.relative_to(review_root).as_posix(), "token": "unsafe name or link"})
+            continue
         if not path.is_file():
             continue
         rel = path.relative_to(review_root)
-        if rel.parts and rel.parts[0] == "files":
+        if re.fullmatch(r"files/REV-\d{3,}/source\.cs", rel.as_posix()):
             continue
         try:
             text = path.read_text(encoding="utf-8-sig")
         except UnicodeDecodeError:
+            hits.append({"file": rel.as_posix(), "token": "unknown binary"})
             continue
         lowered = text.lower()
         for token in tokens:

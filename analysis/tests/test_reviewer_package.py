@@ -38,7 +38,7 @@ class TestReviewerPackage(unittest.TestCase):
             for name in ("review-form.csv", "timing-form.csv",
                          "reviewer-instructions.md", "package-manifest.json"):
                 self.assertTrue((reviewer_dir / name).is_file(), name)
-            self.assertTrue((reviewer_dir / "files" / "REV-001" / "a.cs").is_file())
+            self.assertTrue((reviewer_dir / "files" / "REV-001" / "source.cs").is_file())
 
             with (reviewer_dir / "review-form.csv").open(newline="", encoding="utf-8") as handle:
                 rows = list(csv.DictReader(handle))

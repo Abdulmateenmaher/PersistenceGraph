@@ -1,4 +1,21 @@
-# PROGRESS — PersistenceGraph stages 0 and 1
+# PersistenceGraph progress
+
+## Current checkpoint | 29 December 2026
+
+**Stage 7 engineering verified on Windows.** The current [handover](STAGE7_HANDOVER.md) links the [traceability matrix](docs/stage7-engineering-report.md) and [reproduction steps](docs/stage7-local-verification.md). The synthetic suite passed 64 C# and 474 Python tests. The empirical gate remains closed.
+
+**Earlier Stage 6 integration.** The integrated D: feature branch includes `a888d2c` and the seven local C: commits through `1488ead`. See [handover](STAGE6_HANDOVER.md), [requirements trace](docs/stage6-engineering-report.md) and [verification](docs/stage6-local-verification.md). Earlier sync warnings and test counts below are historical.
+
+**Stage 5 engineering preserved. Human validation DEFERRED. D1 through D7 PENDING. Protocol DRAFT.** This checkpoint supersedes earlier acceptance for all seven decisions. Historical records remain available. No formal evaluation or protocol freeze is authorized.
+
+- Run `20261228_122615` retains its original selection. Two files have finished timings, the third file has a partial annotation and a paused timer, and six remain unstarted. Private observations and durations stay outside Git.
+- On a separate copy, the paused state resumed and paused again while retaining the same file, start time and accumulated active time. Compare hashes and follow the [recovery instructions](docs/stage5-local-completion-guide.md#deferred-checkpoint-recovery) only after explicit resumption. Use the current private working package, not an older baseline.
+- The remaining human annotations, completed validation, final disclosure, workload decision and reconciliation are deferred. No interim observation establishes a final workload estimate. D7 must be decided before comparison. Preserve prior AI exposure and repeat timing limitations.
+- The draft fingerprint remains `72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8`. The [decision register](docs/stage5-researcher-decisions.md) remains open. The [Stage 6 engineering plan](docs/stage6-engineering-plan.md) uses the accepted v3 final PDF located in Downloads. Only decision-independent synthetic engineering is in scope.
+
+The new reviewer index emits only display order and relative path from an already ordered sequence. All 297 Python tests passed on Windows, including synthetic integration tests. No formal data was used. The review timer remained paused throughout verification.
+
+## Historical record for stages 0 and 1
 
 Stage: 0 (reproducible setup) and 1 (extract direct dependencies), implemented 2026-12-26 in one coding session.
 Protocol: PersistenceGraph_Implementation_Plan.md, start-here first prompt, stages 0 and 1 only.
@@ -810,3 +827,34 @@ Stage 6 is not started by this change.
   see `docs/stage6-engineering-report.md` §0. Tests (sandbox): `Ran 377 tests OK
   (skipped=2)` (dotnet e2e + live pwsh unavailable); C#/PowerShell runtime verification
   pending on Windows — exact commands in `docs/stage6-local-verification.md`.
+## 29 December 2026 | Windows Stage 5 checkpoint
+
+The PowerShell timer now normalizes action names. Guided archives a finished state before switching files, protects saved timings and pauses for confirmation. Runtime tests exercise the workflow with disposable forms. Readiness handles the production manifest, invariant list, ledger and diagnostic hashes. Reconciliation requires explicit approval before comparison and preserves a separate archive.
+
+Release build succeeded with 12 NU1900 warnings. VSTest timed out connecting to its hosts. Direct xUnit passed 63 and Python passed 291, with no skips. Preflight passed on the clean pinned checkout and original run `20261228_122615`. The review copy has nine selected IDs, zero recorded decisions and nine missing durations. The first Guided prompt was reached with timing off. The protocol remains draft at fingerprint `72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8`. No Stage 6 work began. See the final report and D1 through D7 decision register.
+
+## 29 December 2026 | Historical decision record, superseded by deferral
+
+**Superseded by the deferral above.** The earlier checkpoint recorded acceptance of D1 through D7. Exact-line reconciliation is authorized only after validated human review and archival. A three-line window is for manual investigation only. Preserve draft status, the historical version labels and the fingerprint. Neither a freeze nor Stage 6 was authorized.
+
+## Stage 6 integration audit
+
+Both local histories located. The Windows recovery safeguards and Stage 6 proposal plan are being integrated on a feature branch. D1–D7 remain pending. Stage 5 human validation stays deferred.
+
+The two histories were integrated at 97a7bbd. All 29 Windows review and PowerShell regression tests passed with temporary fixtures. The original D: baseline had three timer wrapper parse failures. The first compiled-frame test run passed 28 case, evidence and sampling tests, including a separate synthetic Git checkout with restore and two Release builds. No formal source was used.
+
+## Stage 6 verified checkpoint
+
+`97a7bbd` integrated the local branches. `7febf45` added compiled-file and prediction evidence. `7bde896` added opaque reviewer packages and separate locks. `d8c3b81` corrected diagnostics, retry planning and command safeguards. `33d2188` tightened provenance and review scope checks.
+
+Release built with zero warnings and errors. Standard VSTest passed 64 tests. Python passed all 429. Windows PowerShell 5.1 and PowerShell 7.7 passed all five safe modes. Synthetic EF Core passed 10/10 invariants and two fresh 70/70 partition runs with five byte-identical replay files. Both artifact and protocol trees matched their initial SHA-256 baselines.
+
+Formal work remains blocked. No new human labels, timing, reconciliation, sampling of actual sources or empirical results. Continue with synthetic Stage 7 metrics under the existing scientific constraints.
+
+## Stage 7 start at e882873
+
+- [x] Verified integrated histories, protected tree baseline and proposal. Baseline Release build clean, 64 C# and 429 Python tests passed. [Gap matrix](docs/stage7-engineering-report.md).
+- [x] Site audit, design weights, agreement and writer recovery. Fixtures A–C and degeneracy checks passed (19 tests).
+- [x] Fixed partitions, matched rebuilds, seed and weight checks, omissions and size controls. Eleven further tests passed including fixtures D and E.
+- [x] Integrated Stage 6 projections, synthetic-only CLI, PowerShell modes, reports and fresh-process replay. Both Windows hosts passed, including refusal paths.
+- [x] Full Release checks passed, 538 tests and 19 byte-identical Stage 7 artifacts. All four protected trees matched the pre-edit baseline. No formal or pilot execution.

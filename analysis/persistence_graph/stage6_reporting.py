@@ -138,19 +138,25 @@ def markdown_summary(report: dict, *, synthetic: bool = False, title: str = "Sta
 def write_report_bundle(report: dict, manifest: dict, output_dir: Path, *,
                         synthetic: bool = False, overwrite: bool = False) -> list[Path]:
     """Writes report.json, manifest.json and summary.md (fresh directory)."""
-    output_dir = ensure_empty_output_dir(Path(output_dir), overwrite=overwrite)
+    output_dir = ensure_empty_output_dir(Path(output_dir))
     (output_dir / "report.json").write_text(
         json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    (output_dir / "summary.md").write_text(
+        markdown_summary(report.get("statistics", report), synthetic=synthetic), encoding="utf-8")
+    if "observations" in report:
+        rows = [dict(case=r["case"], config=r["config"], seed=r["seed"], status=r["status"], **r["metrics"])
+                for r in report["observations"]]
+        if rows:
+            write_csv_rows(output_dir / "observations.csv", list(rows[0]), rows)
+    manifest = dict(manifest, output_sha256=hash_tree(output_dir))
     (output_dir / "manifest.json").write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    (output_dir / "summary.md").write_text(
-        markdown_summary(report, synthetic=synthetic), encoding="utf-8")
-    return [output_dir / "report.json", output_dir / "manifest.json", output_dir / "summary.md"]
+    return sorted(output_dir.iterdir())
 
 
 def write_csv_rows(path: Path, fieldnames: list[str], rows: list[dict]) -> Path:
     path = Path(path)
-    with path.open("w", encoding="utf-8", newline="") as handle:
+    with path.open("x", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
         writer.writeheader()
         for row in rows:

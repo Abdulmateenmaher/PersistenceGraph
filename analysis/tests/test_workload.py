@@ -86,7 +86,8 @@ class TestWorkloadCalculator(unittest.TestCase):
     def test_incomplete_reviews_keep_missing_pending(self) -> None:
         # One completed and one missing -> median from the single nonzero value.
         res = calculate_workload([15, None, None], budget_minutes=900, nonempty_cells=4)
-        self.assertEqual(res.status, "COMPUTED")
+        self.assertEqual(res.status, "PENDING_TIMING_DATA")
+        self.assertIsNone(res.cap_per_cell)
         self.assertEqual(res.median_minutes, 15.0)
         self.assertEqual(res.missing_durations, 2)
 

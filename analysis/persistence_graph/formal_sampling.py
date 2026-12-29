@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import math
 import random
+import platform
 from dataclasses import dataclass, field
 
 from .stage6_cases import file_eligibility, normalize_relative_path, stable_file_id
@@ -92,10 +93,14 @@ def classify_cells(records: list[FrameRecord],
     cells: dict[str, list[str]] = {cell: [] for cell in CELL_ORDER}
     known: list[str] = []
     for idx, rec in enumerate(records):
+        if type(rec.known_example) is not bool:
+            raise ValueError("known_example must be boolean")
         rel = _validate_path(normalize_relative_path(rec.relative_path), where=f"frame record {idx + 1}")
         if rel in seen:
             raise ValueError(f"duplicate frame path: {rel}")
         seen.add(rel)
+        if type(rec.predicted_positive) is not bool or (rec.keyword_hit is not None and type(rec.keyword_hit) is not bool):
+            raise ValueError("prediction and keyword flags must be boolean")
         if rec.known_example:
             known.append(rel)
             continue
@@ -148,6 +153,10 @@ class SamplingResult:
         """Analyst-only reproducibility manifest (contains cell labels)."""
         return {
             "seed": SAMPLING_SEED,
+            "runtime": platform.python_version(),
+            "empty_cells": [c for c in CELL_ORDER if not self.cells[c]["available"]],
+            "forecast_minutes": (self.total_drawn * self.workload["median_minutes"]
+                                 if self.workload and self.total_drawn else None),
             "method": "random.Random(13013), Fisher-Yates over ordinally sorted paths "
                       "in cell order C1, C2, C3, C4; draw without replacement",
             "nonempty_cells_k": self.nonempty_cells,
@@ -160,6 +169,7 @@ class SamplingResult:
                 cell: {
                     "label": self.cells[cell]["label"],
                     "available": self.cells[cell]["available"],
+                    "ordered_paths": sorted(self.cells[cell]["shuffled_order"]),
                     "shuffled_order": self.cells[cell]["shuffled_order"],
                     "drawn": self.cells[cell]["drawn"],
                     "inclusion_probability": self.cells[cell]["inclusion_probability"],
@@ -184,6 +194,8 @@ def draw_jellyfin_sample(records: list[FrameRecord],
     With neither, no draw is made and the status is PENDING_CAP_INPUTS --
     this module never invents a median or assumes ``k``.
     ``median_minutes`` must be positive and finite when supplied."""
+    if type(budget_minutes) not in (int, float) or not math.isfinite(budget_minutes) or budget_minutes < 0:
+        raise ValueError("expected finite nonnegative budget")
     if cap_per_cell is not None and median_minutes is not None:
         raise ValueError("supply either cap_per_cell or median_minutes, not both")
     classified = classify_cells(records, mapped_set_names)
@@ -206,6 +218,10 @@ def draw_jellyfin_sample(records: list[FrameRecord],
             raise ValueError("median_minutes (pilot median m) must be a positive finite number when supplied")
         workload = calculate_workload([float(median_minutes)],
                                       budget_minutes=budget_minutes, nonempty_cells=k).to_dict()
+        # Only a summary median was supplied. Do not report a fictional one-row timing study.
+        for field in ("total_timing_rows", "completed_nonzero_durations", "ignored_zero_durations", "missing_durations"):
+            workload.pop(field, None)
+        workload["input"] = "supplied median"
         effective_cap = workload["cap_per_cell"]
         status = "DRAWN_WITH_WORKLOAD_CAP" if effective_cap else workload["status"]
     else:
@@ -225,9 +241,12 @@ def draw_jellyfin_sample(records: list[FrameRecord],
             "available": len(available),
             "shuffled_order": shuffled,
             "drawn": drawn,
-            "inclusion_probability": (n / len(available)) if available else None,
+            "inclusion_probability": (n / len(available)) if available and n else None,
         }
-    if effective_cap is None:
+    if k == 0:
+        status = "NO_NONEMPTY_CELLS"
+        effective_cap = 0
+    elif effective_cap is None:
         status = "PENDING_CAP_INPUTS"
     elif effective_cap == 0:
         status = "NO_DRAW_CAP_ZERO"
@@ -254,11 +273,13 @@ def build_todo_census(records: list[CensusRecord]) -> dict:
     seen: set[str] = set()
     handlers: list[dict] = []
     for idx, rec in enumerate(records):
+        if type(rec.known_example) is not bool:
+            raise ValueError("known_example must be boolean")
         rel = _validate_path(normalize_relative_path(rec.relative_path), where=f"census record {idx + 1}")
         if rel in seen:
             raise ValueError(f"duplicate census path: {rel}")
         seen.add(rel)
-        if not rec.is_request_handler:
+        if rec.is_request_handler is not True:
             raise ValueError(f"{rel}: Todo census covers request handlers only; {rel} is not a handler")
         handlers.append({
             "file_id": stable_file_id(rel), "relative_path": rel,

@@ -103,6 +103,7 @@ class TestReadiness(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             report = build_readiness("20261228_122615", run_dir=None, manual_review_dir=None,
                                      protocol_dir=PROTOCOL_DIR)
+            self.assertEqual(summarize(report)["engineering_readiness"], "INCOMPLETE")
             counts = report.counts
             # Artifact-dependent checks are pending, never success.
             self.assertGreater(counts.get("PENDING_LOCAL_EXECUTION", 0), 0)
@@ -112,6 +113,60 @@ class TestReadiness(unittest.TestCase):
             # Researcher approval is pending.
             item21 = next(i for i in report.items if i.check_id == "21")
             self.assertEqual(item21.status, STATUS_PENDING_RESEARCHER)
+
+    def test_decisions_require_explicit_approval_matching_run_and_fingerprint(self):
+        from analysis.persistence_graph.protocol import compute_protocol_fingerprint
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "stage5-output" / "researcher-decisions.json"
+            target.parent.mkdir()
+            record = dict(run_id="sample", authority="synthetic", recorded_at="2026-12-29",
+                          approved_decisions=["D1", "D4", "D7"], D1="Static coupling",
+                          D2="Not approved", D4="Defer observed k", D7="Exact only", line_tolerance=0,
+                          protocol_fingerprint=compute_protocol_fingerprint(PROTOCOL_DIR))
+
+            def check(run_id):
+                target.write_text(json.dumps(record), encoding="utf-8")
+                report = build_readiness(run_id, run_dir=root, protocol_dir=PROTOCOL_DIR)
+                return {i.check_id: i for i in report.items}
+
+            current = check("sample")
+            for n in ("16", "19"):
+                self.assertEqual(current[n].status, STATUS_PASS)
+            for n in ("15", "17", "18", "21", "22"):
+                self.assertEqual(current[n].status, STATUS_PENDING_RESEARCHER)
+            self.assertIn("zero line tolerance", current["15"].remaining_action)
+            self.assertEqual(check("different")["16"].status, STATUS_PENDING_RESEARCHER)
+            record["protocol_fingerprint"] = "wrong"
+            self.assertEqual(check("sample")["16"].status, STATUS_PENDING_RESEARCHER)
+
+    def test_deferred_human_work_stays_blocking_and_scoped_to_run(self):
+        from analysis.persistence_graph.protocol import compute_protocol_fingerprint
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _build_full_run(root)
+            review = root / "manual-review"
+            write_pilot_review_package([PilotFileRecord("src/Example.cs")], review, source_commit=PINNED_COMMIT)
+            path = root / "stage5-output" / "researcher-decisions.json"
+            path.parent.mkdir()
+            path.write_text(json.dumps(dict(
+                run_id="demo", authority="synthetic", recorded_at="2026-12-29", approved_decisions=[],
+                human_validation="DEFERRED", protocol_fingerprint=compute_protocol_fingerprint(PROTOCOL_DIR)
+            )), encoding="utf-8")
+            def check(key):
+                return build_readiness(key, run_dir=root, manual_review_dir=review, protocol_dir=PROTOCOL_DIR)
+
+            report = check("demo")
+            summary = summarize(report)
+            self.assertEqual(summary["human_validation_readiness"], "DEFERRED")
+            self.assertEqual(summary["overall_stage5_status"], "PENDING_WITH_BLOCKERS")
+            self.assertEqual({i.check_id for i in report.blocking_items() if i.status == "DEFERRED"},
+                             {"11", "12", "13", "14", "15"})
+            self.assertEqual(summarize(check("other"))["human_validation_readiness"], "PENDING")
+            self.assertEqual(report.counts["DEFERRED"], 5)
+            for item in report.items:
+                if item.check_id in ("16", "17", "18", "19", "21", "22"):
+                    self.assertEqual(item.status, STATUS_PENDING_RESEARCHER)
 
     def test_full_run_engineering_passes_but_overall_not_complete(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -145,6 +200,35 @@ class TestReadiness(unittest.TestCase):
             self.assertEqual(summary["protocol_readiness"], "PENDING")
             self.assertEqual(summary["overall_stage5_status"], "PENDING_WITH_BLOCKERS")
 
+    def test_production_artifact_shapes_and_failed_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp) / "run"
+            _build_full_run(run)
+            (run / "extraction/manifest.json").write_text('{"Counts":{"compileErrors":0,"productionClasses":875}}')
+            checks = [{"passed": True} for _ in range(10)]
+            graph = run / "graphs/graph-summary.json"
+            graph.write_text(json.dumps({"invariants": checks}))
+            (run / "partitions/partition-manifest.json").write_text('{"selectedConfigurations":["G0"],"seeds":[1]}')
+            ledger = run / "partitions/run-ledger.csv"
+            ledger.write_text("ConfigId,Seed,Status\nG0,1,success\n")
+            diag = run / "diagnostics-stage5b/diagnostic-manifest.json"
+            import hashlib
+            digest = hashlib.sha256((run / "extraction/manifest.json").read_bytes()).hexdigest()
+            diag.write_text(json.dumps({"run_id": "run", "source_artifacts": {"manifest.json": digest}}))
+            def statuses():
+                report = build_readiness("run", run_dir=run, protocol_dir=PROTOCOL_DIR)
+                return {i.check_id: i.status for i in report.items}
+            good = statuses()
+            for key in ("4", "5", "6", "8"):
+                self.assertEqual(good[key], STATUS_PASS)
+            checks[-1]["passed"] = False
+            graph.write_text(json.dumps({"invariants": checks}))
+            ledger.write_text("ConfigId,Seed,Status\nG0,1,failure\n")
+            (run / "extraction/manifest.json").write_text('{"Counts":{"compileErrors":1}}')
+            bad = statuses()
+            for key in ("4", "5", "6", "8"):
+                self.assertEqual(bad[key], "FAIL")
+
     def test_inventory_as_list_is_handled_without_attribute_error(self) -> None:
         # Regression: pilot-inventory.json is a JSON *list* of records (the real
         # production format), not a dict. The readiness checker must not call
@@ -177,6 +261,7 @@ class TestReadiness(unittest.TestCase):
             )  # blank, not completed
             report = build_readiness("20261228_122615", run_dir=run_dir, manual_review_dir=review,
                                      protocol_dir=PROTOCOL_DIR)
+            self.assertEqual(next(i.status for i in report.items if i.check_id == "11"), STATUS_PENDING_RESEARCHER)
             item12 = next(i for i in report.items if i.check_id == "12")
             self.assertEqual(item12.status, STATUS_PENDING_RESEARCHER)
             summary = summarize(report)

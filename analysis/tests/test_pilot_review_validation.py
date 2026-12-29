@@ -74,6 +74,31 @@ class TestStructureOnlyMode(_PackageFixture):
 
 
 class TestReviewFormValidation(_PackageFixture):
+    def test_shortened_selection_cannot_satisfy_original_manifest(self):
+        selected = self.dir / "pilot-selected-files.csv"
+        with selected.open(encoding="utf8", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        _rewrite(selected, rows[:-1])
+        from analysis.persistence_graph.errors import GraphInputError
+        with self.assertRaisesRegex(GraphInputError, "sampling manifest"):
+            validate_manual_review_package(self.dir)
+
+    def test_guided_requires_current_line_evidence_only(self):
+        fid = self._file_ids()[0]
+        row = {"file_id": fid, "relative_path": "src/ContextA.cs", "group": "1",
+               "operation_family": "Read", "read_evidence": "fixture"}
+        _rewrite(self.review_csv, [row])
+        report = validate_manual_review_package(self.dir, mode=MODE_STRUCTURE_ONLY, annotation_file_id=fid)
+        self.assertTrue(any("source_line" in e.message for e in report.errors))
+        _rewrite(self.review_csv, [dict(row, source_line="4")])
+        self.assertFalse(validate_manual_review_package(
+            self.dir, mode=MODE_STRUCTURE_ONLY, annotation_file_id=fid).errors)
+
+    def test_completed_requires_pause_and_negative_fields(self):
+        report = validate_manual_review_package(self.dir)
+        for name in ("paused_minutes", "negative_file_indicator"):
+            self.assertTrue(any(name in e.message for e in report.errors))
+
     def test_multiple_operations_per_file_allowed(self) -> None:
         ids = self._file_ids()
         fid = ids[0]
@@ -101,7 +126,7 @@ class TestReviewFormValidation(_PackageFixture):
         ])
         report = validate_manual_review_package(self.dir, mode=MODE_COMPLETED)
         self.assertEqual(report.status, "VALID", msg=str([e.message for e in report.errors]))
-        self.assertEqual(report.reviewed_files, 1)
+        self.assertEqual(report.reviewed_files, 3)  # includes explicit negatives
 
     def test_unknown_file_id_rejected(self) -> None:
         rows = [{"file_id": "PILOT-unknown", "relative_path": "x.cs", "group": "1",

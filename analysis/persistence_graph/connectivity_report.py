@@ -41,16 +41,18 @@ def classify_indirect_calls(records: list[dict]) -> list[dict]:
     rows: list[dict] = []
     for idx, rec in enumerate(records):
         lowered = {str(k).lower(): v for k, v in rec.items()}
-        kind = str(lowered.get("kind") or lowered.get("callkind") or "").strip()
+        kind = str(lowered.get("kind") or lowered.get("callkind") or lowered.get("reason") or "").strip()
         call_name = str(lowered.get("call_name") or lowered.get("callname")
-                        or lowered.get("method") or "").strip()
+                        or lowered.get("method") or lowered.get("evidence") or "").strip()
         target = str(lowered.get("target") or "").strip()
         caller = str(lowered.get("caller") or "").strip()
         haystack = f"{kind} {call_name} {target}".lower()
         is_mediator = (any(tok in haystack for tok in ("mediator", "interface", "indirect"))
-                       or ("send" in call_name.lower() and "isender" in target.lower()))
+                       or ("send" in call_name.lower() and "isender" in haystack))
         rows.append({
-            "index": idx, "caller": caller, "target": target,
+            "index": idx, "location": lowered.get("location"),
+            "interface_dispatch": "interface" in haystack,
+            "sender_send": "isender" in haystack and "send" in call_name.lower(), "caller": caller, "target": target,
             "kind": kind or "unresolved_indirect",
             "call_name": call_name,
             "category": "mediator_dispatch_diagnostic" if is_mediator else "unresolved_indirect_diagnostic",
@@ -74,11 +76,15 @@ def build_connectivity_report(class_ids: list[str], g0: EdgeMap | None,
         for writer in entity.writers:
             entities_of_class.setdefault(writer, []).append(entity.entity_id)
 
+    neighbours = {c: [] for c in class_ids}
+    for i, j in g0 or {}:
+        neighbours[class_ids[i]].append(class_ids[j])
+        neighbours[class_ids[j]].append(class_ids[i])
     writer_rows = []
     for class_id in writer_classes:
         info = per_class[class_id]
         writer_rows.append({
-            "class_id": class_id,
+            "class_id": class_id, "neighbours": sorted(neighbours[class_id]),
             "degree": info.degree, "strength": info.strength,
             "component_id": info.component_id, "component_size": info.component_size,
             "isolated": info.isolated,
@@ -115,6 +121,7 @@ def build_connectivity_report(class_ids: list[str], g0: EdgeMap | None,
     indirect = classify_indirect_calls(indirect_calls or [])
     return {
         "class_count": len(class_ids),
+        "classes": [vars(per_class[c]) for c in class_ids],
         "isolated_classes": sorted(c.class_id for c in per_class.values() if c.isolated),
         "zero_degree_classes": sorted(c.class_id for c in per_class.values() if c.degree == 0),
         "component_count": len(component_sizes),
@@ -147,7 +154,7 @@ WRITER_CSV_COLUMNS = [
 def write_connectivity_reports(report: dict, output_dir: Path, *, overwrite: bool = False) -> list[Path]:
     """Writes entities.csv, writers.csv and connectivity-report.json deterministically."""
     from .stage6_cases import ensure_empty_output_dir
-    output_dir = ensure_empty_output_dir(Path(output_dir), overwrite=overwrite)
+    output_dir = ensure_empty_output_dir(Path(output_dir))
     with (output_dir / "entities.csv").open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=ENTITY_CSV_COLUMNS)
         writer.writeheader()
@@ -174,3 +181,12 @@ def write_connectivity_reports(report: dict, output_dir: Path, *, overwrite: boo
     json_path = output_dir / "connectivity-report.json"
     json_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return [output_dir / "entities.csv", output_dir / "writers.csv", json_path]
+
+
+def frozen_groups(report: dict) -> dict:
+    """Project a pre-clustering report into the per-entity diagnostics interface."""
+    return {row["entity_id"]: {"writers": tuple(row["writers"]),
+                                "in_group_b": row["connected_subset_b"],
+                                "in_group_c": row["spanning_subset_c"],
+                                "in_group_d": row["isolated_writer_subset_d"]}
+            for row in report["entities"]}

@@ -9,7 +9,7 @@ public static class Program
         WorkspaceLoader.EnsureLocator();
         if (args.Length == 0)
         {
-            Console.Error.WriteLine("Usage: extract --project <csproj|sln> [--root <project>] --case <name> --out <dir>");
+            Console.Error.WriteLine("Usage: extract --project <csproj|sln> [--root <project>] [--documents <new-json-path>] --case <name> --out <dir>");
             return 2;
         }
 
@@ -19,11 +19,12 @@ public static class Program
             return 2;
         }
 
-        string? project = null, rootProject = null, caseName = null, outDir = null;
+        string? project = null, rootProject = null, caseName = null, outDir = null, documents = null;
         for (var i = 1; i < args.Length - 1; i += 2)
         {
             switch (args[i])
             {
+                case "--documents": documents = args[i + 1]; break;
                 case "--project": project = args[i + 1]; break;
                 case "--root": rootProject = args[i + 1]; break;
                 case "--case": caseName = args[i + 1]; break;
@@ -46,6 +47,7 @@ public static class Program
             Case = caseName,
             OutDirectory = outDir,
             Commit = commit,
+            DocumentManifest = documents,
         });
 
         Console.WriteLine($"case={result.Manifest.Case} classes={result.Manifest.Counts["productionClasses"]} sites={result.Manifest.Counts["callSites"]} unresolved={result.Manifest.Counts["unresolvedSites"]} compileErrors={result.Manifest.Counts["compileErrors"]}");

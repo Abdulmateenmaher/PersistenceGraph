@@ -78,3 +78,7 @@ disclosure.
 
 > No approval, signature or date is fabricated by any tool. This template records only
 > what the researcher truthfully provides.
+
+## Active timing and assistance record
+
+Document which tasks were assisted, such as opening files, operating the timer, transcription and formatting checks. Record breaks and troubleshooting separately from active review. If an interruption cannot be measured, describe the gap and obtain a decision before using that timing. Retain the original disclosure privately. Record whether the supervisor accepts repeat timings for budgeting or requests independent timing. Leave any unanswered determination pending.

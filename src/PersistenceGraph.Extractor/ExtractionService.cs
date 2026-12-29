@@ -18,6 +18,8 @@ public sealed class ExtractionOptions
 
     public required string OutDirectory { get; init; }
 
+    public string? DocumentManifest { get; init; }
+
     public string? Commit { get; init; }
 }
 
@@ -70,7 +72,15 @@ public sealed class ExtractionService
     public async Task<ExtractionResult> ExtractAsync(ExtractionOptions options)
     {
         var loader = new WorkspaceLoader();
-        using var session = await loader.LoadAsync(options.ProjectOrSolution, options.RootProjectName);
+        if (options.DocumentManifest is not null)
+        {
+            var output = Path.GetFullPath(options.OutDirectory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            var sidecar = Path.GetFullPath(options.DocumentManifest);
+            if (File.Exists(sidecar) || sidecar.StartsWith(output, StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Use a new document manifest path outside the extraction directory.");
+        }
+        using var session = await loader.LoadAsync(options.ProjectOrSolution, options.RootProjectName,
+            evaluationBuild: options.DocumentManifest is not null);
         var rootProject = session.Solution.GetProject(session.RootProjectId) ?? throw new InvalidOperationException("Root project missing.");
         var rootPath = FindRoot(rootProject.FilePath!);
         var scanner = new ProductionClassScanner();
@@ -247,6 +257,11 @@ public sealed class ExtractionService
             Path.Combine(options.OutDirectory, "persistence-summary.json"),
             JsonSerializer.Serialize(summaries, JsonPretty),
             new UTF8Encoding(false));
+
+        if (options.DocumentManifest is not null)
+        {
+            await CompiledDocuments.ExportAsync(options.DocumentManifest, manifest, session, classes, rootPath);
+        }
 
         return new ExtractionResult
         {

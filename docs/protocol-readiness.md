@@ -1,5 +1,7 @@
 # Protocol Readiness Report (Stage 5C)
 
+The [integrated readiness record](stage6-readiness.md) supersedes the historical execution checklist below. D1–D7 remain pending and human validation remains deferred.
+
 **Status: `DRAFT — RESEARCHER REVIEW REQUIRED`**
 **Fingerprint: `72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8`**
 (recomputed 2026-12-28 after the 0.5.1-draft Attach/AttachRange signature

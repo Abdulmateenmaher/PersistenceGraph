@@ -32,11 +32,14 @@ def main(argv: list[str] | None = None) -> int:
         help="StructureOnly validates package integrity with blank fields allowed; "
         "Completed requires genuine annotations, evidence and measured timings.",
     )
+    parser.add_argument("--annotation-file-id", help="Require a completed annotation for this file during Guided review.")
     parser.add_argument("--output", type=Path, default=None, help="Optional JSON output path.")
     args = parser.parse_args(argv)
 
     try:
-        report = validate_manual_review_package(args.manual_review_dir, mode=args.mode)
+        report = validate_manual_review_package(
+            args.manual_review_dir, mode=args.mode, annotation_file_id=args.annotation_file_id
+        )
     except (GraphInputError, ValueError, OSError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2

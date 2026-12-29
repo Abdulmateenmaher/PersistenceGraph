@@ -126,3 +126,26 @@ def run_size_control(membership: list, metric_fn: Callable[[list], float | None]
     summary = summarize_shuffles(observed, values, n_requested=n_shuffles)
     summary["seed"] = seed
     return summary
+
+
+def partition_controls(class_ids, membership, *, case_code, graph_index, leiden_seed,
+                       labelled, structural_counts, writers_by_entity):
+    """Recompute the four approved rates together on each of the same 1,000 allocations."""
+    from .community_diagnostics import compute_partition_diagnostics
+    from .reference_labels import separation_mixing
+
+    seed = shuffle_seed(case_code, graph_index, leiden_seed)
+    rng = random.Random(seed)
+    names = ("split_rate", "crossing_rate", "separation_rate", "mixing_rate")
+    values = {name: [] for name in names}
+    fixed = Counter(membership)
+    for i in range(APPROVED_SHUFFLES + 1):
+        allocation = membership if not i else fisher_yates_shuffle(membership, rng)
+        if Counter(allocation) != fixed:
+            raise ValueError("community sizes changed")
+        diagnostics = compute_partition_diagnostics(class_ids, allocation, structural_counts, writers_by_entity)
+        diagnostics.update(separation_mixing(class_ids, labelled, allocation))
+        for name in names:
+            values[name].append(diagnostics[name])
+    return {name: dict(summarize_shuffles(series[0], series[1:], n_requested=APPROVED_SHUFFLES), seed=seed)
+            for name, series in values.items()}

@@ -374,10 +374,16 @@ class TestPowerShellRuntimeWhereAvailable(unittest.TestCase):
             )
             self.assertEqual(status.returncode, 0, status.stderr or status.stdout)
             self.assertIn('"status": "running"', status.stdout)
+            # A negative file cannot also report two operations.
+            invalid = self._run_wrapper(
+                "-Action", "Finish", "-ManualReviewDir", str(review),
+                "-FileId", file_id, "-IdentifiedOperations", "2",
+                "-NegativeFileIndicator", "true", "-PythonExecutable", sys.executable)
+            self.assertNotEqual(invalid.returncode, 0)
             finished = self._run_wrapper(
                 "-Action", "Finish", "-ManualReviewDir", str(review),
                 "-FileId", file_id, "-IdentifiedOperations", "2",
-                "-NegativeFileIndicator", "true",
+                "-NegativeFileIndicator", "false",
                 "-PythonExecutable", sys.executable,
             )
             self.assertEqual(finished.returncode, 0, finished.stderr or finished.stdout)
@@ -398,7 +404,7 @@ class TestPowerShellRuntimeWhereAvailable(unittest.TestCase):
             review, file_id = self._make_package(Path(tmp))
             common = ("-ManualReviewDir", str(review), "-PythonExecutable", sys.executable)
             self.assertEqual(self._run_wrapper("-Action", "Start", *common, "-RunId", "r1",
-                                               "-FileId", file_id, "-RelativePath", "src/A.cs",
+                                               "-FileId", file_id, "-RelativePath", "src/ContextA.cs",
                                                "-Group", "1").returncode, 0)
             self.assertEqual(self._run_wrapper("-Action", "Pause", *common).returncode, 0)
             self.assertEqual(self._run_wrapper("-Action", "Resume", *common).returncode, 0)
@@ -428,7 +434,7 @@ class TestTimerCliActionsEndToEnd(unittest.TestCase):
             state = str(review / "pilot-timer-state.json")
             timing = str(review / "pilot-timing-form.csv")
             self.assertEqual(self._timer("start", "--state", state, "--run-id", "r1",
-                                         "--file-id", file_id, "--relative-path", "src/A.cs",
+                                         "--file-id", file_id, "--relative-path", "src/ContextA.cs",
                                          "--group", "1").returncode, 0)
             self.assertEqual(self._timer("pause", "--state", state).returncode, 0)
             self.assertEqual(self._timer("resume", "--state", state).returncode, 0)
@@ -456,7 +462,7 @@ class TestTimerCliActionsEndToEnd(unittest.TestCase):
             review, file_id = self._make_package(Path(tmp))
             result = self._timer("Start", "--state", str(review / "pilot-timer-state.json"),
                                  "--run-id", "r1", "--file-id", file_id,
-                                 "--relative-path", "src/A.cs", "--group", "1")
+                                 "--relative-path", "src/ContextA.cs", "--group", "1")
             self.assertEqual(result.returncode, 2)
             self.assertIn("invalid choice: 'Start'", result.stderr)
 

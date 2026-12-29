@@ -618,6 +618,12 @@ class TestPilotDiagnosticsBehaviour(unittest.TestCase):
             example = verify_repository_example(ext)
             self.assertTrue(example["found"])
             self.assertEqual(example["operation_site_count"], 2)
+            with (ext / "operations.jsonl").open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps({"OperationId": "op-0019", "ClassId": "Repo1",
+                                         "Category": "Read", "File": "MeetingMemberCommentLikeRepository.cs"}) + "\n")
+            example = verify_repository_example(ext)
+            self.assertEqual(example["operation_site_count"], 3)
+            self.assertEqual(example["explicit_write_site_count"], 2)
             self.assertEqual(example["writer_relationships_e"], 1)
             self.assertTrue(example["deduplicated_to_single_writer"])
 

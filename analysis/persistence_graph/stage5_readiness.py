@@ -7,6 +7,7 @@ covering the 22 Stage 5 completion checks. Every check is categorized as one of:
     FAIL                  - present but inconsistent / defective.
     PENDING_RESEARCHER    - requires an explicit researcher decision or approval.
     PENDING_LOCAL_EXECUTION - requires artifacts produced by local Windows execution.
+    DEFERRED              - intentionally postponed and still blocking.
     NOT_APPLICABLE        - not applicable to this stage.
 
 Missing local artifacts (the web environment has no Windows pilot artifacts) are
@@ -17,6 +18,7 @@ missing.
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 from dataclasses import dataclass, field
@@ -37,6 +39,7 @@ STATUS_FAIL = "FAIL"
 STATUS_PENDING_RESEARCHER = "PENDING_RESEARCHER"
 STATUS_PENDING_LOCAL = "PENDING_LOCAL_EXECUTION"
 STATUS_NA = "NOT_APPLICABLE"
+STATUS_DEFERRED = "DEFERRED"
 
 
 @dataclass
@@ -67,7 +70,7 @@ class ReadinessReport:
 
     @property
     def counts(self) -> dict[str, int]:
-        counts = {s: 0 for s in (STATUS_PASS, STATUS_FAIL, STATUS_PENDING_RESEARCHER, STATUS_PENDING_LOCAL, STATUS_NA)}
+        counts = {s: 0 for s in (STATUS_PASS, STATUS_FAIL, STATUS_PENDING_RESEARCHER, STATUS_PENDING_LOCAL, STATUS_DEFERRED, STATUS_NA)}
         for item in self.items:
             counts[item.status] = counts.get(item.status, 0) + 1
         return counts
@@ -76,7 +79,7 @@ class ReadinessReport:
         return [
             i
             for i in self.items
-            if i.status in (STATUS_FAIL, STATUS_PENDING_RESEARCHER, STATUS_PENDING_LOCAL)
+            if i.status in (STATUS_FAIL, STATUS_PENDING_RESEARCHER, STATUS_PENDING_LOCAL, STATUS_DEFERRED)
         ]
 
     def to_dict(self) -> dict:
@@ -160,11 +163,12 @@ def build_readiness(
     # --- 4. Extraction integrity ----------------------------------------------
     extraction_manifest = _read_json(run_dir / "extraction" / "manifest.json") if run_dir else None
     if extraction_manifest is not None:
-        compile_errors = extraction_manifest.get("compileErrors")
+        counts = extraction_manifest.get("Counts", extraction_manifest)
+        compile_errors = counts.get("compileErrors")
         notes = str(extraction_manifest.get("Notes", ""))
         if compile_errors == 0 and "incompleteBuild" not in notes:
             report.add("4", "Extraction integrity", STATUS_PASS,
-                       f"compileErrors=0, Notes='{notes}', productionClasses={extraction_manifest.get('productionClasses')}")
+                       f"compileErrors=0, Notes='{notes}', productionClasses={counts.get('productionClasses')}")
         else:
             report.add("4", "Extraction integrity", STATUS_FAIL,
                        f"compileErrors={compile_errors}, Notes='{notes}'", "Re-run extraction on a clean build")
@@ -180,8 +184,10 @@ def build_readiness(
     if graph_summary is not None:
         invariants = graph_summary.get("invariants", {})
         passed = invariants.get("passed") if isinstance(invariants, dict) else None
-        if passed:
-            report.add("5", "Graph invariants", STATUS_PASS, f"graph-summary invariants passed={passed}")
+        if isinstance(invariants, list):
+            passed = len(invariants) == 10 and all(isinstance(i, dict) and i.get("passed") is True for i in invariants)
+        if passed is True:
+            report.add("5", "Graph invariants", STATUS_PASS, "10/10 checks passed (including conditional skips)" if isinstance(invariants, list) else "invariants passed")
         else:
             report.add("5", "Graph invariants", STATUS_FAIL, f"graph-summary invariants={invariants}", "Investigate invariant failure")
     elif run_dir is None:
@@ -192,8 +198,23 @@ def build_readiness(
     # --- 6. Partition status --------------------------------------------------
     partition_manifest = _read_json(run_dir / "partitions" / "partition-manifest.json") if run_dir else None
     if partition_manifest is not None:
-        report.add("6", "Partition status", STATUS_PASS,
-                   f"partition-manifest present; runs={partition_manifest.get('run_count', partition_manifest.get('total_runs', 'n/a'))}")
+        ledger = run_dir / "partitions" / "run-ledger.csv"
+        if ledger.is_file():
+            with ledger.open(encoding="utf-8-sig", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+            expected = {(cfg, str(seed)) for cfg in partition_manifest.get("selectedConfigurations", [])
+                        for seed in partition_manifest.get("seeds", [])}
+            actual = {(r.get("ConfigId"), r.get("Seed")) for r in rows}
+            successes = sum(r.get("Status") == "success" for r in rows)
+            unavailable = sum(r.get("Status") == "unavailable" for r in rows)
+            ok = (successes > 0 and successes + unavailable == len(rows) == len(expected) and actual == expected)
+            report.add("6", "Partition status", STATUS_PASS if ok else STATUS_FAIL,
+                       f"{successes} successful, {unavailable} unavailable, {len(rows)} attempts",
+                       "" if ok else "Investigate missing, duplicate or failed partition runs")
+        elif partition_manifest.get("run_count", 0) > 0:
+            report.add("6", "Partition status", STATUS_PASS, f"legacy manifest runs={partition_manifest['run_count']}")
+        else:
+            report.add("6", "Partition status", STATUS_PENDING_LOCAL, "run ledger missing", "Verify partition outputs")
     elif run_dir is None:
         report.add("6", "Partition status", STATUS_PENDING_LOCAL, "partition manifest not available", "Run Stage 4 Leiden partitioning")
     else:
@@ -217,7 +238,14 @@ def build_readiness(
                    "reproducibility artifacts not available", "Run the fresh-process replay on the researcher machine")
 
     # --- 8. Pilot diagnostics -------------------------------------------------
-    if run_dir is not None and (run_dir / "diagnostics-stage5b" / "pilot-diagnostics-summary.json").is_file():
+    diagnostics = run_dir / "diagnostics-stage5b" if run_dir else None
+    manifest = _read_json(diagnostics / "diagnostic-manifest.json") if diagnostics else None
+    if manifest and manifest.get("run_id") == run_id and manifest.get("source_artifacts"):
+        valid = all(_sha256(run_dir / "extraction" / name) == digest
+                    for name, digest in manifest["source_artifacts"].items())
+        report.add("8", "Pilot diagnostics", STATUS_PASS if valid else STATUS_FAIL,
+                   f"diagnostic-manifest source hashes match={valid}", "" if valid else "Check diagnostic provenance")
+    elif diagnostics and (diagnostics / "pilot-diagnostics-summary.json").is_file():
         report.add("8", "Pilot diagnostics", STATUS_PASS, "diagnostics-stage5b reports present")
     else:
         report.add("8", "Pilot diagnostics", STATUS_PENDING_LOCAL,
@@ -247,8 +275,18 @@ def build_readiness(
     # --- 10. Sampling integrity ----------------------------------------------
     sampling_manifest = _read_json(manual_review_dir / "pilot-sampling-manifest.json") if manual_review_dir else None
     if sampling_manifest is not None:
-        report.add("10", "Sampling integrity", STATUS_PASS,
-                   f"selected={sampling_manifest.get('total_selected_files')}, groups={sampling_manifest.get('selected_group_counts')}")
+        groups = sampling_manifest.get("selected_group_counts")
+        available = sampling_manifest.get("available_group_counts")
+        valid_sample = (isinstance(available, dict) and set(available) == {"1", "2", "3"}
+                        and all(isinstance(n, int) and n >= 0 for n in available.values())
+                        and sampling_manifest.get("per_group_limit") == 4
+                        and sampling_manifest.get("source_commit") == expected_commit
+                        and groups == {key: min(4, count) for key, count in available.items()}
+                        and sum(groups.values()) == sampling_manifest.get("total_selected_files")
+                        and sum(available.values()) == sampling_manifest.get("total_eligible_files"))
+        report.add("10", "Sampling integrity", STATUS_PASS if valid_sample else STATUS_FAIL,
+                   f"selected={sampling_manifest.get('total_selected_files')}, groups={groups}",
+                   "" if valid_sample else "Check the sample manifest and pinned source")
     elif manual_review_dir is None:
         report.add("10", "Sampling integrity", STATUS_PENDING_LOCAL, "sampling manifest not available",
                    "Run scripts/prepare-pilot-review.ps1")
@@ -260,41 +298,49 @@ def build_readiness(
     if manual_review_dir is not None:
         try:
             structure = validate_manual_review_package(manual_review_dir, mode=MODE_STRUCTURE_ONLY)
-            if not structure.errors:
+            if not structure.errors and structure.reviewed_files < structure.selected_file_count:
+                report.add("11", "Manual review coverage", STATUS_PENDING_RESEARCHER,
+                           f"{structure.reviewed_files}/{structure.selected_file_count} files have annotations, including partial reviews",
+                           "Complete the timed manual review")
+            elif not structure.errors:
                 report.add("11", "Manual review coverage", STATUS_PASS,
                            f"StructureOnly valid; {structure.reviewed_files}/{structure.selected_file_count} files reviewed")
             else:
                 report.add("11", "Manual review coverage", STATUS_FAIL,
                            f"StructureOnly errors: {structure.errors[0].message}", "Fix review package structure")
-        except (GraphInputError, OSError) as exc:
+        except (GraphInputError, ValueError, OSError) as exc:
             report.add("11", "Manual review coverage", STATUS_PENDING_LOCAL, str(exc), "Generate the review package")
     else:
         report.add("11", "Manual review coverage", STATUS_PENDING_LOCAL, "manual review package not available",
                    "Run scripts/prepare-pilot-review.ps1 and complete the review")
 
+    completed_valid = False
     # --- 12. Actual timing completeness ---------------------------------------
     if manual_review_dir is not None:
         try:
             completed = validate_manual_review_package(manual_review_dir, mode=MODE_COMPLETED)
-            if completed.status == "VALID":
+            completed_valid = completed.status == "VALID"
+            if completed_valid:
                 report.add("12", "Actual timing completeness", STATUS_PASS,
                            f"Completed valid; {completed.timed_files}/{completed.selected_file_count} files timed")
             else:
                 report.add("12", "Actual timing completeness", STATUS_PENDING_RESEARCHER,
                            f"Completed status={completed.status}; {completed.timed_files}/{completed.selected_file_count} timed",
                            "Complete the timed manual review of all selected files")
-        except (GraphInputError, OSError) as exc:
+        except (GraphInputError, ValueError, OSError) as exc:
             report.add("12", "Actual timing completeness", STATUS_PENDING_LOCAL, str(exc), "Generate the review package")
     else:
         report.add("12", "Actual timing completeness", STATUS_PENDING_RESEARCHER,
                    "no timed review available", "Complete the timed manual review")
 
     # --- 13. Review disclosure -------------------------------------------------
-    if disclosure_path is not None and Path(disclosure_path).is_file():
+    disclosure = (Path(disclosure_path).read_text(encoding="utf-8-sig").strip()
+                  if disclosure_path and Path(disclosure_path).is_file() else "")
+    if disclosure and "## Pending confirmation" not in disclosure and "(Template)" not in disclosure and completed_valid:
         report.add("13", "Review disclosure", STATUS_PASS, f"disclosure present: {disclosure_path.name}")
     else:
         report.add("13", "Review disclosure", STATUS_PENDING_RESEARCHER,
-                   "AI-assistance / repeat-review disclosure not recorded",
+                   "repeat-review disclosure awaits completed review or confirmation",
                    "Complete the disclosure template and record it with the review")
 
     # --- 14. Workload calculation status ---------------------------------------
@@ -304,13 +350,13 @@ def build_readiness(
             try:
                 durations = load_timing_csv(timing_csv)
                 wl = calculate_workload(durations, nonempty_cells=None)
-                if wl.median_minutes is not None:
+                if wl.median_minutes is not None and not wl.missing_durations and completed_valid:
                     report.add("14", "Workload calculation status", STATUS_PASS,
                                f"k-independent statistics computed (median={wl.median_minutes} min, "
                                f"{wl.completed_nonzero_durations} nonzero, pending k)")
                 else:
                     report.add("14", "Workload calculation status", STATUS_PENDING_RESEARCHER,
-                               "no nonzero timings yet", "Complete the timed review")
+                               "a validated review and nonzero timings are required", "Complete the timed review")
             except (GraphInputError, ValueError) as exc:
                 report.add("14", "Workload calculation status", STATUS_PENDING_RESEARCHER, str(exc), "Fix timing data")
         else:
@@ -319,13 +365,34 @@ def build_readiness(
         report.add("14", "Workload calculation status", STATUS_PENDING_RESEARCHER,
                    "no timing data", "Complete the timed review")
 
+    # Decision records describe a specific run and draft. They cannot authorize a freeze.
+    decisions = _read_json(run_dir / "stage5-output" / "researcher-decisions.json") if run_dir else None
+    try:
+        if not (isinstance(decisions, dict) and decisions.get("run_id") == run_id
+                and decisions.get("authority") and decisions.get("recorded_at")
+                and decisions.get("protocol_fingerprint") == compute_protocol_fingerprint(protocol_dir)
+                and isinstance(decisions.get("approved_decisions"), list)):
+            decisions = {}
+    except (OSError, ValueError):
+        decisions = {}
+
+    def approved(key: str) -> bool:
+        return (key in decisions.get("approved_decisions", []) and isinstance(decisions.get(key), str)
+                and bool(decisions[key].strip()))
+
     # --- 15. Reconciliation status --------------------------------------------
-    if reconciliation_dir is not None and (Path(reconciliation_dir) / "reconciliation-report.json").is_file():
+    recon = _read_json(Path(reconciliation_dir) / "reconciliation-report.json") if reconciliation_dir else None
+    exact_only = approved("D7") and decisions.get("line_tolerance") == 0
+    if (completed_valid and recon and recon.get("matching_rules_approved") is True
+            and (not exact_only or recon.get("matching_rules", {}).get("line_tolerance") == 0)
+            and all(recon.get("archive", {}).get("fingerprints", {}).get(name) == _sha256(manual_review_dir / name)
+                    for name in ("pilot-review-form.csv", "pilot-timing-form.csv"))):
         report.add("15", "Reconciliation status", STATUS_PASS, "reconciliation report present")
     else:
         report.add("15", "Reconciliation status", STATUS_PENDING_RESEARCHER,
-                   "reconciliation not yet run (enabled only after completed, validated review)",
-                   "Run scripts/reconcile-pilot-review.ps1 after the review is validated")
+                   "no approved reconciliation verified against completed forms",
+                   "Archive validated forms and apply D7 with zero line tolerance" if exact_only else
+                   "Approve D7 and archive validated forms before comparing")
 
     # --- 16. G0 decision status ------------------------------------------------
     report.add("16", "G0 decision status", STATUS_PENDING_RESEARCHER,
@@ -357,7 +424,23 @@ def build_readiness(
     report.add("19", "Jellyfin k determination", STATUS_PENDING_RESEARCHER,
                "nonempty independent Jellyfin sampling cell count k is a data-dependent quantity determined "
                "from Jellyfin extraction (Stage 6); not inspected in Stage 5",
-               "Determine k from authorized Jellyfin extraction, or record the Stage 6 dependency")
+               "Approve the calculation rule now. Record observed k only in authorized Stage 6 work")
+
+    for item in report.items:
+        key = {"16": "D1", "17": "D2", "18": "D3", "19": "D4"}.get(item.check_id)
+        if key and approved(key):
+            item.status = STATUS_PASS
+            item.evidence = f"researcher-decisions.json {key}: {decisions[key]}"
+            item.remaining_action = ""
+            if key == "D4":
+                item.component = "Jellyfin sampling rule decision (observed k deferred)"
+
+    # Deferral is a scheduling decision. Never mask failed checks or missing artifacts.
+    if decisions.get("human_validation") == STATUS_DEFERRED:
+        for item in report.items:
+            if item.check_id in {"11", "12", "13", "14", "15"} and item.status == STATUS_PENDING_RESEARCHER:
+                item.status = STATUS_DEFERRED
+                item.remaining_action = "After researcher resumes: " + item.remaining_action
 
     # --- 20. Protocol validation ----------------------------------------------
     try:
@@ -398,15 +481,17 @@ def summarize(report: ReadinessReport) -> dict:
     counts = report.counts
     blocking = report.blocking_items()
 
-    engineering_readiness = "COMPLETE" if counts.get(STATUS_FAIL, 0) == 0 and not any(
-        i.status == STATUS_FAIL for i in report.items
-    ) else "INCOMPLETE"
+    technical = [i for i in report.items if int(i.check_id) <= 10 or i.check_id == "20"]
+    engineering_readiness = "COMPLETE" if all(i.status == STATUS_PASS for i in technical) else "INCOMPLETE"
 
     human_validation_readiness = (
         "COMPLETE"
         if all(i.status in (STATUS_PASS, STATUS_NA) for i in report.items if i.check_id in ("11", "12", "13", "14"))
         else "PENDING"
     )
+
+    if any(i.status == STATUS_DEFERRED for i in report.items):
+        human_validation_readiness = STATUS_DEFERRED
 
     protocol_readiness = (
         "COMPLETE"
@@ -432,6 +517,8 @@ def summarize(report: ReadinessReport) -> dict:
 def _next_action(blocking: list[ReadinessItem]) -> str:
     if not blocking:
         return "No blocking items; Stage 5 is complete."
+    if any(i.status == STATUS_DEFERRED for i in blocking):
+        return "Human validation deferred. Preserve the checkpoint until the researcher requests resumption."
     priorities = {
         "21": "Researcher: explicitly approve the protocol.",
         "22": "Researcher: freeze the protocol after approval.",
@@ -440,7 +527,7 @@ def _next_action(blocking: list[ReadinessItem]) -> str:
         "16": "Researcher: decide the G0 metadata-only expression question.",
         "17": "Researcher: review and approve the Attach correction.",
         "18": "Researcher: review the Group 2 observation.",
-        "19": "Researcher: determine the Jellyfin nonempty cell count k (Stage 6 dependency).",
+        "19": "Researcher: confirm the rule and defer observed k to Stage 6.",
         "15": "Researcher: run reconciliation after the review is validated and preserved.",
     }
     for item in blocking:
@@ -477,7 +564,7 @@ def write_readiness_reports(
         f"- Counts: PASS={counts.get(STATUS_PASS, 0)}, FAIL={counts.get(STATUS_FAIL, 0)}, "
         f"PENDING_RESEARCHER={counts.get(STATUS_PENDING_RESEARCHER, 0)}, "
         f"PENDING_LOCAL_EXECUTION={counts.get(STATUS_PENDING_LOCAL, 0)}, "
-        f"NOT_APPLICABLE={counts.get(STATUS_NA, 0)}",
+        f"DEFERRED={counts.get(STATUS_DEFERRED, 0)}, NOT_APPLICABLE={counts.get(STATUS_NA, 0)}",
         "",
         f"**Recommended next action:** {summary['recommended_next_action']}",
         "",
