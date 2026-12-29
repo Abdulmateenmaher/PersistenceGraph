@@ -848,3 +848,8 @@ The two histories were integrated at 97a7bbd. All 29 Windows review and PowerShe
 Release built with zero warnings and errors. Standard VSTest passed 64 tests. Python passed all 429. Windows PowerShell 5.1 and PowerShell 7.7 passed all five safe modes. Synthetic EF Core passed 10/10 invariants and two fresh 70/70 partition runs with five byte-identical replay files. Both artifact and protocol trees matched their initial SHA-256 baselines.
 
 Formal work remains blocked. No new human labels, timing, reconciliation, sampling of actual sources or empirical results. Continue with synthetic Stage 7 metrics under the existing scientific constraints.
+
+## Stage 7 start at e882873
+
+- [x] Verified integrated histories, protected tree baseline and proposal. Baseline Release build clean, 64 C# and 429 Python tests passed. [Gap matrix](docs/stage7-engineering-report.md).
+- [x] Site audit, design weights, agreement and writer recovery. Fixtures A–C and degeneracy checks passed (19 tests).
