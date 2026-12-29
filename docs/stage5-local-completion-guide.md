@@ -56,12 +56,11 @@ powershell -ExecutionPolicy Bypass -File scripts\Complete-Stage5.ps1 `
     -SourceRoot "D:\Research\Pilot\modular-monolith-with-ddd"
 ```
 
-Resume after interruption by re-running the same command; already-completed files are
-skipped. You may also complete the forms manually and then validate:
+Use `pause` for breaks, assistance and troubleshooting. Use `resume` when active work starts again. Use `stop` to leave the current file paused and rerun Guided to pick it up. A recovered running timer may include unmeasured downtime. Resolve that gap before accepting any duration. Do not estimate lost time.
 
-- Edit `pilot-review-form.csv` (one row per operation; `explicit_negative_file=true` for
-  files with no operations).
-- The timer writes `pilot-timing-form.csv`; you may also edit it directly.
+Record each operation on its own row in `pilot-review-form.csv`, with a positive source line and category-specific evidence. Use an explicit negative row only when the researcher confirms that decision. Save the form and enter `done` to pause active timing before confirmation. Guided validates this file, checks the operation count and writes the timing row. It archives the finished state before starting another file. Skips stay pending. The package backup contains top-level files and excludes old backup directories.
+
+Run from the repository root. When using a separate checkout, pass the full path to the existing environment via `-PythonExecutable`. Keep one working copy of the forms throughout the review.
 
 ## 4. Validate the forms
 
@@ -95,8 +94,8 @@ The final cap remains pending the Jellyfin cell count `k`. Once `k` is known (St
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\calculate-pilot-workload.ps1 `
-    -Timing "artifacts\pilot\MyMeetings\20261228_122615\manual-review\pilot-timing-form.csv" `
-    -Budget 900 -Cells <k>
+    -TimingCsv "artifacts\pilot\MyMeetings\20261228_122615\manual-review\pilot-timing-form.csv" `
+    -BudgetMinutes 900 -Cells <k>
 ```
 
 Hypothetical sensitivity for `k = 1..4` (clearly labelled, not actual results):
@@ -104,8 +103,8 @@ Hypothetical sensitivity for `k = 1..4` (clearly labelled, not actual results):
 ```powershell
 foreach ($k in 1,2,3,4) {
     powershell -ExecutionPolicy Bypass -File scripts\calculate-pilot-workload.ps1 `
-        -Timing "artifacts\pilot\MyMeetings\20261228_122615\manual-review\pilot-timing-form.csv" `
-        -Budget 900 -Cells $k
+        -TimingCsv "artifacts\pilot\MyMeetings\20261228_122615\manual-review\pilot-timing-form.csv" `
+        -BudgetMinutes 900 -Cells $k
 }
 ```
 
@@ -115,25 +114,15 @@ Copy `docs/stage5-review-disclosure-template.md` to
 `artifacts\pilot\MyMeetings\20261228_122615\manual-review\pilot-review-disclosure.md`
 and complete it. Do not invent a date, signature, approval or supervisor response.
 
-## 7. Reconciliation (only after the review is validated and preserved)
+## 7. Reconciliation after D7 approval
+
+Complete and preserve the review first. Verify the completed CSVs, record the disclosure and make a timestamped archive with SHA-256 fingerprints before any comparison. The CLI also preserves a sibling `reconciliation-review-archive` and refuses nonempty destinations. Use the following command only if the researcher explicitly approves exact-line matching. The historical default tolerance is three lines.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\reconcile-pilot-review.ps1 `
-    -RunId "20261228_122615" `
-    -ExtractionDir "artifacts\pilot\MyMeetings\20261228_122615\extraction"
+powershell -ExecutionPolicy Bypass -File scripts\reconcile-pilot-review.ps1 -RunId "20261228_122615" -ExtractionDir "artifacts\pilot\MyMeetings\20261228_122615\extraction" -LineTolerance 0 -ApproveMatchingRules
 ```
 
-This archives the completed review (with SHA-256 fingerprints), compares it with the
-automated extraction, and writes `reconciliation-report.json` / `reconciliation-report.md`
-under `artifacts\pilot\MyMeetings\20261228_122615\reconciliation`. Derived metrics are
-withheld unless you approve the matching rules:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\reconcile-pilot-review.ps1 `
-    -RunId "20261228_122615" `
-    -ExtractionDir "artifacts\pilot\MyMeetings\20261228_122615\extraction" `
-    -ApproveMatchingRules
-```
+Review unmatched records from both sides. Examine nearby lines against the source for multiline statements, preserving the original rows. A second comparison needs its own directory and explicit approval of any changed rule.
 
 ## 8. Final readiness
 
@@ -155,8 +144,7 @@ After D1–D7 in `docs/stage5-researcher-decisions.md` are resolved:
 analysis\.venv\Scripts\python.exe -m analysis.verify_protocol
 ```
 
-Then complete `protocol/protocol-freeze-checklist.md` and set the protocol status to
-`FROZEN` explicitly. No tool freezes the protocol automatically.
+Complete the checklist, resolve any supervisor requirements and obtain explicit approval of the proposed frozen status and fingerprint before editing protocol metadata. No tool freezes the protocol automatically.
 
 ## Expected output files
 

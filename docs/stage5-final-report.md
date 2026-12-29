@@ -30,12 +30,9 @@ MyMeetings checkout; it is explicitly **not** a formal experimental evaluation.
 
 ## 3. Execution environment
 
-This engineering session ran in a Linux sandbox (no .NET SDK, no Windows artifacts).
-Python verification used CPython 3.11.2 with pinned `igraph==0.11.9` (C library
-0.10.16) in an isolated venv outside the repository. The protocol record must still be
-produced on the researcher's Windows environment (CPython 3.12, .NET 10 SDK) — see
-`docs/stage5-local-completion-guide.md`. C# could not be compiled or tested in this
-session; no C# source was modified.
+Windows verification on 29 December 2026 used Windows PowerShell 5.1.26100.9818, Git 2.56.0.windows.2, Python 3.12.10, igraph 0.11.9 and .NET SDK 10.0.402. A separate local branch from `6451f01` used the existing analysis environment. The original repository was read-only in this session. The local copy retained the run identifier and source provenance. All 79 original files were copied byte-for-byte before generating any new reports.
+
+Release compilation succeeded with 12 NU1900 warnings and no errors. The NuGet vulnerability feed was unreachable. VSTest failed to connect to both test hosts. Direct in-process execution through the installed xUnit runner passed all 19 core and 44 extractor tests. Python discovery passed 291 tests, including three Windows PowerShell runtime tests. See `docs/testing.md` for scope and limitations.
 
 ## 4. Internal gap assessment (Phase A)
 
@@ -91,19 +88,18 @@ session; no C# source was modified.
 **Remaining human decisions:** G0 metadata-only expressions, Attach correction approval,
 Group 2 observation, Jellyfin cell count `k`, protocol approval and freeze.
 
-## 5. Extraction results (researcher-reported, not reproduced here)
+## 5. Archived evidence checked on Windows
 
-The following are the **historical, researcher-verified** results for the official pilot
-run `20261228_122615`. They were **not** reproduced in this sandbox (no .NET SDK, no
-Windows artifacts) and are reported as historical evidence only.
+The pinned source checkout was clean. The acquisition record and Release build summary match the expected commit. The archived build log reports zero warnings and errors with NuGet audit disabled. Preflight verified the twelve required artifacts. The following values were checked in stored outputs without repeating extraction, graph construction, clustering or selection.
 
 - Production classes: 875; structural call sites: 2632; 0 compile errors.
 - 4 contexts, 20 entities, 36 operations (19 reads / 17 WriteA / 0 WriteB).
 - Rule E / Rule T writer relationships: 16 / 16.
 - Mathematical invariants: 10/10 passed.
 - Leiden: 70 runs = 30 success / 40 unavailable / 0 failure (zero-total Q layer).
-- Within-run fresh-process replay passed; cross-run comparison against
-  `20261228_122712` passed (11/11 SHA-256 hashes identical).
+- The primary and fresh-process membership files have equal SHA-256 digests.
+- The checklist repository example contains three sites. Explicit writes at lines 23 and 54 support one writer relationship per rule. The read at line 28 does not contribute to writer deduplication.
+- The archived synthetic EF Core fixture from `20261228_094613` reports 17 classes, 82 structural sites, 87 unresolved sites, three contexts and eight entities. Its 68 operations comprise 36 reads, 26 WriteA, one WriteB, four unresolved and one unsupported. Rules E and T have five and six writers respectively. All ten invariant records passed, all 70 ledger rows succeeded and membership replay hashes match.
 
 ## 6. Graph availability
 
@@ -115,16 +111,15 @@ redistributed to force these variants to run.
 
 - Protocol fingerprint: `72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8`
   (0.5.1-draft Attach correction; `python -m analysis.verify_protocol` → `valid: true`).
-- Fresh-process replay and cross-run byte-identity are researcher-reported for
-  `20261228_122615` / `20261228_122712`.
+- Comparing run `20261228_122615` with `20261228_122712` by relative path reproduced 42 matching SHA-256 digests across 44 files. These include 14 extraction files, 23 graph files and five partition files. The two differing files are `run-ledger.csv` and `partition-diagnostics.jsonl`, which differ only in duration values for 62 of 70 rows each. This audit uses a broader set than the earlier 11-file comparison.
+- The ten graph checks are recorded as passed. Conditional checks explicitly skipped calculations requiring unavailable layers. This does not establish numerical evaluation of the Q-dependent identity on MyMeetings.
 
 ## 8. Sampling design
 
 Strict precedence `Group 1 > Group 2 > Group 3`, stable ordinal path order, up to four
 files per group, maximum twelve, no duplicates, no cross-group backfill, no randomness.
 For the pilot of record: 826 eligible files; available 32/1/793; selected 4/1/4 = **9
-files** (Group 2 shortfall is a dataset characteristic, not a defect — see
-`docs/protocol-readiness.md`).
+files**. The stored classification flags and the first four ordinal paths per group reproduce these counts and all nine selected identities. D3 awaits researcher confirmation.
 
 ## 9. Human review status
 
@@ -137,10 +132,9 @@ classification of the source files.
 
 ## 10. Workload status
 
-The k-independent timing statistics can be computed once timings exist. The final sample
-cap remains **pending** the Jellyfin nonempty cell count `k` (a Stage 6, data-dependent
-quantity; `k` is not assumed to be 4). Hypothetical sensitivity calculations for
-`k = 1..4` are provided separately and clearly labelled as hypothetical.
+At the readiness checkpoint, zero of nine files had a recorded decision or timing. The forms have nine missing durations, zero nonzero observations and zero measured zeros. Positive and negative totals, operation counts, total active minutes, minimum, maximum, mean and nonzero median `m` are unobserved. Reconciliation and accuracy metrics remain unavailable pending valid annotations, preservation and D7 approval.
+
+Table C9 specifies `min(15, floor(900 / (k * m)))` per nonempty cell and at most 60 files in total. The median excludes measured zeros. The observed number of nonempty cells depends on Stage 6. Even hypothetical numerical caps require measured `m`.
 
 ## 11. Known limitations
 
@@ -148,8 +142,7 @@ quantity; `k` is not assumed to be 4). Hypothetical sensitivity calculations for
   `docs/tracked-write-limitations.md`).
 - The pilot is a small, deterministically selected feasibility sample; it does not
   support broad extractor-accuracy claims.
-- The web environment could not access the local Windows pilot artifacts; all
-  artifact-dependent checks are reported as `PENDING_LOCAL_EXECUTION`.
+- The exact accepted v3 proposal was unavailable for direct comparison. Confirm any disputed wording before freezing the protocol.
 
 ## 12. Prior AI exposure
 
@@ -170,7 +163,7 @@ AI-assisted file-specific observations. This is disclosed in the disclosure temp
 - Prior familiarity and AI exposure may influence review speed and decisions.
 - The repeat review is not blind.
 - Supervisor acceptance of the workload interpretation remains a researcher responsibility.
-- C# was not compiled in this session; C# correctness relies on the researcher's green run.
+- Repeat timing may underestimate first-time effort. Its use for budgeting requires a documented determination.
 
 ## 15. Stage 5 readiness
 
@@ -186,9 +179,10 @@ evidence or approvals are missing.
 3. Decide the G0 metadata-only question.
 4. Approve the 0.5.1-draft Attach correction.
 5. Review the Group 2 observation.
-6. Determine the Jellyfin nonempty cell count `k` (Stage 6 dependency).
-7. Run reconciliation after the review is validated and preserved.
-8. Explicitly approve and freeze the protocol.
+6. Decide whether to approve the formula now and defer observed `k` to Stage 6.
+7. Resolve the version discrepancy and approve matching rules before comparison.
+8. Archive and fingerprint the validated review, reconcile and investigate discrepancies.
+9. Obtain any required supervisor determination and explicitly approve a proposed freeze and fingerprint.
 
 ## 17. Boundaries honoured
 

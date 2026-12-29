@@ -80,3 +80,9 @@ EfCore 30 + StartupSeeding 2); Python `Ran 224 tests, OK` with 0 skipped (the
 dotnet end-to-end test ran); `verify_protocol` valid with the unchanged
 fingerprint. No test result is claimed as executed unless it was actually run
 in the session/machine recorded.
+
+## Stage 5 Windows verification on 29 December 2026
+
+Run `analysis\.venv\Scripts\python.exe -m unittest discover -s analysis/tests` from the project root. The Windows run passed 291 tests with zero failures and zero skips. Ten tests were added to the 281-test baseline. Three in `test_windows_review.py` launch Windows PowerShell 5.1 with temporary packages, a disposable Git checkout, a fixture-specific pin in a copied script and a stub editor command. They exercise native argument passing, prompts, pause and recovery, resets, skips, multiple annotations, a negative file, read-only validation, workload, reconciliation gates, preservation and report generation. A real Guided invocation reached the first prompt with a clean pinned source. Actual editor opening awaits confirmation.
+
+`dotnet build -c Release` completed with 12 NU1900 warnings about an unavailable vulnerability feed and zero errors. `dotnet test -c Release` aborted at the VSTest connection timeout before reporting results. A local untracked harness invoked `Xunit.Runners.AssemblyRunner.WithoutAppDomain` on the two Release assemblies. Core passed 19 and Extractor passed 44, with no failures or skips. These are xUnit results. Standard VSTest transport remains unverified in this sandbox.

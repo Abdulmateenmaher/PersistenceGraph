@@ -19,7 +19,7 @@ approval before the protocol can be frozen.
   `Ignore(c => c.ScratchNote)` metadata-only expression (1 unresolved `externalTarget`
   invoke + 1 resolved `propget`). See `docs/synthetic-extraction-audit.md`.
 - The current extractor records metadata-only expressions as structural references; the
-  current approved definition **includes** them in `G0`.
+  implementation includes them in `G0`. Confirm the intended scope with the researcher.
 
 **Options.**
 - **A. Keep the current definition** (metadata-only expressions stay in `G0`).
@@ -118,8 +118,7 @@ minutes) are computable immediately; the final cap remains pending `k`.
 - `protocol/protocol-freeze-checklist.md` lists the required verification steps.
 - The protocol fingerprint is `72df430c…` and validates.
 
-**Recommendation.** The researcher must explicitly approve and freeze the protocol after
-D1–D4 are resolved. **No automatic approval or freeze** is performed by any tool.
+**Recommendation.** The researcher must resolve D1 through D4, D6 and D7 and complete the freeze checklist before explicitly approving the protocol. **No automatic approval or freeze** is performed by any tool.
 
 **Consequences.** Freezing is a researcher action; Stage 6 begins only after it.
 
@@ -158,9 +157,22 @@ referenced (operation `File` normalized to a selected relative path via a traili
 match), (2) the operation category agrees, and (3) source lines are within a tolerance
 (default 3 lines). See `analysis/persistence_graph/reconciliation.py`.
 
-**Recommendation.** The researcher reviews and explicitly approves (or revises) the
-matching rule. Derived metrics (precision/recall/F1/agreement) are **withheld** until
-approval; raw matched/unmatched counts are always reported. Unmatched cases are reported
-for investigation and are never auto-adjudicated.
+**Implementation audit.** Previously, greedy matching could consume an exact candidate on an earlier nearby row, match without line evidence and settle ties by input order. The corrected comparator reserves exact pairs across the file, rejects duplicate automated IDs, leaves missing lines unmatched and stops on competing candidates. The CLI requires explicit approval before comparing. An archive inside the output directory previously caused the report writer to reject its own output. The archive now sits beside the reports.
 
-**Status.** `PENDING_RESEARCHER`.
+**Recommendation.** Use a zero-line tolerance for the primary comparison. Investigate unmatched rows within three lines only when source inspection can establish that both references concern the same multiline statement. Preserve all original records and document any adjudication separately. The configurable three-line comparison is an alternative that may pair unrelated adjacent calls. It cannot infer statement identity.
+
+**Status.** PENDING_RESEARCHER.
+
+## Decision register for 29 December 2026
+
+The following recommendations are unsigned. The exact accepted v3 proposal named by AGENTS.md was unavailable in the thesis directory. The evidence comes from the local protocol, implementation, test fixtures and recorded runs.
+
+| Decision | Evidence | Recommendation | Alternative | Research consequence | Approval |
+|---|---|---|---|---|---|
+| D1 Static references | Comparing caller, target, file, member and kind across two synthetic runs found two property setters and one configuration getter. | Retain metadata in G0 and describe it as static coupling. | Exclude configuration expressions by a documented rule. | Exclusion changes the structural baseline and requires renewed verification. | Researcher |
+| D2 Attach | Both method names are absent from WriteAMethods and protocol explicit writes. The AttachOnly fixture passed. | Accept the correction. | Defer for proposal verification. | Neither API alone establishes a write. | Researcher |
+| D3 Sample | The inventory flags reproduce 32, 1 and 793 eligible files. Ordinal selection gives 4, 1 and 4. | Keep nine without backfill. | Audit eligibility again if contrary evidence appears. | Group 2 has only one observation. | Researcher |
+| D4 Budget | Table C9 provides 900 minutes and limits of 15 per cell and 60 total. | Approve the rule now and observe k during authorized Stage 6 extraction. | Defer approval. | The observed cap remains pending. | Researcher |
+| D5 Freeze | Forms are blank and approval is false. | Retain the draft until all gates are documented. | Obtain an additional independent review if required. | Stage 6 remains blocked. | Researcher and any required supervisor approval |
+| D6 Version | The seven-JSON hash identifies 0.5.0-draft metadata with the 0.5.1-draft correction. | Keep the hash and document both labels. | Authorize a version bump and record a successor hash. | Preserve earlier hashes and their run associations. | Researcher |
+| D7 Matching | Exact matches, competing candidates, duplicate IDs and absent lines have regression coverage. | Match unique file, category and line exactly. Investigate nearby multiline cases manually. | Approve a three-line tolerance for unique pairs. | Wider tolerance can increase incidental matches. | Researcher before comparison |
