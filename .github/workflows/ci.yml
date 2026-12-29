@@ -47,7 +47,14 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          python -m unittest discover -s analysis/tests 2>&1 | tee unittest-output.txt
+          python -m unittest discover -s analysis/tests 2>&1 | tee unittest-output.txt || {
+            MSG=$(grep -E "^(FAIL|ERROR):" unittest-output.txt | head -5; echo ---; tail -n 80 unittest-output.txt)
+            MSG=${MSG//%/\%25}
+            MSG=${MSG//$'\r'/%0D}
+            MSG=${MSG//$'\n'/%0A}
+            echo "::error title=unittest failure tail::$MSG"
+            exit 1
+          }
       - name: Upload test output on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -55,28 +62,6 @@ jobs:
           name: unittest-${{ matrix.os }}-py${{ matrix.python-version }}
           path: unittest-output.txt
           if-no-files-found: ignore
-      - name: Expose failure tail as job output
-        if: failure()
-        id: expose
-        shell: bash
-        run: |
-          {
-            echo '## unittest failures (tail)'
-            grep -E "^(FAIL|ERROR):" unittest-output.txt || true
-            echo '```'
-            tail -n 120 unittest-output.txt
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          python3 - << 'PYEOF'
-          from pathlib import Path
-          p = Path("unittest-output.txt")
-          text = p.read_text(errors="replace") if p.exists() else "unittest-output.txt missing"
-          lines = [l for l in text.splitlines() if l.startswith(("FAIL:", "ERROR:"))]
-          tail = "\n".join(text.splitlines()[-80:])
-          msg = "\n".join(lines + ["---"] + tail) if lines else tail
-          esc = msg.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-          print(f"::error title=unittest failure tail::{esc}")
-          PYEOF
 
   dotnet:
     name: .NET Release build and tests (Windows)
@@ -116,6 +101,10 @@ jobs:
           "temp=$env:RUNNER_TEMP" | Tee-Object -FilePath $log -Append
           $py = (Get-Command python).Source
           $entry = (Resolve-Path .\scripts\Complete-Stage7.ps1).Path
+          & $py -c "import igraph, sys; print('igraph=' + igraph.__version__); print('exe=' + sys.executable)" 2>&1 | Tee-Object -FilePath $log -Append
+          $env:PYTHONPATH = (Resolve-Path .).Path
+          & $py -m analysis.stage7 preflight 2>&1 | Tee-Object -FilePath $log -Append
+          "preflight-exit=$LASTEXITCODE" | Tee-Object -FilePath $log -Append
           $root = Join-Path $env:RUNNER_TEMP "pg7-ps51"
           foreach ($mode in @("Preflight","Plan","SyntheticTest","Validate","Replay","Readiness")) {
             $params = @("-Mode",$mode,"-PythonExecutable",$py)
@@ -127,8 +116,13 @@ jobs:
       - name: All six Stage 7 modes under PowerShell 7
         shell: pwsh
         run: |
+          $log = Join-Path $env:RUNNER_TEMP "stage7-powershell.log"
           $py = (Get-Command python).Source
           $entry = (Resolve-Path .\scripts\Complete-Stage7.ps1).Path
+          & $py -c "import igraph, sys; print('igraph=' + igraph.__version__); print('exe=' + sys.executable)" 2>&1 | Tee-Object -FilePath $log -Append
+          $env:PYTHONPATH = (Resolve-Path .).Path
+          & $py -m analysis.stage7 preflight 2>&1 | Tee-Object -FilePath $log -Append
+          "preflight-exit=$LASTEXITCODE" | Tee-Object -FilePath $log -Append
           $root = Join-Path $env:RUNNER_TEMP "pg7-ps7"
           foreach ($mode in @("Preflight","Plan","SyntheticTest","Validate","Replay","Readiness")) {
             $params = @("-Mode",$mode,"-PythonExecutable",$py)
