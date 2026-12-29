@@ -33,7 +33,19 @@ A persistence-aware weighted graph framework for identifying microservice bounda
   `docs/stage6-local-verification.md`. **Not yet**: formal 140-attempt runs and real
   Todo/Jellyfin analysis. Protocol is `DRAFT — RESEARCHER REVIEW REQUIRED` and is not frozen.
 
+- **Stage 7 engineering** covers extraction and writer accuracy, weighted site totals, fixed partitions, robustness, independent label checks, size controls and matched summaries. Read the [metrics guide](docs/stage7-metrics.md).
+
 ## Current engineering checkpoint
+
+Stage 7 passed 538 tests on Windows. The six modes and fresh-process replay use a built-in fictional case. Human review is **DEFERRED** and formal execution is **BLOCKED_BY_PROTOCOL**. See the [Stage 7 handover](STAGE7_HANDOVER.md), [engineering report](docs/stage7-engineering-report.md) and [complete Windows commands](docs/stage7-local-verification.md).
+
+```powershell
+$dest = Join-Path $env:TEMP ("pg7-" + [guid]::NewGuid().ToString("N"))
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Complete-Stage7.ps1 -Mode SyntheticTest -OutputDir "$destirst"
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Complete-Stage7.ps1 -Mode Replay -InputDir "$destirst" -OutputDir "$destgain"
+```
+
+### Earlier Stage 6 checkpoint
 
 The integrated Windows branch passed 64 C# and 429 Python tests. Stage 5 validation remains **DEFERRED**, D1–D7 remain pending and formal execution is **BLOCKED_BY_PROTOCOL**. See [handover](STAGE6_HANDOVER.md), [requirements and interfaces](docs/stage6-engineering-report.md) and [replay commands](docs/stage6-local-verification.md). Preserve both pilot evidence trees.
 

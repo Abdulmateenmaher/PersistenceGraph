@@ -178,7 +178,7 @@ Build A and B using the recorded revisions. Save predictions before manual annot
 
 ## Stage 7 — Metrics and validity controls
 
-**Next development target.** Reuse the verified Stage 6 graph comparisons, fixed G0 profiles, partition diagnostics, module agreement, size controls and paired summaries. Develop synthetic site and writer scoring, complete versus partial inventories, rescoring and robustness checks. Keep formal inputs inaccessible.
+**Synthetic implementation verified.** See the [requirements matrix](docs/stage7-engineering-report.md) and [remaining gates](docs/stage7-readiness.md). Stage 8 is blocked. Continue independent synthetic portability and stress tests only while human validation is deferred.
 
 Implement and test these calculations on synthetic inputs before opening formal results. Every rate must include its numerator and denominator. An undefined rate is unavailable with a reason.
 
@@ -195,12 +195,12 @@ Implement and test these calculations on synthetic inputs before opening formal 
 | Writer accuracy | Deduplicate class–entity pairs within review scope. Compute precision and recall without file weights. |
 | Exact writer recovery | Compare predicted and confirmed sets only for fully reviewed entities with a predicted or confirmed writer. Mark partial sets separately. |
 
-- [ ] Report connected, disconnected and all eligible writers by entity. A flag for isolated writers overlaps the disconnected group. Do not add it twice.
-- [ ] For Jellyfin independent site precision and recall, weight each sampled file's TP, FP and FN by N/n within its cell before computing ratios. Keep known files and Todo separate. Exclude indeterminate labels and report counts. Separate supported recall from overall coverage including unsupported positives.
-- [ ] Score each fixed partition against E, T and reviewed writers. Report entities entering and leaving eligibility and compare the common subset. Compare rebuilt E and T partitions against the same reviewed inventory.
-- [ ] For each primary partition, shuffle memberships 1,000 times using Fisher–Yates, keeping group sizes, calls, writer sets and module labels fixed. Use a separate generator with seed 1000000 + 10000a + 100g + s where a is 1 for Todo or 2 for Jellyfin, g is 0, 1 or 2 and s is the Leiden seed.
-- [ ] Recompute splits, crossings, external separation and mixing. Report observed, shuffled mean, observed minus mean, empirical 2.5th and 97.5th percentiles and sample SD divided by sqrt(1000). These are random allocation summaries. Do not interpret them as population confidence intervals.
-- [ ] Use sparse edges and contingency counts for large graphs. Verify optimized calculations against brute-force fixtures. Test empty denominators, collapsed groups, identical graphs, permutations preserving size, overlapping writers and cluster ID renaming.
+- [x] Report connected, disconnected and all eligible writers by entity. A flag for isolated writers overlaps the disconnected group. Do not add it twice.
+- [x] For Jellyfin independent site precision and recall, weight each sampled file's TP, FP and FN by N/n within its cell before computing ratios. Keep known files and Todo separate. Exclude indeterminate labels and report counts. Separate supported recall from overall coverage including unsupported positives.
+- [x] Score each fixed partition against E, T and reviewed writers. Report entities entering and leaving eligibility and compare the common subset. Compare rebuilt E and T partitions against the same reviewed inventory.
+- [x] For each primary partition, shuffle memberships 1,000 times using Fisher–Yates, keeping group sizes, calls, writer sets and module labels fixed. Use a separate generator with seed 1000000 + 10000a + 100g + s where a is 1 for Todo or 2 for Jellyfin, g is 0, 1 or 2 and s is the Leiden seed.
+- [x] Recompute splits, crossings, external separation and mixing. Report observed, shuffled mean, observed minus mean, empirical 2.5th and 97.5th percentiles and sample SD divided by sqrt(1000). These are random allocation summaries. Do not interpret them as population confidence intervals.
+- [x] Use sparse edges and contingency counts for large graphs. Verify optimized calculations against brute-force fixtures. Test empty denominators, collapsed groups, identical graphs, permutations preserving size, overlapping writers and cluster ID renaming.
 
 **Pass** — For a fixture with two eligible entities and one split, the rate is 1/2. A collapsed partition has zero splits and crossings with positive denominators and must be flagged. Empty denominators never become zeros.
 

@@ -55,6 +55,10 @@ Master's research framework: *"A Persistence-Aware Weighted Graph Framework for 
 - Never prefill manual review forms, fabricate human timings, or classify the selected human review files automatically.
 - Do not analyze CleanArchitecture Todo or Jellyfin during Stage 5.
 
+## Stage 7 checkpoint
+
+Read [STAGE7_HANDOVER.md](STAGE7_HANDOVER.md) and [Stage 7 readiness](docs/stage7-readiness.md) first. Synthetic metrics and replay are verified. Protect both pilot trees. The Stage 6 handover below is historical.
+
 ## Next Stage
 Stage 6 formal work requires completed review, approved freeze and explicit authorization. Planning and decision-independent synthetic engineering may proceed. See `docs/stage6-engineering-plan.md`.
 

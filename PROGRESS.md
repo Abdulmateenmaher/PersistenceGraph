@@ -2,7 +2,9 @@
 
 ## Current checkpoint | 29 December 2026
 
-**Stage 6 independent engineering verified on Windows.** The integrated D: feature branch includes `a888d2c` and the seven local C: commits through `1488ead`. See [handover](STAGE6_HANDOVER.md), [requirements trace](docs/stage6-engineering-report.md) and [verification](docs/stage6-local-verification.md). Earlier sync warnings and test counts below are historical.
+**Stage 7 engineering verified on Windows.** The current [handover](STAGE7_HANDOVER.md) links the [traceability matrix](docs/stage7-engineering-report.md) and [reproduction steps](docs/stage7-local-verification.md). The synthetic suite passed 64 C# and 474 Python tests. The empirical gate remains closed.
+
+**Earlier Stage 6 integration.** The integrated D: feature branch includes `a888d2c` and the seven local C: commits through `1488ead`. See [handover](STAGE6_HANDOVER.md), [requirements trace](docs/stage6-engineering-report.md) and [verification](docs/stage6-local-verification.md). Earlier sync warnings and test counts below are historical.
 
 **Stage 5 engineering preserved. Human validation DEFERRED. D1 through D7 PENDING. Protocol DRAFT.** This checkpoint supersedes earlier acceptance for all seven decisions. Historical records remain available. No formal evaluation or protocol freeze is authorized.
 
@@ -855,3 +857,4 @@ Formal work remains blocked. No new human labels, timing, reconciliation, sampli
 - [x] Site audit, design weights, agreement and writer recovery. Fixtures A–C and degeneracy checks passed (19 tests).
 - [x] Fixed partitions, matched rebuilds, seed and weight checks, omissions and size controls. Eleven further tests passed including fixtures D and E.
 - [x] Integrated Stage 6 projections, synthetic-only CLI, PowerShell modes, reports and fresh-process replay. Both Windows hosts passed, including refusal paths.
+- [x] Full Release checks passed, 538 tests and 19 byte-identical Stage 7 artifacts. All four protected trees matched the pre-edit baseline. No formal or pilot execution.
