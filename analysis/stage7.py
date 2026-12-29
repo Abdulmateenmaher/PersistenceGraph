@@ -85,7 +85,7 @@ def isolated(path):
         "stage6",
     }
     for p in (target, *target.parents):
-        if p.is_symlink() or p.is_junction() or p.name.rstrip(" .").casefold() in reserved:
+        if p.is_symlink() or getattr(p, "is_junction", lambda: False)() or p.name.rstrip(" .").casefold() in reserved:
             raise ValueError("protected location or linked path")
     target = target.resolve()
     if target.is_relative_to(ROOT) or any(p.rstrip(" .").casefold() in reserved for p in target.parts):
@@ -122,7 +122,7 @@ def validate(root, meta):
         for p in folder.iterdir():
             if (
                 p.is_symlink()
-                or p.is_junction()
+                or getattr(p, "is_junction", lambda: False)()
                 or (p.name != "inputs" and (not p.is_file() or p.stat().st_nlink != 1))
             ):
                 raise ValueError("unexpected evidence alias")
