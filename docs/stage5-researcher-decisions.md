@@ -1,6 +1,6 @@
 # Stage 5 Researcher Decisions
 
-This document lists every remaining **researcher-only** decision, with the supporting
+This document records each **researcher-only** decision, with the supporting
 evidence, a recommendation, and the consequences of each choice. These decisions are
 **not** made automatically by any tool or agent. Each requires explicit researcher
 approval before the protocol can be frozen.
@@ -34,7 +34,7 @@ that would require a protocol-change-log entry and a new fingerprint. The choice
 - Option A: no protocol change; fingerprint `72df430c…` unchanged.
 - Option B: a methodological change; requires a new fingerprint and updated docs/tests.
 
-**Status.** `PENDING_RESEARCHER`.
+**Researcher decision, 29 December 2026.** Retain metadata references as static coupling in G0.
 
 ---
 
@@ -59,7 +59,7 @@ tests and documentation with the approved proposal.
 **Consequences.** No extractor semantics change; only the machine-readable protocol
 signature and documentation are aligned.
 
-**Status.** `PENDING_RESEARCHER` (approval of the 0.5.1-draft change).
+**Researcher decision, 29 December 2026.** Accept the Attach and AttachRange correction.
 
 ---
 
@@ -81,7 +81,7 @@ distribution to obtain twelve files.
 
 **Consequences.** No methodology change; the shortfall is recorded explicitly.
 
-**Status.** `PENDING_RESEARCHER`.
+**Researcher decision, 29 December 2026.** Keep the nine-file sample without backfill.
 
 ---
 
@@ -104,13 +104,13 @@ and record the **observed value** later, subject to researcher approval. Do not 
 **Consequences.** The k-independent timing statistics (median, count, min/max, total
 minutes) are computable immediately; the final cap remains pending `k`.
 
-**Status.** `PENDING_RESEARCHER` (Stage 6 dependency).
+**Researcher decision, 29 December 2026.** Retain the budget rule. Defer observed k to authorized Stage 6 work.
 
 ---
 
 ## D5. Protocol approval and freeze
 
-**Question.** Approve the protocol and freeze it before Stage 6.
+**Question.** Should the draft remain in effect pending completion of validation?
 
 **Evidence.**
 - `protocol/research-protocol.json` status is `DRAFT — RESEARCHER REVIEW REQUIRED`;
@@ -122,7 +122,7 @@ minutes) are computable immediately; the final cap remains pending `k`.
 
 **Consequences.** Freezing is a researcher action; Stage 6 begins only after it.
 
-**Status.** `PENDING_RESEARCHER`.
+**Researcher decision, 29 December 2026.** Retain draft status. Protocol freeze and Stage 6 remain unauthorized.
 
 ---
 
@@ -142,7 +142,7 @@ preserve reproducibility, this session did **not** modify the protocol JSON. The
 researcher may either (a) accept the fingerprint as the identity and leave the string, or
 (b) bump the string and regenerate/re-record the fingerprint everywhere.
 
-**Status.** `PENDING_RESEARCHER` (documentation decision; no code impact).
+**Researcher decision, 29 December 2026.** Preserve the original JSON and its fingerprint. Document the two labels separately.
 
 ---
 
@@ -161,11 +161,11 @@ match), (2) the operation category agrees, and (3) source lines are within a tol
 
 **Recommendation.** Use a zero-line tolerance for the primary comparison. Investigate unmatched rows within three lines only when source inspection can establish that both references concern the same multiline statement. Preserve all original records and document any adjudication separately. The configurable three-line comparison is an alternative that may pair unrelated adjacent calls. It cannot infer statement identity.
 
-**Status.** PENDING_RESEARCHER.
+**Researcher decision, 29 December 2026.** Use exact one-to-one file, category and line matching. Review multiline candidates within three lines manually.
 
 ## Decision register for 29 December 2026
 
-The following recommendations are unsigned. The exact accepted v3 proposal named by AGENTS.md was unavailable in the thesis directory. The evidence comes from the local protocol, implementation, test fixtures and recorded runs.
+The researcher accepted the recommended options on 29 December 2026. D5 retains the draft pending validation. This record conveys no supervisor approval or authorization to freeze. The exact accepted v3 proposal named by AGENTS.md was unavailable in the thesis directory. The evidence comes from the local protocol, implementation, test fixtures and recorded runs.
 
 | Decision | Evidence | Recommendation | Alternative | Research consequence | Approval |
 |---|---|---|---|---|---|

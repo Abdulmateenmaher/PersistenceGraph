@@ -798,3 +798,7 @@ Stage 6 is not started by this change.
 The PowerShell timer now normalizes action names. Guided archives a finished state before switching files, protects saved timings and pauses for confirmation. Runtime tests exercise the workflow with disposable forms. Readiness handles the production manifest, invariant list, ledger and diagnostic hashes. Reconciliation requires explicit approval before comparison and preserves a separate archive.
 
 Release build succeeded with 12 NU1900 warnings. VSTest timed out connecting to its hosts. Direct xUnit passed 63 and Python passed 291, with no skips. Preflight passed on the clean pinned checkout and original run `20261228_122615`. The review copy has nine selected IDs, zero recorded decisions and nine missing durations. The first Guided prompt was reached with timing off. The protocol remains draft at fingerprint `72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8`. No Stage 6 work began. See the final report and D1 through D7 decision register.
+
+## 29 December 2026 | Researcher decision record
+
+The researcher accepted D1 through D7 as documented. Exact-line reconciliation is authorized only after validated human review and archival. A three-line window is for manual investigation only. Preserve draft status, the historical version labels and the fingerprint. Neither a freeze nor Stage 6 was authorized.

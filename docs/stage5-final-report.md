@@ -119,7 +119,7 @@ redistributed to force these variants to run.
 Strict precedence `Group 1 > Group 2 > Group 3`, stable ordinal path order, up to four
 files per group, maximum twelve, no duplicates, no cross-group backfill, no randomness.
 For the pilot of record: 826 eligible files; available 32/1/793; selected 4/1/4 = **9
-files**. The stored classification flags and the first four ordinal paths per group reproduce these counts and all nine selected identities. D3 awaits researcher confirmation.
+files**. The stored classification flags and the first four ordinal paths per group reproduce these counts and all nine selected identities. The researcher accepted this distribution under D3.
 
 ## 9. Human review status
 
@@ -132,7 +132,7 @@ classification of the source files.
 
 ## 10. Workload status
 
-At the readiness checkpoint, zero of nine files had a recorded decision or timing. The forms have nine missing durations, zero nonzero observations and zero measured zeros. Positive and negative totals, operation counts, total active minutes, minimum, maximum, mean and nonzero median `m` are unobserved. Reconciliation and accuracy metrics remain unavailable pending valid annotations, preservation and D7 approval.
+At the readiness checkpoint, zero of nine files had a recorded decision or timing. The forms have nine missing durations, zero nonzero observations and zero measured zeros. Positive and negative totals, operation counts, total active minutes, minimum, maximum, mean and nonzero median `m` are unobserved. Reconciliation and accuracy metrics remain unavailable pending valid annotations, preservation and comparison under the approved D7 rule.
 
 Table C9 specifies `min(15, floor(900 / (k * m)))` per nonempty cell and at most 60 files in total. The median excludes measured zeros. The observed number of nonempty cells depends on Stage 6. Even hypothetical numerical caps require measured `m`.
 
@@ -150,10 +150,10 @@ The researcher previously read all nine selected source files and previously vie
 AI-assisted file-specific observations. This is disclosed in the disclosure template
 (`docs/stage5-review-disclosure-template.md`) and must accompany the recorded review.
 
-## 13. Unresolved methodological questions
+## 13. Methodological scope
 
-- Whether metadata-only EF Core configuration expressions (e.g. `Ignore(c => c.ScratchNote)`)
-  belong in `G0` (see `docs/synthetic-extraction-audit.md`).
+- Metadata-only EF Core configuration expressions (e.g. `Ignore(c => c.ScratchNote)`)
+  count as static references in `G0` under D1 (see `docs/synthetic-extraction-audit.md`).
 - Indirect saves through abstractions that raise unresolved methodological questions are
   documented and preserved for researcher adjudication; extractor semantics were not
   silently changed.
@@ -172,17 +172,11 @@ Engineering readiness is complete; human-validation and protocol readiness remai
 researcher actions. Stage 5 is **not** reported as fully complete while required research
 evidence or approvals are missing.
 
-## 16. Remaining human responsibilities
+## 16. Researcher decisions and remaining validation
 
-1. Complete the timed manual review of the 9 selected files (guided workflow).
-2. Record the AI-assistance / repeat-review disclosure.
-3. Decide the G0 metadata-only question.
-4. Approve the 0.5.1-draft Attach correction.
-5. Review the Group 2 observation.
-6. Decide whether to approve the formula now and defer observed `k` to Stage 6.
-7. Resolve the version discrepancy and approve matching rules before comparison.
-8. Archive and fingerprint the validated review, reconcile and investigate discrepancies.
-9. Obtain any required supervisor determination and explicitly approve a proposed freeze and fingerprint.
+The researcher accepted the D1 through D7 recommendations on 29 December 2026. This retains static metadata references, the Attach correction and the nine-file selection. The budget rule remains in place with observed k deferred. The draft and existing fingerprint remain unchanged. Reconciliation uses exact one-to-one matches by file, category and line, with nearby multiline cases examined manually. The detailed record appears in `stage5-researcher-decisions.md`.
+
+The outstanding steps are to complete and validate the timed repeat review, confirm the disclosure and any workload restrictions, preserve the original records, calculate workload, reconcile and investigate discrepancies. Record any required supervisor determination before submitting a separate freeze proposal. Stage 6 remains unauthorized.
 
 ## 17. Boundaries honoured
 
