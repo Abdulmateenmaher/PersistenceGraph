@@ -3,8 +3,8 @@
 Reconciles completed human annotations against automated extraction evidence.
 The completed review must first validate in ``Completed`` mode; the original
 human annotations are archived (with SHA-256 fingerprints) before any comparison,
-and are never modified. Derived metrics are withheld unless the researcher
-explicitly approves the matching rules via ``--approve-matching-rules``.
+and are never modified. Comparison requires the researcher to
+explicitly approve the matching rules via ``--approve-matching-rules``.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def main(argv: list[str] | None = None) -> int:
         "--archive-dir",
         type=Path,
         default=None,
-        help="Directory for the preserved copy of the completed review (default: <output-dir>/review-archive).",
+        help="Directory for the preserved copy of the completed review (default: sibling <output-dir>-review-archive).",
     )
     parser.add_argument("--line-tolerance", type=int, default=DEFAULT_LINE_TOLERANCE)
     parser.add_argument(
@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    archive_dir = args.archive_dir or (args.output_dir / "review-archive")
+    archive_dir = args.archive_dir or args.output_dir.with_name(args.output_dir.name + "-review-archive")
 
     try:
         # Gate: only reconcile a genuinely completed, validated review.
@@ -60,6 +60,14 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 2
 
+        if not args.approve_matching_rules:
+            raise ValueError("Explicit researcher approval of matching rules is required before comparison.")
+        if args.line_tolerance < 0:
+            raise ValueError("Line tolerance cannot be negative.")
+        if args.output_dir.exists() and any(args.output_dir.iterdir()):
+            raise FileExistsError(f"Output directory is not empty: {args.output_dir}")
+        if args.output_dir.resolve() in (archive_dir.resolve(), *archive_dir.resolve().parents):
+            raise ValueError("Use an archive outside the report directory.")
         result = reconcile(
             args.manual_review_dir,
             args.extraction_dir,

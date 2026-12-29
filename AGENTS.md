@@ -19,8 +19,7 @@ Master's research framework: *"A Persistence-Aware Weighted Graph Framework for 
   **review timer** (`pilot_timer.py` + `scripts/Start-PilotReviewTimer.ps1`), **guided one-command
   review workflow** (`scripts/Complete-Stage5.ps1`), **reconciliation** (`reconciliation.py` +
   `scripts/reconcile-pilot-review.ps1`) and the **Stage 5 readiness checker**
-  (`stage5_readiness.py`) are implemented. Local Windows pilot execution and the timed human
-  manual review remain **pending**.
+  (`stage5_readiness.py`) are implemented. The archived Windows pilot has been checked. Human validation is **DEFERRED** and D1 through D7 are **PENDING**. Preserve the paused timer and all evidence. Resume only on researcher request.
 - **Protocol Status**: `DRAFT — RESEARCHER REVIEW REQUIRED` (do not mark frozen/approved automatically).
   Fingerprint `72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8` (0.5.1-draft;
   `Attach`/`AttachRange` removed from `explicit_writes` per Table C6; previous Stage 5C value
@@ -57,13 +56,6 @@ Master's research framework: *"A Persistence-Aware Weighted Graph Framework for 
 - Do not analyze CleanArchitecture Todo or Jellyfin during Stage 5.
 
 ## Next Stage
-Stage 6 **engineering infrastructure** is implemented (formal-case configs, Jellyfin
-four-cell sampling, Todo census, blinded reviewer package, reference labels,
-graph comparison, connectivity/community diagnostics, size-preserving randomization,
-paired statistics, 140-attempt dry-run plan + DRAFT gate; `analysis/stage6.py`,
-`scripts/Complete-Stage6.ps1`). See `docs/stage6-engineering-report.md`. Formal
-Stage 6 **research execution** (acquiring Todo/Jellyfin, sampling, the 140 runs)
-begins only after researcher review and protocol freeze approval (D1–D7 pending);
-the gate blocks it with no bypass. Note: local commit `1488ead` reported by the
-previous session is absent from the connected repository — see the sync audit in
-`docs/stage6-engineering-report.md` §0 before merging any local commits.
+Stage 6 formal work requires completed review, approved freeze and explicit authorization. Planning and decision-independent synthetic engineering may proceed. See `docs/stage6-engineering-plan.md`.
+
+Use [STAGE6_HANDOVER.md](STAGE6_HANDOVER.md) for integrated engineering and verification. Keep both evidence trees unchanged.

@@ -50,7 +50,6 @@ if (-not $PythonExecutable) { $PythonExecutable = Join-Path $repoRoot "analysis\
 $Action = $Action.ToLowerInvariant()
 
 if (-not $StateFile) {
-if (-not $StateFile) {
     if (-not $ManualReviewDir) { throw "Provide -StateFile or -ManualReviewDir." }
     $StateFile = Join-Path $ManualReviewDir "pilot-timer-state.json"
 }
@@ -72,8 +71,14 @@ switch ($Action) {
             if (-not $FileId) { throw "Action Finish with -TimingCsv requires -FileId." }
             $argsList += @("--timing-csv", $TimingCsv, "--file-id", $FileId)
             if ($IdentifiedOperations) { $argsList += @("--identified-operations", $IdentifiedOperations) }
-            if ($NegativeFileIndicator) { $argsList += @("--negative-file-indicator", $NegativeFileIndicator) }
-            if ($ReviewerNotes) { $argsList += @("--reviewer-notes", $ReviewerNotes) }
+            if ($NegativeFileIndicator) { $argsList += @("--negative-file-indicator", $NegativeFileIndicator.ToLowerInvariant()) }
+            if ($ReviewerNotes) {
+                # Windows PowerShell builds one native command line and consumes unescaped quotes.
+                if (-not $PSNativeCommandArgumentPassing -or $PSNativeCommandArgumentPassing -eq "Legacy") {
+                    $ReviewerNotes = $ReviewerNotes -replace '(\\*)"', '$1$1\"'
+                }
+                $argsList += "--reviewer-notes=$ReviewerNotes"
+            }
         }
     }
 }

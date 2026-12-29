@@ -1,4 +1,17 @@
-# PROGRESS — PersistenceGraph stages 0 and 1
+# PersistenceGraph progress
+
+## Current checkpoint | 29 December 2026
+
+**Stage 5 engineering preserved. Human validation DEFERRED. D1 through D7 PENDING. Protocol DRAFT.** This checkpoint supersedes earlier acceptance for all seven decisions. Historical records remain available. No formal evaluation or protocol freeze is authorized.
+
+- Run `20261228_122615` retains its original selection. Two files have finished timings, the third file has a partial annotation and a paused timer, and six remain unstarted. Private observations and durations stay outside Git.
+- On a separate copy, the paused state resumed and paused again while retaining the same file, start time and accumulated active time. Compare hashes and follow the [recovery instructions](docs/stage5-local-completion-guide.md#deferred-checkpoint-recovery) only after explicit resumption. Use the current private working package, not an older baseline.
+- The remaining human annotations, completed validation, final disclosure, workload decision and reconciliation are deferred. No interim observation establishes a final workload estimate. D7 must be decided before comparison. Preserve prior AI exposure and repeat timing limitations.
+- The draft fingerprint remains `72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8`. The [decision register](docs/stage5-researcher-decisions.md) remains open. The [Stage 6 engineering plan](docs/stage6-engineering-plan.md) uses the accepted v3 final PDF located in Downloads. Only decision-independent synthetic engineering is in scope.
+
+The new reviewer index emits only display order and relative path from an already ordered sequence. All 297 Python tests passed on Windows, including synthetic integration tests. No formal data was used. The review timer remained paused throughout verification.
+
+## Historical record for stages 0 and 1
 
 Stage: 0 (reproducible setup) and 1 (extract direct dependencies), implemented 2026-12-26 in one coding session.
 Protocol: PersistenceGraph_Implementation_Plan.md, start-here first prompt, stages 0 and 1 only.
@@ -810,3 +823,16 @@ Stage 6 is not started by this change.
   see `docs/stage6-engineering-report.md` §0. Tests (sandbox): `Ran 377 tests OK
   (skipped=2)` (dotnet e2e + live pwsh unavailable); C#/PowerShell runtime verification
   pending on Windows — exact commands in `docs/stage6-local-verification.md`.
+## 29 December 2026 | Windows Stage 5 checkpoint
+
+The PowerShell timer now normalizes action names. Guided archives a finished state before switching files, protects saved timings and pauses for confirmation. Runtime tests exercise the workflow with disposable forms. Readiness handles the production manifest, invariant list, ledger and diagnostic hashes. Reconciliation requires explicit approval before comparison and preserves a separate archive.
+
+Release build succeeded with 12 NU1900 warnings. VSTest timed out connecting to its hosts. Direct xUnit passed 63 and Python passed 291, with no skips. Preflight passed on the clean pinned checkout and original run `20261228_122615`. The review copy has nine selected IDs, zero recorded decisions and nine missing durations. The first Guided prompt was reached with timing off. The protocol remains draft at fingerprint `72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8`. No Stage 6 work began. See the final report and D1 through D7 decision register.
+
+## 29 December 2026 | Historical decision record, superseded by deferral
+
+The researcher accepted D1 through D7 as documented. Exact-line reconciliation is authorized only after validated human review and archival. A three-line window is for manual investigation only. Preserve draft status, the historical version labels and the fingerprint. Neither a freeze nor Stage 6 was authorized.
+
+## Stage 6 integration audit
+
+Both local histories located. The Windows recovery safeguards and Stage 6 proposal plan are being integrated on a feature branch. D1–D7 remain pending. Stage 5 human validation stays deferred.

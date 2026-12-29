@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import statistics
 from pathlib import Path
 
 from .persistence_graph.workload import (
@@ -39,7 +40,15 @@ def main(argv: list[str] | None = None) -> int:
         budget_minutes=args.budget,
         nonempty_cells=args.cells,
     )
-    payload = json.dumps(result.to_dict(), indent=2) + "\n"
+    observed = [value for value in durations if value is not None]
+    summary = result.to_dict()
+    summary.update(
+        total_active_minutes=sum(observed) if observed else None,
+        minimum_active_minutes=min(observed, default=None),
+        maximum_active_minutes=max(observed, default=None),
+        mean_active_minutes=statistics.fmean(observed) if observed else None,
+    )
+    payload = json.dumps(summary, indent=2) + "\n"
     if args.output is not None:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(payload, encoding="utf-8")

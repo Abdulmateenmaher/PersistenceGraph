@@ -9,6 +9,7 @@ row into ``pilot-timing-form.csv`` (after a timestamped backup of that file).
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import sys
 from pathlib import Path
@@ -81,11 +82,28 @@ def main(argv: list[str] | None = None) -> int:
         elif args.action == "resume":
             _emit({"action": "resume", "state": resume_timer(args.state)})
         elif args.action == "finish":
-            timing = finish_timer(args.state)
-            payload: dict = {"action": "finish", "timing": timing}
-            if args.timing_csv is not None:
-                if not args.file_id:
-                    raise TimerError("--file-id is required when --timing-csv is given.")
+            payload: dict = {"action": "finish"}
+
+            def write_row(state: dict, timing: dict) -> None:
+                if not args.file_id or args.file_id != state["file_id"]:
+                    raise TimerError("--file-id must match the active timer.")
+                with args.timing_csv.open(encoding="utf-8-sig", newline="") as handle:
+                    reader = csv.DictReader(handle)
+                    required = {"file_id", "relative_path", "group", *timing,
+                                "identified_operations", "negative_file_indicator"}
+                    if not required.issubset(reader.fieldnames or []):
+                        raise TimerError("Missing timing columns.")
+                    rows = [r for r in reader if r["file_id"] == args.file_id]
+                if len(rows) != 1 or any(rows[0][k] != state[k] for k in ("relative_path", "group")):
+                    raise TimerError("Expected one timing row matching the active file, path and group.")
+                if rows[0]["finish_time"] or rows[0]["active_review_minutes"]:
+                    raise TimerError("Refusing to replace an existing timing.")
+                if args.identified_operations and not args.identified_operations.isdecimal():
+                    raise TimerError("Expected a non-negative operation count.")
+                flag = args.negative_file_indicator.lower()
+                if flag not in ("", "true", "false") or (flag and args.identified_operations
+                        and (flag == "true") != (int(args.identified_operations) == 0)):
+                    raise TimerError("Invalid or contradictory negative-file indicator.")
                 backup = backup_file(args.timing_csv)
                 values = {
                     "start_time": timing["start_time"],
@@ -96,13 +114,14 @@ def main(argv: list[str] | None = None) -> int:
                 if args.identified_operations:
                     values["identified_operations"] = args.identified_operations
                 if args.negative_file_indicator:
-                    values["negative_file_indicator"] = args.negative_file_indicator
+                    values["negative_file_indicator"] = flag
                 if args.reviewer_notes:
                     values["reviewer_notes"] = args.reviewer_notes
                 row = update_timing_row(args.timing_csv, args.file_id, values)
                 payload["timing_csv"] = str(args.timing_csv)
                 payload["backup"] = str(backup) if backup else None
                 payload["row"] = row
+            payload["timing"] = finish_timer(args.state, write_row=write_row if args.timing_csv else None)
             _emit(payload)
         elif args.action == "status":
             _emit({"action": "status", "state": get_status(args.state)})

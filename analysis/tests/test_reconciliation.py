@@ -102,6 +102,7 @@ class TestReconciliation(unittest.TestCase):
         result = reconcile(self.review, self.extraction, self.root / "recon", matching_rules_approved=False)
         metrics = result["metrics"]
         self.assertTrue(result["researcher_decision_required"])
+        self.assertIsNone(metrics["negative_file"]["agreement"])
         self.assertIsNone(metrics["precision"])
         self.assertIsNone(metrics["recall"])
         self.assertIsNone(metrics["f1"])
@@ -164,6 +165,28 @@ class TestReconciliation(unittest.TestCase):
         self.assertIsNone(m["recall"])
         self.assertIsNone(m["f1"])
         self.assertIsNone(m["operation_level_agreement"])
+
+    def test_exact_before_nearby_and_missing_lines_unmatched(self):
+        humans = [{"operation_family": "Read", "source_line": line} for line in ("9", "10", "")]
+        auto = [{"operation_id": "a", "category": "Read", "line": 10},
+                {"operation_id": "b", "category": "Read", "line": None}]
+        result = match_file_operations(humans, auto)
+        self.assertEqual([r["source_line"] for r in result.matched], ["10"])
+        self.assertEqual(len(result.human_unmatched), 2)
+        self.assertEqual(len(result.auto_unmatched), 1)
+
+    def test_competing_candidates_require_review_in_either_direction(self):
+        humans = [{"operation_family": "Read", "source_line": line} for line in ("9", "11")]
+        auto = [{"operation_id": str(line), "category": "Read", "line": line} for line in (10, 12)]
+        for h, a in [(humans, auto[:1]), (humans[1:], auto)]:
+            with self.assertRaisesRegex(ValueError, "Ambiguous"):
+                match_file_operations(h, a)
+
+    def test_duplicate_prediction_id_refused(self):
+        row = {"OperationId": "dup", "File": "src/ContextA.cs", "Category": "Read", "Line": 10}
+        _write_operations(self.extraction / "operations.jsonl", [row, row])
+        with self.assertRaisesRegex(ValueError, "duplicated"):
+            reconcile(self.review, self.extraction, self.root / "archive", matching_rules_approved=True)
 
     def test_match_within_line_tolerance(self) -> None:
         human = [{"operation_family": "Read", "source_line": "10"}]
