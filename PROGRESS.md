@@ -9,6 +9,8 @@
 - The remaining human annotations, completed validation, final disclosure, workload decision and reconciliation are deferred. No interim observation establishes a final workload estimate. D7 must be decided before comparison. Preserve prior AI exposure and repeat timing limitations.
 - The draft fingerprint remains `72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8`. The [decision register](docs/stage5-researcher-decisions.md) remains open. The [Stage 6 engineering plan](docs/stage6-engineering-plan.md) uses the accepted v3 final PDF located in Downloads. Only decision-independent synthetic engineering is in scope.
 
+The new reviewer index emits only display order and relative path from an already ordered sequence. All 297 Python tests passed on Windows, including synthetic integration tests. No formal data was used. The review timer remained paused throughout verification.
+
 ## Historical record for stages 0 and 1
 
 Stage: 0 (reproducible setup) and 1 (extract direct dependencies), implemented 2026-12-26 in one coding session.
