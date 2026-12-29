@@ -1,6 +1,6 @@
 # Stage 7 handover · 29 December 2026
 
-Stage 7 engineering is implemented, merged to `main` as PR #17 (`82b8eb9`), and independently re-verified on Linux. This session worked on branch `arena/47888f7f-persistencegraph` from `82b8eb9` and added one portability fix, one static PowerShell contract test and this handover; those commits are local until the researcher approves a push. The D: research checkout line (`feature/stage7-metrics-validity-controls` from the verified `e882873` integration) remains authoritative for the Windows machine. Do not pull `origin/main` over either local history.
+Stage 7 engineering is implemented, merged to `main` as PR #17 (`82b8eb9`), and independently re-verified on Linux. This session worked on branch `arena/47888f7f-persistencegraph` from `82b8eb9` and added one portability fix, one static PowerShell contract test and this handover; that work was merged to `main` as PR #18 (merge commit `ed8be79`). A later final-audit session (`arena/f70ce6d0-persistencegraph`) added CI workflows, synthetic benchmarks, failure-mode tests and the pre-experiment audit documents listed in [docs/pre-experiment-readiness.md](docs/pre-experiment-readiness.md). The D: research checkout line (`feature/stage7-metrics-validity-controls` from the verified `e882873` integration) remains authoritative for the Windows machine. Do not pull `origin/main` over either local history.
 
 ## Read first
 
