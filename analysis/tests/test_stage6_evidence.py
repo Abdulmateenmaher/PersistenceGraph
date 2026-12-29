@@ -13,6 +13,41 @@ from analysis.persistence_graph.stage6_cases import formal_execution_gate
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def _sdk10_present(listing: str) -> bool:
+    """True when `dotnet --list-sdks` output contains an SDK 10 entry."""
+    return any(line.startswith("10.") for line in listing.splitlines())
+
+
+def _dotnet10() -> str | None:
+    """Path to dotnet only when an SDK 10 is installed (projects target net10.0).
+
+    A presence-only check breaks on machines/CI images whose default SDK is
+    older: `dotnet run` then fails building net10.0 projects instead of
+    skipping the end-to-end tests. Version-aware gating keeps them skipped.
+    """
+    dotnet = shutil.which("dotnet")
+    if dotnet is None:
+        return None
+    try:
+        out = subprocess.run([dotnet, "--list-sdks"], capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return dotnet if _sdk10_present(out.stdout) else None
+
+
+class Sdk10GateTests(unittest.TestCase):
+    """The SDK-10 gate must recognise aged/CI-default SDK listings."""
+
+    def test_sdk10_recognised(self):
+        self.assertTrue(_sdk10_present("8.0.410 [/usr/share/dotnet/sdk]\n10.0.402 [/usr/share/dotnet/sdk]\n"))
+
+    def test_older_sdks_only_rejected(self):
+        self.assertFalse(_sdk10_present("8.0.410 [/usr/share/dotnet/sdk]\n9.0.100 [/usr/share/dotnet/sdk]\n"))
+
+    def test_empty_listing_rejected(self):
+        self.assertFalse(_sdk10_present(""))
+
+
 class FrameTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(prefix="stage6 synthetic ")
@@ -53,7 +88,7 @@ class FrameTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             record_replay(self.root, self.project, self.rev, out, run=subprocess.run)
 
-    @unittest.skipUnless(shutil.which("dotnet"), "requires .NET")
+    @unittest.skipUnless(_dotnet10(), "requires .NET SDK 10")
     def test_compiled_frame_and_replay(self):
         out = self.tmp / "replay"
         data = record_replay(self.root, self.project, self.rev, out, run=subprocess.run)
