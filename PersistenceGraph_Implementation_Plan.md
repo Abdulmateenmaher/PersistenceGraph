@@ -163,6 +163,8 @@ dotnet build "$project" -c Release --no-restore "$@"
 
 ## Stage 6 — Evaluation data and independent review
 
+**Engineering checkpoint, 29 December 2026.** The [traceability table](docs/stage6-engineering-report.md) records the tested infrastructure for these requirements. The following research actions are blocked until the [prerequisites](docs/stage6-readiness.md) are met. Retain Stage 5 deferral and the draft fingerprint.
+
 Build A and B using the recorded revisions. Save predictions before manual annotation. Keep all previously inspected files outside independent estimates. Do not tune against evaluation outcomes.
 
 1. **Todo census.** Review every eligible application request handler. Tables C3, C5 and C8 provide known examples. Check the three tracked updates and the weather handler negative. The preliminary TodoItem writer count is 2 under E and 4 under T. TodoList has 2 and 3. Report actual discrepancies rather than forcing agreement.
@@ -175,6 +177,8 @@ Build A and B using the recorded revisions. Save predictions before manual annot
 **Pass** — Record exposure history, labelled coverage, sample size, unknowns and source-level discrepancies. If an evaluation case loses eligibility, follow Section 4.3 before comparing outcomes. A single writer pattern supports illustration only.
 
 ## Stage 7 — Metrics and validity controls
+
+**Next development target.** Reuse the verified Stage 6 graph comparisons, fixed G0 profiles, partition diagnostics, module agreement, size controls and paired summaries. Develop synthetic site and writer scoring, complete versus partial inventories, rescoring and robustness checks. Keep formal inputs inaccessible.
 
 Implement and test these calculations on synthetic inputs before opening formal results. Every rate must include its numerator and denominator. An undefined rate is unavailable with a reason.
 

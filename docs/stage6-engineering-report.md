@@ -1,180 +1,55 @@
-# Stage 6 Engineering Report
+# Stage 6 engineering report
 
-*Engineering completion only. No formal research was executed, no Todo or
-Jellyfin system was acquired or analysed, the protocol remains
-`DRAFT — RESEARCHER REVIEW REQUIRED` (fingerprint unchanged), and the deferred
-Stage 5 human review was not touched.*
+**29 December 2026 · decision-independent engineering implemented and tested on synthetic inputs.** Formal research remains blocked. This report supersedes the pre-integration sandbox report. See [verification and commands](stage6-local-verification.md), [readiness](stage6-readiness.md), [engineering plan](stage6-engineering-plan.md) and [handover](../STAGE6_HANDOVER.md).
 
-## 0. Repository synchronisation audit (verified at session start)
+## Audit and scope
 
-- Connected repository HEAD: `6451f01` (merge of PR #14) on `main`; this work
-  is on the session branch `arena/39d460f7-persistencegraph` branched from it.
-- **Commit `1488ead` is absent** (`git cat-file -t 1488ead` → invalid object;
-  not in `git log --all` nor in the remote commit list). Its reported contents
-  were checked individually:
-  - Stage 6 engineering plan: **missing** (no `docs/*stage6*` on `main`).
-    Created fresh here as `docs/stage6-engineering-plan.md`.
-  - Isolated reviewer file-list generator (+ 4 tests): **missing**. The
-    Stage 5 pilot generator (`pilot_review.py`) exists and was reused as the
-    model; the formal blinded package is new (`reviewer_package.py`).
-  - Windows timer correction: the Stage 5 timer (`pilot_timer.py` +
-    `Start-PilotReviewTimer.ps1`, incl. the recorded case-sensitivity fixes)
-    **is present**; no separate post-`1488ead` timer file exists to import.
-- Nothing was reconstructed silently or overwritten: every Stage 6 file here
-  is new. **Researcher action:** if the seven local `1488ead` commits still
-  exist on the Windows clone, diff them against this branch before merging;
-  the plan/reviewer-generator overlap should be reconciled manually.
+D: started clean at `a888d2c` on `main` with Stage 6 modules but without the seven Windows commits. The C: checkout was at `1488ead`, seven commits ahead of its local tracking reference, with only `CODEX_HANDOVER.md` untracked. Both descend from `6451f01`. The connected D: branch `feature/stage6-complete-engineering` incorporates both histories via `97a7bbd`. No GitHub update, reset, rewrite or merge into either main occurred. The C: clone and its untracked handover remain in place. Do not reapply the old sync bundle.
 
-## 1. Implemented components (all new code is Python; C# unchanged)
+The accepted v3 proposal was checked against the plan's SHA-256 `683fdafae9ab109e3e673133debb3efaf220abbf23389c789686f99a3fbf93cd`. Sections 4.3–4.11 and Tables B1, C1–C11 govern the technical requirements. The researcher's deferral supersedes historical approval notes. Stage 6 prepares auditable inputs. Stage 7 owns scoring and sensitivity analyses. Stage 8 owns authorized execution. Existing later-stage helpers were verified only on synthetic data.
 
-New modules under `analysis/persistence_graph/`:
+## Requirements traceability
 
-- `stage6_cases.py` — formal-case configs (Table C4 commits `daf46a6d…`/
-  `17c3d43e…`, Appendix-C build projects, `OpenApiGenerateDocuments=false`),
-  commit verification on existing checkouts, project discovery, file-level
-  eligibility mirroring `protocol/source-exclusions.json`, stable file IDs,
-  compilation manifests from existing build logs, output-directory protection,
-  and the formal-execution gate (blocked while DRAFT/unapproved, no bypass).
-  Repository URLs are **not guessed** — the config field must be supplied by
-  the researcher at acquisition.
-- `formal_sampling.py` — Jellyfin four-cell frame (case-insensitive
-  `DbContext/DbSet/SaveChanges/EntityFrameworkCore`/mapped-set-name keyword
-  search × frozen-rule prediction), known-example exclusion, single
-  `random.Random(13013)` Fisher–Yates over ordinal paths in cell order
-  C1→C4, draw without replacement, inclusion probabilities `n/N`, observed
-  `k`, Table C9 cap via the existing `workload.calculate_workload` from an
-  explicitly supplied median (never invented), analyst manifest; Todo census
-  (all eligible handlers, known examples tagged separately).
-- `reviewer_package.py` — blinded package: opaque `REV-###` IDs in analyst
-  presentation order, blank annotation/timing forms (no group/cell/keyword/
-  prediction columns), generic instructions, optional source copies under
-  opaque IDs, reviewer-safe manifest; analyst mapping written only outside
-  the reviewer directory; token leakage scanner (copied sources excluded).
-- `reference_labels.py` — label import (CSV/JSON), duplicate/conflict/
-  unknown/ambiguous handling, coverage `labelled/|V|`, and the proposal's
-  separation/mixing pair rates with counts and unavailable denominators.
-- `graph_compare.py` — added/removed/changed edge counts, signed and absolute
-  differences, identical-graph and identical-P/Q detection, empty-layer and
-  unavailable-configuration reporting (mean/max undefined on an empty union,
-  per proposal), `G2−G1 = 0.25(Q−P)` identity deviation per rule.
-- `connectivity_report.py` — per-writer degree/strength/component/isolation,
-  all-entity rows with groups A–D, writer-pair G0 reachability, component
-  size distribution, indirect mediator/`ISender.Send` diagnostics that never
-  become edges; deterministic CSV/JSON writers.
-- `community_diagnostics.py` — size vector/distribution, largest size/share,
-  singleton count/share, collapsed flag, crossing **call-site** rate (site
-  counts, not edge counts), split rates overall and for subsets B/C/D, reader
-  separation rate; unavailable/failed attempts preserved with reasons.
-- `randomization.py` — size-preserving Fisher–Yates shuffles, seed formula
-  `1000000+10000a+100g+s`, observed/shuffle-mean/difference, type-7 2.5/97.5
-  percentiles, MCSE `sd/√n`, unavailable counts; default 1000 shuffles
-  (tests pass smaller explicit counts).
-- `paired_statistics.py` — per-case matched-seed contrasts (G1−G0, G2−G1,
-  G2−G0) with counts, median/mean/min/max, increase/tie/decrease, percentage
-  points for rates, membership-change fraction; case is the unit of
-  analysis; **no significance tests** (descriptive methodology).
-- `experiment_plan.py` — 140-attempt dry-run plan (2 cases × 7 configs × 10
-  seeds) with Table C11 run IDs (`A01-SG0-01` … `B10-EG2-01`), validation,
-  safe-resume over a ledger (first success wins), blank result fields.
-- `stage6_reporting.py` — environment/manifest builders (versions, source
-  commit, fingerprint, config/seeds, hashes, runtimes, availability),
-  blank C11 templates, JSON/Markdown bundles with synthetic banner.
-- `stage6_readiness.py` — readiness report separating engineering PASS/FAIL
-  from BLOCKED_BY_PROTOCOL / PENDING_RESEARCHER / DEFERRED /
-  PENDING_LOCAL_EXECUTION; `formal_execution_authorized` always false here.
+Paths under `analysis/persistence_graph` and `analysis/tests` omit extensions. Each row identifies a test or a separate prerequisite.
 
-Entry points: `python -m analysis.stage6` (`preflight`, `plan`,
-`synthetic-test`, `validate-labels`, `sample-jellyfin`, `reviewer-package`,
-`readiness`, `gate-check`) and `scripts/Complete-Stage6.ps1`
-(`Preflight/Plan/SyntheticTest/Validate/Readiness`, pure ASCII, argument-array
-quoting, `$LASTEXITCODE` checks, output-existence verification).
-
-### Reused without modification
-
-Stage 3 layers/normalization/configurations (`layers.py`), contrasts and
-identity (`differences.py`), invariants (`verify.py`), connectivity core
-(`connectivity.py`), canonical membership stats (`membership.py`), Leiden
-(`leiden.py`, igraph 0.11.9), Table C9 workload (`workload.py`), protocol
-validation/fingerprint (`protocol.py` — `protocol/*.json` untouched), Stage 5
-pilot sampling/timer/validation patterns. No C# file changed.
-
-## 2. Mathematical verification (hand-derived fixtures)
-
-- Graph identity: crafted inconsistent G1/G2/P/Q maps give deviation exactly
-  `0.5` on the constructed pair; consistent maps give `0` (`test_graph_compare`).
-- Contrast arithmetic: `{(0,1):.50,(0,2):.25}` vs `{(0,1):.25,(1,2):.25}` →
-  1 added, 1 removed, 1 changed, Σ|Δ|=0.75, mean=max=0.25.
-- Diagnostics fixture `[0,0,1,1]`, sites 3/2/1 → crossing `1/6`; split `1/3`;
-  reader separation `1/2`; collapsed/singleton/zero-denominator edges exact.
-- Separation/mixing fixture → separation `1.0` (1/1), mixing `0.5` (1/2);
-  missing categories `None`.
-- Randomization: `[0,0,1,1]` apart-indicator over the 6 size-2 assignments is
-  together 2 / apart 4; percentile fixture `[0,0,0,1]` → p97.5 `0.925`,
-  sd `0.5`, MCSE `0.25`; every shuffle preserves the size vector (asserted in
-  code and tests); seed formula `A,g2,s1 → 1010201`.
-- Sampling: stdlib `Random(13013).shuffle` reference reproduces every cell
-  order; proposal worked example `B=900,k=4,m=20 → cap 11` reproduced through
-  the existing workload calculator.
-- Statistics: matched-seed diff `−0.2` (−20 pp) with seed-2 correctly unmatched
-  (unavailable G1); membership change `4/6`.
-
-## 3. Synthetic end-to-end result (labelled demonstration, not research)
-
-4-class hand fixture (sites 5/5/1), Leiden seed 1 via igraph:
-G0/G1/G2 all split `0.0`, crossing `1/11 ≈ 0.0909`, largest share `0.5`,
-sizes `[2,2]`. Size control on G2 split (25 seeded shuffles, seed `1010201`):
-observed `0.0`, shuffle mean `0.56` — presented only to prove the pipeline
-runs; shuffled allocations of 2+2 with two writer pairs split often, which is
-the expected null behaviour. Reproduce:
-`python -m analysis.stage6 synthetic-test --output artifacts/stage6/synthetic`.
-
-## 4. Automated tests (actually executed in the authoring sandbox)
-
-- Baseline before changes: `Ran 281 tests OK (skipped=1)` (dotnet e2e).
-- After Stage 6: **`Ran 377 tests OK (skipped=2)`** — 96 new tests
-  (89 component/CLI + 7 PowerShell-static); skips are the dotnet end-to-end
-  test and the live-PowerShell parse test, both unavailable here.
-- `verify_protocol`: valid, fingerprint
-  `72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8` unchanged.
-- C# build/test: **not executed** (no SDK in sandbox) — pending Windows
-  verification (`docs/stage6-local-verification.md`). No C# was changed.
-
-## 5. Requirements traceability
-
-| Requirement | Implementation | Tests | Status | Evidence |
+| Requirement | Implementation | Test | Status | Evidence |
 |---|---|---|---|---|
-| Case config, commit verification, eligibility, compilation manifest | `stage6_cases.py` | `test_stage6_cases` (11) | IMPLEMENTED_AND_TESTED (sandbox); Windows git/build pending | Table C4 defaults; gate fingerprint equality |
-| Jellyfin 4-cell sampling,(Random 13013), Table C9 cap, known-example exclusion | `formal_sampling.py` + `workload.py` reuse | `test_formal_sampling` (13) | IMPLEMENTED_AND_TESTED | stdlib-shuffle reference; worked example cap 11 |
-| Todo census | `formal_sampling.build_todo_census` | in `test_formal_sampling` | IMPLEMENTED_AND_TESTED | ordinal handlers; known subset separate |
-| Blinded reviewer package, leakage prevention | `reviewer_package.py` | `test_reviewer_package` (6) | IMPLEMENTED_AND_TESTED | blank forms; scanner clean; planted leak detected |
-| Independent labels + separation/mixing | `reference_labels.py` | `test_reference_labels` (7) | IMPLEMENTED_AND_TESTED | hand pairs 1/1, 1/2; coverage 0.6 |
-| Graph comparison + identity | `graph_compare.py` on `differences.py` | `test_graph_compare` (7) | IMPLEMENTED_AND_TESTED | deviation 0.5 fixture; empty-union None |
-| Connectivity/writer diagnostics + indirect dispatch | `connectivity_report.py` on `connectivity.py` | `test_connectivity_report` (7) | IMPLEMENTED_AND_TESTED | groups A–D; degree unchanged by mediator diag |
-| Community diagnostics (crossing sites, splits, subsets, reader sep.) | `community_diagnostics.py` | `test_community_diagnostics` (8) | IMPLEMENTED_AND_TESTED | 1/6, 1/3, 1/2 hand rates |
-| Size-preserving randomization | `randomization.py` | `test_randomization` (8) | IMPLEMENTED_AND_TESTED | 2/6 vs 4/6 enumeration; percentiles |
-| Paired statistics (descriptive) | `paired_statistics.py` | `test_paired_statistics` (6) | IMPLEMENTED_AND_TESTED | −20 pp; 4/6 membership change; no p-values |
-| 140 dry-run plan, resume, DRAFT blocking | `experiment_plan.py` | `test_experiment_plan` (6+) | IMPLEMENTED_AND_TESTED | 140 rows `A01-SG0-01`…; gate raises |
-| Reporting/manifests/templates | `stage6_reporting.py` | `test_stage6_reporting` (part) | IMPLEMENTED_AND_TESTED | banner; blank C11; unavailable≠0 |
-| Readiness + CLI + PowerShell | `stage6_readiness.py`, `analysis/stage6.py`, `Complete-Stage6.ps1` | `test_stage6_reporting`, `test_powershell_stage6_script` (7) | IMPLEMENTED_PENDING_VERIFICATION (live pwsh) | static tests pass; runtime pending Windows |
-| Formal Todo/Jellyfin execution (140 runs) | — | gate tests | BLOCKED_BY_PROTOCOL | DRAFT + approval false; no bypass exists |
-| Decisions D1–D7 | — | readiness tests | PENDING_RESEARCHER | listed in readiness with no defaults applied |
-| Stage 5 human validation completion | Stage 5 workflow (unchanged) | — | DEFERRED | File 3 pause preserved; untouched |
+| Preserve pilot engineering and Windows recovery | Integrated safeguards, guided workflow and wrapper | test_windows_review, test_powershell_stage5_scripts | IMPLEMENTED_AND_TESTED | Disposable forms, real 5.1 and 7, no pilot writes |
+| C4 pinned cases, discovery and clean checkout | stage6_cases | test_stage6_cases, test_stage6_evidence | IMPLEMENTED_AND_TESTED | Mismatch, dirty tree, missing and malformed evidence |
+| Appendix C build, dependencies and scope | WorkspaceLoader, CompiledDocuments, stage6_evidence | StartupSeedingFixtureTests, test_stage6_evidence | IMPLEMENTED_AND_TESTED | Clean temporary Git project, two Release builds, 14 original exports plus separate JSON |
+| B1 class, site, operation and episode provenance | inputs, stage6_evidence.private_frame | test_stage6_evidence | IMPLEMENTED_AND_TESTED | Linked file, partial declarations, tracked changes, source hashes and supporting IDs |
+| C3/C5/C7/C8 example separation and Todo census | Application project filter, MediatR symbols, exposures, build_todo_census | test_stage6_evidence, test_formal_sampling | IMPLEMENTED_AND_TESTED | Overlapping exposure entries excluded once per path, known handlers tagged |
+| C9 independent four-cell frame | formal_sampling, workload | test_formal_sampling, test_stage6_evidence | IMPLEMENTED_AND_TESTED | Fisher–Yates replay, empty cells, no backfill, n/N and cap |
+| Opaque whole-file presentation | review_packet, reviewer_package, review_lock.prepare_selection | test_reviewer_package, test_review_lock | IMPLEMENTED_AND_TESTED | Verified source bytes, shuffled pooled paths, blank forms, planted disclosure detected |
+| B1 decisions and locking | review_lock | test_review_lock | IMPLEMENTED_AND_TESTED | Explicit negatives, multiple sites, unsupported/indeterminate evidence, second-review scope, resolution and tamper refusal |
+| Independent architecture | reference_labels | test_reference_labels, test_review_lock | IMPLEMENTED_AND_TESTED | Coverage 3/5, separation 1/1, mixing 1/2 in the hand fixture. Shared labels withheld. |
+| C1 layers and comparisons | layers, differences, verify, graph_compare | test_graph_compare, test_stage6_integration | IMPLEMENTED_AND_TESTED | 10/10 synthetic invariants, identity, zero mass and tolerance sensitivity |
+| Fixed G0 writer groups | connectivity, connectivity_report | test_connectivity_report, test_stage6_integration | IMPLEMENTED_AND_TESTED | Deterministic component IDs, overlapping D, no inferred dispatch edges |
+| Partition diagnostics | membership, community_diagnostics | test_community_diagnostics, test_stage6_integration | IMPLEMENTED_AND_TESTED | One crossing in six sites, one split in three entities. Missing counts unavailable. |
+| Section 4.9 size controls | randomization | test_randomization, test_stage6_integration | IMPLEMENTED_AND_TESTED | 1,000 allocations per synthetic primary partition, four rates, size checks, MCSE |
+| Paired summaries | paired_statistics | test_paired_statistics, test_stage6_integration | IMPLEMENTED_AND_TESTED | 4/6 changed pairs, unmatched seeds retained, mixed revisions rejected |
+| C11 planning and reporting | experiment_plan, stage6_reporting | test_experiment_plan, test_stage6_reporting, test_stage6_integration | IMPLEMENTED_AND_TESTED | 140 ordered dry-run rows, retry numbers, first successful attempt, hashes and runtimes |
+| Gates and safe modes | stage6_readiness, analysis/stage6.py, Complete-Stage6.ps1 | test_stage6_integration, test_powershell_stage6_script | IMPLEMENTED_AND_TESTED | Both shells, spaces, separate working directory, nonzero exits and overwrite refusal |
+| Stage 5 human validation, timings and reconciliation | Existing private package | Read-only before/after hashes | DEFERRED | Preserved, no new annotations or timing |
+| D1–D7, exposure acceptance, actual B, m and observed k | Decision register | Researcher review | PENDING_RESEARCHER | No scientific choices applied |
+| Formal extraction, sampling, review and 140 runs | No enabled runner | gate-check | BLOCKED_BY_PROTOCOL | No formal input acquired or processed |
+| Full site/writer scoring, rescore/rebuild and robustness analysis | Stage 7 roadmap | Future synthetic acceptance tests | NOT_IMPLEMENTED | Separate later-stage work |
 
-## 6. Safeguards verified
+## Interfaces and design choices
 
-Protocol JSON untouched (fingerprint identical); no formal execution path
-(`gate-check` exits 0 *because* execution is blocked); no invented median/`k`/
-labels (pending statuses tested); reviewer materials leak-scanned; overwrite
-protection on every writer; synthetic outputs banner-labelled; seeds never
-pooled across cases; no credentials/private artifacts added (synthetic
-fixtures only).
+1. `extract --documents <new-json>` requests Release compilation with OpenAPI document generation disabled. The sidecar lives outside the normal export directory. It records case, revision, root project, workspace failures, project-file membership, framework, source hash, declarations, handler flags and class exclusions. The default extractor retains its existing behavior. The optional build recorder retains SDK information, the Git revision, restore and two Release build transcripts, exit codes, properties, duration and dependency hashes. A log alone cannot certify a successful replay.
+2. `private_frame` joins the 14 exports, sidecar and tracked files at a clean revision. The stable class key is project plus qualified symbol. An entity is a concrete context plus mapped type. Rules E and T reconstruct the same reads. A contributes to both and B to T. Unsupported and unresolved rows stay visible. Previously exposed paths have who, when and reason. A handler may have multiple declaration files. The census retains handler class IDs in the file record and presents each file once. Mixed exclusion conflicts stop preparation. Verify the final scope against the authorized cases.
+3. `archive_inputs` stores separate create-only build and prediction snapshots. `prepare_selection` reads a verified snapshot. C1–C4 are hit/positive, hit/negative, outside/positive and outside/negative. Keywords are DbContext, DbSet, SaveChanges, EntityFrameworkCore and mapped set names, ignoring case. The positive flag is a supported read or write under either rule. One `random.Random(13013)` stream shuffles ordinal paths within each successive cell. For observed nonempty count k and accepted median m use `min(15, floor(B/(k*m)))`. Each draw takes `min(N,cap)` without replacement. Preserve ordered paths, sample, runtime, empty cells, inclusion probability n/N and forecast. No draw when inputs are missing, k is zero or the cap is below one. The planning example B=900, k=4, m=20 yields 11. These are illustrative inputs only.
+4. Review order uses a separately supplied presentation seed on the sorted pooled draw. The proposal does not prescribe that seed. Record it before presentation. Share only the review tree. The private mapping retains repository paths, cell, revision, presentation seed, hashes and every fifth ID. Files use `files/REV-001/source.cs` and equivalent opaque names. `validate_package` verifies the inventory, unchanged non-form bytes, CSV schemas, identities and timing consistency. Completed forms carry human evidence and original decisions. `lock_review` and `lock_resolution` create separate snapshots. Store returned lock digests independently. Changes are detectable, including changes to lock manifests. This is application-level write-once behavior, without hardware-enforced immutability.
+5. Reference CSV/JSON records use `class_id,module,source,reason,status,revision`. The lightweight validator also accepts unversioned previews. `lock_labels` requires revision, status, rationale and documented sources for assigned records. Ambiguous, conflicting, shared and undocumented records cannot contribute assigned pairs. `prepare_handoff` checks linked evidence, class population and omissions. It neither adjudicates nor computes accuracy. Reference data is outside graph construction, tuning and Leiden.
+6. The graph model uses distinct sets W ⊆ A and Jaccard similarity with empty-union value zero. S, P and Q normalize independently over unordered pairs. G0=S, G1=0.5S+0.5P, G2=0.5S+0.25P+0.25Q, G3=0.75S+0.125P+0.125Q and G4=0.25S+0.375P+0.375Q. A required zero-total layer makes a configuration unavailable. No weight is reassigned. `G2−G1=0.25(Q−P)`. Count changed pairs over the union at 1e-12 and repeat at 1e-13 and 1e-11. `changed_edges` counts modified common edges and `changed_pairs` includes additions and removals above tolerance. Unrounded signed and absolute differences are retained.
+7. The G0 component ID is its lowest class identifier. B and C partition eligible multi-writer group A. D overlaps C. Writer separation uses eligible entities once each. Crossing cost uses resolved structural sites. Co-membership change uses unordered class pairs. Singleton share uses communities. An empty denominator yields null. Size controls use `1000000 + 10000a + 100g + s` for a=1/2, g=0/1/2 and matched seed s. Means, observed differences, interpolated 2.5th/97.5th percentiles and sample SD divided by √1000 are descriptive. The existing linear percentile interpolation is an implementation convention to confirm before use. No significance tests or pooled application inferences.
+8. The experiment plan reuses G0 once per case and seed, plus T-G1 through T-G4 and E-G1/E-G2. `resume_plan` returns the original open slots separately from numbered `next_attempts`. A ledger with unknown IDs is flagged inconsistent. Retain earlier attempts and reject mixed revisions or protocol identities. Formal execution is unavailable even if a local JSON approval field changes.
 
-## 7. Limitations / pending
+## Limits and next work
 
-- Live PowerShell 5.1/7 execution and `dotnet build/test` — Windows machine
-  (exact commands in `docs/stage6-local-verification.md`).
-- Repository URLs for Todo/Jellyfin must be recorded by the researcher in the
-  case config at acquisition (proposal extract carries none).
-- `1488ead` local commits, if they still exist, need a manual diff (see §0).
-- Formal sampling needs the acquired Jellyfin frame (observed `k`) and the
-  genuine pilot median `m` from completed Stage 5 timings.
+The actual exposure history, documented responsibilities, business workflow evidence, source distribution rights, timing suitability and adjudication require human verification. A whole source file can reveal domain context. Packaging tests establish separation of generated metadata and byte fidelity, without establishing human independence. The current policy treats compiled files with eligible class declarations as the frame, flags mixed exclusions and reports files without production classes separately. Confirm the scope of unusual generated, mixed or shared files before any real draw. The Windows tests do not establish Linux or formal-case portability.
+
+Stage 7 should use exact file/span/class/context/type/operation identities, retain errors and indeterminates, apply N/n to independent site totals only, deduplicate writer pairs without file weights and require complete entity review for exact recovery. Preserve supported recall separately from wider coverage. Test fixed-partition rescoring, explicit-rule rebuild comparisons, common eligibility, weight reversals and leave-one-entity-out diagnostics. Keep the pilot comparator separate. No actual comparisons were performed.
+
+For the exact change inventory, run `git diff --name-status a888d2c HEAD`. This includes the local Windows integration. For the subsequent Stage 6 changes only, use `git diff --name-status 97a7bbd HEAD`.

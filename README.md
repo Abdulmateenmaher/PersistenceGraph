@@ -19,11 +19,11 @@ A persistence-aware weighted graph framework for identifying microservice bounda
   against automated extraction (`reconciliation.py`), and a **Stage 5 readiness checker**
   (`stage5_readiness.py`). See `docs/pilot-study.md`, `docs/stage5-final-report.md` and
   `docs/stage5-local-completion-guide.md`.
-- **Stage 6 engineering (Python + PowerShell, no C# change)**: formal-case infrastructure
+- **Stage 6 engineering (Roslyn, Python and PowerShell)**: formal-case infrastructure
   (Table C4-pinned Todo/Jellyfin configs, commit verification, eligibility, compilation
-  manifests, DRAFT execution gate), Jellyfin four-cell independent sampling
+  manifests, optional compiled-document export, DRAFT execution gate), Jellyfin four-cell independent sampling
   (`random.Random(13013)` Fisher–Yates, Table C9 cap) and Todo census, blinded reviewer
-  package with leakage scanning, independent architectural reference labels
+  package with verified opaque paths, separate analyst records, evidence locks and independent architectural reference labels
   (separation/mixing), graph-comparison reporting, connectivity/writer diagnostics,
   community diagnostics (crossing call sites, split rates), size-preserving
   randomization, descriptive paired statistics, the 140-attempt **dry-run** plan
@@ -32,6 +32,18 @@ A persistence-aware weighted graph framework for identifying microservice bounda
   `docs/stage6-engineering-report.md`, `docs/stage6-readiness.md`,
   `docs/stage6-local-verification.md`. **Not yet**: formal 140-attempt runs and real
   Todo/Jellyfin analysis. Protocol is `DRAFT — RESEARCHER REVIEW REQUIRED` and is not frozen.
+
+## Current engineering checkpoint
+
+The integrated Windows branch passed 64 C# and 429 Python tests. Stage 5 validation remains **DEFERRED**, D1–D7 remain pending and formal execution is **BLOCKED_BY_PROTOCOL**. See [handover](STAGE6_HANDOVER.md), [requirements and interfaces](docs/stage6-engineering-report.md) and [replay commands](docs/stage6-local-verification.md). Preserve both pilot evidence trees.
+
+```powershell
+$dest = Join-Path $env:TEMP ("pg6-" + [guid]::NewGuid().ToString("N"))
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Complete-Stage6.ps1 -Mode Preflight
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Complete-Stage6.ps1 -Mode Plan -OutputDir $dest
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Complete-Stage6.ps1 -Mode SyntheticTest -OutputDir $dest
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Complete-Stage6.ps1 -Mode Readiness -OutputDir $dest
+```
 
 ## Setup
 - .NET 10 SDK (`dotnet --list-sdks`); pinned packages in `src/PersistenceGraph.Extractor/PersistenceGraph.Extractor.csproj`.
@@ -55,7 +67,7 @@ Outputs land under `artifacts/` (git-ignored). PROGRESS.md records actual comman
 
 Human validation is **DEFERRED**. D1 through D7 are pending. The protocol remains draft. Preserve the paused review until the researcher explicitly resumes. See the [recovery guide](docs/stage5-local-completion-guide.md#deferred-checkpoint-recovery) and [Stage 6 engineering plan](docs/stage6-engineering-plan.md).
 
-## One-command Stage 5 completion
+## Stage 5 recovery after explicit resumption only
 ```powershell
 # Non-destructive preflight
 powershell -ExecutionPolicy Bypass -File scripts\Complete-Stage5.ps1 -Mode Preflight -RunId "20261228_122615" -SourceRoot "D:\Research\Pilot\modular-monolith-with-ddd"

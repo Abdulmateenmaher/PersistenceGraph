@@ -1,48 +1,29 @@
-# Stage 6 Readiness (summary)
+# Stage 6 readiness
 
-Engineering readiness and research readiness are different claims. Stage 6
-**engineering components are implemented and sandbox-tested**; formal
-research execution is **not authorised** and no formal results exist.
+**Engineering is verified on synthetic inputs. Formal use is BLOCKED_BY_PROTOCOL.** This assessment covers the integrated Windows branch on 29 December 2026. The [local checks](stage6-local-verification.md) and [traceability report](stage6-engineering-report.md) describe the evidence.
 
-## Current state
+The protocol remains **DRAFT — RESEARCHER REVIEW REQUIRED**. Its SHA-256 fingerprint is `72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8`. Both original protocol trees were preserved as found. The C: clone has a different historical Markdown freeze checklist. The machine-readable identity is unchanged.
 
-- Protocol: `DRAFT — RESEARCHER REVIEW REQUIRED`, fingerprint
-  `72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8`
-  (unchanged by Stage 6; verified by `analysis/verify_protocol.py` and the
-  `preflight`/`gate-check` CLI modes).
-- Formal execution gate: **blocked** (DRAFT status + `researcher_approval`
-  false). The 140-attempt plan exists only as a dry run
-  (`scripts/Complete-Stage6.ps1 -Mode Plan`); `execute_formal_plan` raises
-  `FormalExecutionBlocked` and has no bypass.
-- Researcher decisions D1–D7: all still `PENDING_RESEARCHER`
-  (`docs/stage5-researcher-decisions.md`). In particular D4 (`k`) is computed
-  from the acquired Jellyfin frame at sampling time — never assumed — and the
-  pilot median `m` must be supplied from genuine Stage 5 timings.
-- Stage 5 human validation: **deferred and preserved**. File 3 stays paused
-  (7m10s); Stage 6 does not resume, reset, regenerate or score it.
-- Windows verification: **pending** (no .NET/PowerShell in the authoring
-  sandbox). Exact commands: `docs/stage6-local-verification.md`.
+## Open scientific decisions
 
-## Generate the live readiness report
+| Decision | Required action |
+|---|---|
+| D1 | Determine whether metadata-only property references belong in G0. The synthetic count of 82 reflects the current extractor. |
+| D2 | Review the draft Attach and AttachRange correction against Table C6. |
+| D3 | Review the pilot Group 2 population and any consequences. |
+| D4 | Decide how to approve the workload rule before the formal frame is available. Observe k only after authorized extraction. |
+| D5 | Complete the freeze checklist and obtain explicit protocol approval and separate authorization for formal work. |
+| D6 | Resolve the 0.5.0-draft JSON version versus the 0.5.1-draft change log. |
+| D7 | Determine pilot reconciliation rules before comparing anything. The formal site identity in section 4.9 includes the full span. |
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\Complete-Stage6.ps1 -Mode Readiness -OutputDir "artifacts\stage6"
-# or: python -m analysis.stage6 readiness --output artifacts/stage6/readiness
-```
+All seven are **PENDING_RESEARCHER**. Earlier decision records have been superseded. See the [decision register](stage5-researcher-decisions.md).
 
-The report separates PASS/FAIL engineering checks from
-BLOCKED_BY_PROTOCOL / PENDING_RESEARCHER / DEFERRED / PENDING_LOCAL_EXECUTION
-items, and always records `formal_execution_authorized: false` while the
-protocol is DRAFT.
+## Conditions for future work
 
-## What remains before formal experiments
+1. Keep Stage 5 human validation **DEFERRED** until explicitly resumed. Preserve the original sample, paused state, backups and disclosure. After resumption, require complete validated forms, archival and a documented decision on timing limitations and AI exposure. Workload estimation and reconciliation remain deferred.
+2. Complete the [freeze checklist](../protocol/protocol-freeze-checklist.md) and scientific review. A decision about the rule for k cannot supply the observed count. The proposed 900 minutes is subject to confirmation.
+3. A later authorized implementation must verify approval, protocol identity, Stage 5 completion and case prerequisites against trusted records. Editing the draft flag alone cannot enable this engineering release. No override or live runner is provided.
+4. After authorization, verify each Table C4 revision, provenance, licence, dependencies, replay environment, build scope, workflow evidence, calls and distinct writer patterns before inspecting outcomes. One pattern allows illustration only. Preserve all failed attempts.
+5. Reconcile the exposure log with Appendix C and all prior inspections. Lock predictions, population, selection, original labels, any independent second review and resolutions, G0 writer profiles and independent responsibility assignments before formal comparisons. Coverage and omissions must be disclosed. No claim of architectural improvement follows from writer co-location alone.
 
-1. Researcher adjudicates D1–D7, then explicitly approves and freezes the
-   protocol (D5) — a new fingerprint incident only if protocol JSON changes.
-2. Stage 5 human review is completed by the researcher (unchanged workflow).
-3. Windows battery in `docs/stage6-local-verification.md` passes locally.
-4. Formal sampling inputs exist: acquired Jellyfin frame (hence observed
-   `k`), measured pilot median `m`, budget `B`; Todo handler census confirmed.
-5. Only then may a separately authorised session acquire/build/extract the
-   pinned Todo (`daf46a6d…`) and Jellyfin (`17c3d43e…`) revisions and run the
-   140 planned attempts through the Stage 3/4 pipelines.
+`python -m analysis.stage6 gate-check` returns zero when it confirms that execution is blocked. `readiness` records engineering checks and pending items. Neither command authorizes a run.

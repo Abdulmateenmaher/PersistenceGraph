@@ -1,6 +1,6 @@
 # Stage 6 engineering plan | Evaluation data and independent review
 
-29 December 2026. **Planning and isolated synthetic tests only.** Stage 5 human validation is DEFERRED. D1 through D7 are pending. The protocol remains DRAFT. Formal extraction, sampling, review, partitioning and scoring are on hold.
+29 December 2026. **Decision-independent infrastructure implemented and verified with isolated fixtures.** Stage 5 human validation is DEFERRED. D1 through D7 are pending. The protocol remains DRAFT. Formal extraction, sampling, review, partitioning and scoring are on hold.
 
 The purpose of Stage 6 is to assemble auditable evaluation inputs, obtain independent human labels where possible and preserve them before comparisons. The unit of inference is one application revision. The pilot stays separate throughout.
 
@@ -26,11 +26,15 @@ These are proposal references. Neither formal checkout was inspected. Keep forma
 
 No engineering check grants methodological approval. A change to the protocol after inspection requires a documented version and an explicit assessment of exposure before further work.
 
+## Implementation checkpoint
+
+The [engineering report](stage6-engineering-report.md) maps the following acceptance criteria to the integrated code and tests. [Windows verification](stage6-local-verification.md) records completed checks. Research execution is governed by [readiness](stage6-readiness.md). This plan separates future empirical acceptance from reusable engineering.
+
 ## Delivery sequence and acceptance tests
 
 ### 1. Revision and compilation manifest
 
-**Preparation.** Extend the existing Roslyn `WorkspaceLoader` and `ProductionClassScanner` design with a separate export of compiled project documents. Retain repository-relative paths, project membership, exclusion reasons, file hashes and class declarations. Keep the fourteen existing extractor exports stable. Preserve one class ID across partial declarations and one file entry for a linked file compiled by several projects. Compare compiled documents with existing `classes.jsonl` declarations. The recursive MyMeetings inventory alone cannot establish which files were compiled.
+**Implemented.** The optional compiled-document sidecar extends the Roslyn `WorkspaceLoader` and `ProductionClassScanner` design with a separate export of compiled project documents. Retain repository-relative paths, project membership, exclusion reasons, file hashes and class declarations. Keep the fourteen existing extractor exports stable. Preserve one class ID across partial declarations and one file entry for a linked file compiled by several projects. Compare compiled documents with existing `classes.jsonl` declarations. The recursive MyMeetings inventory alone cannot establish which files were compiled.
 
 **Authorized replay only.** Verify clean revision, owner, licence, dependencies and executable build scope. Restore once and build Release twice without restore, with OpenAPI document generation disabled for the evaluation roots. Capture commands, effective properties, working directories, timestamps, exit status and logs. Stop on failure. Retain attempts separately. Verify workflows, resolved interclass calls and at least two distinct multi-writer patterns under T before inspecting outcomes. Count identical unordered writer sets once for pattern eligibility. If eligibility fails, follow section 4.3, p. 14. A single pattern permits illustration only.
 
@@ -38,7 +42,7 @@ No engineering check grants methodological approval. A change to the protocol af
 
 ### 2. Private validation frame and prediction archive
 
-**Preparation.** Build a Python reader around `inputs.py`, the extractor manifest, `operations.jsonl`, `tracking-evidence.jsonl` and both rule inventories. Validate file hashes, project-qualified class IDs, context plus mapped type, full spans, method and operation family. Preserve unresolved and unsupported evidence. Cross-check writer evidence against access sets. Keep graph generation and clustering outside this path.
+**Implemented.** `stage6_evidence.private_frame` wraps `inputs.py`, the extractor manifest, `operations.jsonl`, `tracking-evidence.jsonl` and both rule inventories. Validate file hashes, project-qualified class IDs, context plus mapped type, full spans, method and operation family. Preserve unresolved and unsupported evidence. Cross-check writer evidence against access sets. Keep graph generation and clustering outside this path.
 
 **Authorized replay only.** Save predictions before labelling. Build the Todo census from eligible handlers and reconcile coverage with the prior inspection log. Tag the previously inspected handlers, including the weather example, as descriptive. Keep the Appendix C examples, all protocol-development exposures and pilot material outside independent estimates. Record who inspected what, when and why. Deduplicate repeated examples across Tables C3, C5, C7 and C8. Do not tune the extractor to reproduce preliminary counts.
 
@@ -55,17 +59,17 @@ Sections 4.8 and 4.9, pp. 18-21, and Table C9, p. 40, govern future implementati
 
 Keep the ordered frame, eligibility, exposure log, rule predictions, cell and population N in private storage. For the proposed rule, record actual available minutes B, the accepted nonzero pilot median m and the number k of nonempty cells. The proposed 900 minutes exclude reconciliation and the Todo census. Missing or unusable timing blocks a draw. For k equal to zero there is no independent estimate. For positive k and m, the proposed common cap is `min(15, floor(B / (k * m)))`. A cap below one requires a budget review. Draw `n = min(N, cap)` per cell with at most 60 files overall. Forecast effort as m times the total draw.
 
-Use a dedicated Python `random.Random(13013)` for Fisher-Yates in the specified order without replacement. Archive the implementation version, runtime, ordered inputs, actual draw and probabilities `n/N` for nonempty cells. Keep reviewer presentation order separate and record its reproducible shuffle convention before use. No observed k, draw or cap is assigned here.
+Use a dedicated Python `random.Random(13013)` for Fisher-Yates in the specified order without replacement. Archive the implementation version, runtime, ordered inputs, actual draw and probabilities `n/N` for nonempty cells. Keep reviewer presentation order separate. The package builder shuffles sorted pooled paths with an explicit presentation seed stored in the analyst archive. No observed k, draw or cap is assigned here.
 
-**Tests.** After rule approval, test missing m, k equal to zero, an empty cell, an undersized cell, a cap below one, duplicate paths, exact replay and independence from global random state. Verify population accounting and the absence of backfill.
+**Synthetic tests.** Exercise missing m, k equal to zero, an empty cell, an undersized cell, a cap below one, duplicate paths, exact replay and independence from global random state. Verify population accounting and the absence of backfill.
 
 ### 4. Reviewer materials and evidence lock
 
 **Implemented for synthetic data.** `analysis/persistence_graph/review_packet.py` serializes an already ordered sequence of relative file paths as a UTF-8 CSV with only `review_order` and `relative_path`. It has no data source, selection logic, CLI or formal case binding. `analysis/tests/test_review_packet.py` checks deterministic output, Unicode, normalization, quoting, duplicates and rejection of private records. Run `python -m unittest analysis.tests.test_review_packet` from the repository root using the existing environment. This index alone does not establish blinding.
 
-**Next.** Generate a separate reviewer directory containing complete files in shuffled order and blank forms. Before copying, resolve paths against the pinned source root, reject escapes and check source hashes. Keep predictions, cell membership, weights, exposure history and private filenames outside the reviewer directory. Check paths, directory listing, metadata and contents for disclosure. Do not include the pilot review or any prefilled decisions.
+**Implemented.** `review_lock.prepare_selection` generates a separate reviewer directory containing complete files in shuffled order and blank forms. Before copying, resolve paths against the pinned source root, reject escapes and check source hashes. Keep predictions, cell membership, weights, exposure history and private filenames outside the reviewer directory. Check paths, directory listing, metadata and contents for disclosure. Do not include the pilot review or any prefilled decisions.
 
-Implement Table B1, p. 32, with separate records for case, site, operation, tracked episode, reviewer label, resolution, sampling, writer set, profile and module. Record reviewer ID, date, confidence, rationale, file, span, class, context, mapped type and operation. Require explicit negatives. Keep supported, confirmed unsupported and indeterminate labels distinct. Preserve the full tracked episode evidence. Lock original labels and their SHA-256 manifest before revealing predictions. A second reviewer, if available, checks every fifth presented file and disputed sites. Preserve both labels and separate reasons for resolution. A single reviewer cannot establish inter-reviewer agreement.
+The evidence workflow follows Table B1, p. 32, with separate records for case, site, operation, tracked episode, reviewer label, resolution, sampling, writer set, profile and module. Record reviewer ID, date, confidence, rationale, file, span, class, context, mapped type and operation. Require explicit negatives. Keep supported, confirmed unsupported and indeterminate labels distinct. Preserve the full tracked episode evidence. Lock original labels and their SHA-256 manifest before revealing predictions. A second reviewer, if available, checks every fifth presented file and disputed sites. Preserve both labels and separate reasons for resolution. A single reviewer cannot establish inter-reviewer agreement.
 
 **Tests.** Require rejection of missing negatives, inconsistent identities, duplicate labels, edited locked files and pre-existing output paths. Verify every presentation file has exactly one private provenance entry. Test separate reviewer records and disputes without modifying originals.
 
@@ -77,8 +81,7 @@ Specify formal matches on file, span, class, context, mapped entity and operatio
 
 **Exit criteria.** Verify immutable build and prediction manifests, eligibility, exposure and selection records, original labels, separate adjudication, coverage, unresolved cases, module locks, replay checks and approved exceptions. Issue a handoff manifest with hashes and a list of omissions. Stage 7 owns metric computation. No formal partition attempts, thesis estimates or architectural claims belong to this preparation.
 
-## Additional reusable Stage 7 and 8 support
-
+## Integrated engineering inventory including reusable Stage 7 and 8 support
 
 | Area | Deliverable |
 |---|---|

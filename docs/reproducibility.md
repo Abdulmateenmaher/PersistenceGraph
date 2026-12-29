@@ -133,3 +133,11 @@ Notes:
   at your interpreter with `-PythonExecutable` if you keep the venv elsewhere.
 - The .NET side (Stages 1–2 extractor, C# tests) is unaffected by this cleanup
   and is restored from the .NET SDK / NuGet restore, not from the venv.
+
+## Stage 6 synthetic replay and locks
+
+Use [Windows verification](stage6-local-verification.md) for the exact commands. Select fresh output roots. Cross-check the protocol hash, compiled document hashes and revision before comparing derived records. The selection stream uses one dedicated Python Random instance with seed 13013. The presentation shuffle uses a separate, explicitly supplied seed. Never transfer the private mapping with the review tree.
+
+A snapshot returns the SHA-256 of `lock.json`. Retain this digest outside the snapshot. `verify_lock` checks the digest, revision, record type and all payload hashes. Preserve every version and use a new path for any revision. File hashes detect edits provided the independent digest is trusted. Reviewer instructions and original decisions remain separate from resolutions.
+
+The synthetic run manifest records runtime, software versions, repository revision, protocol fingerprint, fixture hash and report hashes. Compare report, observation CSV and summary bytes across runs. Runtime and machine-specific manifest fields can differ. For the EF fixture compare all five deterministic Stage 4 files. Never equate repeatability with empirical validation.

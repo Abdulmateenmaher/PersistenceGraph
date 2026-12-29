@@ -103,3 +103,16 @@ Run `analysis\.venv\Scripts\python.exe -m unittest discover -s analysis/tests` f
 ## Deferred review and Stage 6 preparation
 
 The Windows checkpoint on 29 December 2026 passed all 297 discovered Python tests. `test_stage5_readiness.py` verifies that deferral stays blocking and applies only to the associated run and draft. `test_review_packet.py` uses invented paths and checks the presentation order, UTF-8 CSV, duplicate paths and exclusion of private inputs. The in-memory writer neither reads formal cases nor draws a sample. No C# source changed at this checkpoint.
+
+## Integrated Stage 6 Windows verification
+
+The integrated local suite passed 429 Python tests and 64 C# tests via VSTest with zero failures and zero skips. These results supersede the historical environment notes above. See [reproduction commands](stage6-local-verification.md).
+
+| Suite | Additional coverage |
+|---|---|
+| StartupSeedingFixtureTests | Separate compiled-document manifest, excluded partial, source hash and overwrite refusal |
+| test_stage6_evidence | Temporary Git and .NET projects, restore plus two builds, linked and partial files, exposure accounting, stale inputs, pinned-case guard, four-cell maximum and empty cells |
+| test_review_lock | Blinding and replay, complete evidence, negative and multiple rows, second review, resolution, digest protection and handoff |
+| test_stage6_integration | Fresh paths with spaces, all five modes under Windows PowerShell and pwsh, dry-run safety, retry IDs, blocked formal inputs, fixed groups, size controls and paired statistics |
+
+The tests never need pilot inputs or a formal source tree. Previous Windows case-recovery tests intentionally manipulate only disposable state. Their fixture identities and negative indicators must match their generated timing rows.

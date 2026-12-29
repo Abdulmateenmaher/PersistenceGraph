@@ -2,6 +2,8 @@
 
 ## Current checkpoint | 29 December 2026
 
+**Stage 6 independent engineering verified on Windows.** The integrated D: feature branch includes `a888d2c` and the seven local C: commits through `1488ead`. See [handover](STAGE6_HANDOVER.md), [requirements trace](docs/stage6-engineering-report.md) and [verification](docs/stage6-local-verification.md). Earlier sync warnings and test counts below are historical.
+
 **Stage 5 engineering preserved. Human validation DEFERRED. D1 through D7 PENDING. Protocol DRAFT.** This checkpoint supersedes earlier acceptance for all seven decisions. Historical records remain available. No formal evaluation or protocol freeze is authorized.
 
 - Run `20261228_122615` retains its original selection. Two files have finished timings, the third file has a partial annotation and a paused timer, and six remain unstarted. Private observations and durations stay outside Git.
@@ -831,10 +833,18 @@ Release build succeeded with 12 NU1900 warnings. VSTest timed out connecting to 
 
 ## 29 December 2026 | Historical decision record, superseded by deferral
 
-The researcher accepted D1 through D7 as documented. Exact-line reconciliation is authorized only after validated human review and archival. A three-line window is for manual investigation only. Preserve draft status, the historical version labels and the fingerprint. Neither a freeze nor Stage 6 was authorized.
+**Superseded by the deferral above.** The earlier checkpoint recorded acceptance of D1 through D7. Exact-line reconciliation is authorized only after validated human review and archival. A three-line window is for manual investigation only. Preserve draft status, the historical version labels and the fingerprint. Neither a freeze nor Stage 6 was authorized.
 
 ## Stage 6 integration audit
 
 Both local histories located. The Windows recovery safeguards and Stage 6 proposal plan are being integrated on a feature branch. D1–D7 remain pending. Stage 5 human validation stays deferred.
 
 The two histories were integrated at 97a7bbd. All 29 Windows review and PowerShell regression tests passed with temporary fixtures. The original D: baseline had three timer wrapper parse failures. The first compiled-frame test run passed 28 case, evidence and sampling tests, including a separate synthetic Git checkout with restore and two Release builds. No formal source was used.
+
+## Stage 6 verified checkpoint
+
+`97a7bbd` integrated the local branches. `7febf45` added compiled-file and prediction evidence. `7bde896` added opaque reviewer packages and separate locks. `d8c3b81` corrected diagnostics, retry planning and command safeguards. `33d2188` tightened provenance and review scope checks.
+
+Release built with zero warnings and errors. Standard VSTest passed 64 tests. Python passed all 429. Windows PowerShell 5.1 and PowerShell 7.7 passed all five safe modes. Synthetic EF Core passed 10/10 invariants and two fresh 70/70 partition runs with five byte-identical replay files. Both artifact and protocol trees matched their initial SHA-256 baselines.
+
+Formal work remains blocked. No new human labels, timing, reconciliation, sampling of actual sources or empirical results. Continue with synthetic Stage 7 metrics under the existing scientific constraints.

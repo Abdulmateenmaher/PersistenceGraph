@@ -81,3 +81,11 @@ comparisons use contingency counts, never dense matrices.
 | `analysis/tests` | Stage 3 + Stage 4 acceptance tests (unittest, synthetic inputs) |
 | `scripts/run-synthetic.ps1` | One-click synthetic pipeline (Windows PowerShell) |
 | `docs/` | This documentation set |
+
+## Evaluation preparation and evidence separation
+
+With `--documents` the extractor writes a new sidecar outside the 14-file extraction directory. It uses the same Roslyn workspace, source projects and class identities as the evidence export. It selects Release and disables OpenAPI generation for this opt-in path. Each document records the project, framework, declarations, handler roles, exclusions and SHA-256. A source mismatch or failed workspace cannot yield a valid frame.
+
+`stage6_evidence.py` validates builds, file and class membership, linked documents, exposures, supported predictions and E/T inventories. It derives fixed writer profiles using Stage 3 structural counts. `review_lock.py` seals independent build, prediction, selection, review, resolution and module records. Only opaque files, index, instructions, package manifest and blank forms enter the reviewer tree. The analyst retains the mapping and digests. Reference labels remain outside the graph and partition pipelines.
+
+`analysis.stage6` and `Complete-Stage6.ps1` expose safe checks, planning, labelled synthetic demonstrations and preview validation. The formal data subcommands fail before reading supplied paths. The plan has no live executor. See [interfaces](stage6-engineering-report.md) and [decision boundaries](stage6-readiness.md).
