@@ -36,13 +36,14 @@ class ReviewLockTests(unittest.TestCase):
             src.write_text(f"class Example{i} {{}}\n")
             self.files[name] = dict(eligible=True, predicted_positive=i % 2 == 0,
                                     keyword_hit=i < 2, known_example=False, sha256=fingerprint_file(src))
-        self.frame = dict(files=self.files, revision=REV, census=None)
+        self.frame = dict(files=self.files, revision=REV, census=None, class_ids=["P|X", "P|Y"],
+                          eligibility="PENDING_WORKFLOW_EVIDENCE")
         build = self.root/"build"
         build_hash = seal(build, REV, "build", {"build.json": b"{}"})
         predictions = self.root/"predictions"
         digest = seal(predictions, REV, "predictions", {
             "frame.json": json.dumps(self.frame).encode(),
-            "metadata.json": json.dumps({"build_lock": build_hash}).encode()})
+            "metadata.json": json.dumps({"build_lock": build_hash, "protocol_fingerprint": "b"*64}).encode()})
         self.locks = {"predictions": (predictions, digest), "build": (build, build_hash)}
         packet = self.root/"packet"
         result = self.make(packet)
@@ -76,6 +77,8 @@ class ReviewLockTests(unittest.TestCase):
             op = dict(first, operation_index=i, operation_family=family, class_or_record="Type", method="M",
                       context="Ctx", mapped_entity="Entity", source_line=1, source_span=f"1:{i}-1:{i+1}")
             op[column] = "fixture"
+            if family == "Unsupported":
+                op["unsupported_intent"] = "Write"
             if family == "WriteB":
                 op.update(lookup_span="1:1-1:2", assignment_spans="1:2-1:3;1:3-1:4", local_instance="x",
                           guard_evidence="fixture", save_span="1:5-1:6")
@@ -144,8 +147,10 @@ class ReviewLockTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 lock_review(self.review, self.mapping_path, self.digest, archive)
         second = self.locks.pop("other")
-        lock_resolution(self.root/"resolution", REV, self.locks["review"], second,
+        self.locks["second_review"] = second
+        digest = lock_resolution(self.root/"resolution", REV, self.locks["review"], second,
                         [dict(site="fixture", disagreement="fixture", judgement="fixture", reason="fixture")])
+        self.locks["resolution"] = (self.root/"resolution", digest)
         label_file = self.root/"labels.json"
         example = dict(class_id="P|X", module="Fixture", status="assigned", revision=REV, reason="fixture")
         label_file.write_text(json.dumps([example]))

@@ -10,7 +10,6 @@ import subprocess
 import time
 
 from .connectivity_report import build_connectivity_report
-
 from .formal_sampling import CensusRecord, FrameRecord, build_todo_census, keyword_hit
 from .inputs import REQUIRED_FILES, load_inputs, read_csv_rows
 from .layers import normalize, structural_raw_pairs
@@ -128,7 +127,9 @@ def _files(root, classes, docs, tracked):
     seen, declarations, files = set(), Counter(), {}
     for d in docs:
         rel, project = d["File"], d["ProjectFile"]
-        if (project, rel) in seen or not project.endswith(".csproj") or not d["Project"]:
+        if ((project, rel) in seen or not project.endswith(".csproj") or not d["Project"]
+                or Path(project).anchor or ".." in Path(project).parts
+                or not (root / project).resolve(strict=True).is_relative_to(root.resolve())):
             raise ValueError("duplicate document or invalid project")
         seen.add((project, rel))
         path = source_file(root, rel)
@@ -219,9 +220,18 @@ def _predictions(folder, files, inputs, entities, operations, episodes):
 
 
 def private_frame(root: Path, folder: Path, sidecar: Path, *, revision: str, exposures: list[dict],
-                  workflow_evidence: str | None, application_projects: set[str] | None = None) -> dict:
+                  workflow_evidence: str | None, application_projects: set[str] | None = None,
+                  repository: dict | None = None) -> dict:
     """Validate the private population from a clean revision before any selection."""
     guard_revision(revision)
+    if repository is not None:
+        from urllib.parse import urlsplit
+        required = {"url", "owner", "licence", "redistribution"}
+        if set(repository) != required or not all(isinstance(v, str) and v.strip() for v in repository.values()):
+            raise ValueError("incomplete repository provenance")
+        url = urlsplit(repository["url"])
+        if url.scheme not in ("http", "https") or not url.hostname or url.username is not None or url.query or url.fragment:
+            raise ValueError("expected a public repository URL without credentials")
     if verify_source_commit(root, revision)["status"] != "MATCH":
         raise ValueError("source commit or cleanliness mismatch")
     inputs = load_inputs(folder)
@@ -273,8 +283,8 @@ def private_frame(root: Path, folder: Path, sidecar: Path, *, revision: str, exp
     indices = {cid: i for i, cid in enumerate(inputs.class_ids)}
     pairs, _, _ = structural_raw_pairs(inputs.calls, indices)
     calls = sum(pairs.values())
-    status = ("PENDING_WORKFLOW_EVIDENCE" if not workflow_evidence else
-              "INELIGIBLE" if not calls or not patterns else
+    status = ("INELIGIBLE" if not calls or not patterns else
+              "PENDING_WORKFLOW_EVIDENCE" if not workflow_evidence else
               "ILLUSTRATION_ONLY" if len(patterns) == 1 else "ELIGIBLE")
     structural = normalize(pairs)
     dispatch = _rows(folder / "unresolved.jsonl")
@@ -282,6 +292,7 @@ def private_frame(root: Path, folder: Path, sidecar: Path, *, revision: str, exp
                                                 inputs.entity_context, indirect_calls=dispatch)
                 for rule in ("E", "T")}
     return dict(profiles=profiles, revision=revision, case=manifest["Case"], root_project=docs["RootProject"],
+                repository=repository, provenance_status="RECORDED" if repository else "PENDING",
                 document_hash=fingerprint_file(sidecar), versions=manifest["Versions"], licence=manifest["Licence"],
                 hashes={name: fingerprint_file(folder / name) for name in EXPORTS}, files=files,
                 mapped_names=sorted(names), operations=operations, episodes=episodes, entities=entities,

@@ -386,6 +386,7 @@ def assert_formal_execution_allowed(protocol_dir: Path) -> dict:
             "Formal experiment execution is blocked: " + "; ".join(gate["blocking_reasons"]))
     return gate
 
+
 def guard_revision(revision: str) -> None:
     """Keep the pinned evaluation revisions out of synthetic engineering workflows."""
     if revision in {c["expected_commit"] for c in DEFAULT_FORMAL_CASES.values()}:

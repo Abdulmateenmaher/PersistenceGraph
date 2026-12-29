@@ -194,6 +194,8 @@ def draw_jellyfin_sample(records: list[FrameRecord],
     With neither, no draw is made and the status is PENDING_CAP_INPUTS --
     this module never invents a median or assumes ``k``.
     ``median_minutes`` must be positive and finite when supplied."""
+    if type(budget_minutes) not in (int, float) or not math.isfinite(budget_minutes) or budget_minutes < 0:
+        raise ValueError("expected finite nonnegative budget")
     if cap_per_cell is not None and median_minutes is not None:
         raise ValueError("supply either cap_per_cell or median_minutes, not both")
     classified = classify_cells(records, mapped_set_names)
@@ -216,6 +218,10 @@ def draw_jellyfin_sample(records: list[FrameRecord],
             raise ValueError("median_minutes (pilot median m) must be a positive finite number when supplied")
         workload = calculate_workload([float(median_minutes)],
                                       budget_minutes=budget_minutes, nonempty_cells=k).to_dict()
+        # Only a summary median was supplied. Do not report a fictional one-row timing study.
+        for field in ("total_timing_rows", "completed_nonzero_durations", "ignored_zero_durations", "missing_durations"):
+            workload.pop(field, None)
+        workload["input"] = "supplied median"
         effective_cap = workload["cap_per_cell"]
         status = "DRAWN_WITH_WORKLOAD_CAP" if effective_cap else workload["status"]
     else:

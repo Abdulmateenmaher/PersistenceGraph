@@ -5,8 +5,8 @@ import csv
 from datetime import date, datetime
 import hashlib
 import json
-import time
 import math
+import time
 from pathlib import Path
 import re
 
@@ -49,6 +49,10 @@ def _decision(row):
         return None
     family = row["operation_family"]
     _check(negative == "false" and family in EVIDENCE and row[EVIDENCE[family]], "missing decision or evidence")
+    if family == "Unsupported":
+        _check(row["unsupported_intent"] in {"Read", "Write"}, "missing unsupported read/write intent")
+    else:
+        _check(not row["unsupported_intent"], "unexpected unsupported intent")
     required = ["class_or_record", "method"]
     if family != "Unresolved":
         required.extend(["context", "mapped_entity"])
@@ -66,7 +70,7 @@ def _decision(row):
 
 def validate_package(root: Path, mapping: dict, *, completed=False, disputed_ids=None) -> dict:
     """The analyst retains the original mapping hash. No prediction input is needed here."""
-    _check(not root.is_symlink() and not root.is_junction() and not scan_for_leakage(root), "unsafe package or disclosure")
+    _check(not root.is_symlink() and not getattr(root, "is_junction", lambda: False)() and not scan_for_leakage(root), "unsafe package or disclosure")
     records = mapping["mapping"]
     reviewer_index([r["relative_path"] for r in records])
     ids = [f"REV-{i:03}" for i in range(1, len(records)+1)]
@@ -166,6 +170,10 @@ def prepare_handoff(out: Path, revision: str, locks: dict[str, tuple[Path, str]]
         record = json.loads((locks["resolution"][0] / "resolution.json").read_text(encoding="utf8"))
         _check("second_review" in locks and record["originals"] == [locks["review"][1], locks["second_review"][1]],
                "resolution requires both original reviews")
+    frame = json.loads((locks["predictions"][0] / "frame.json").read_text(encoding="utf8"))
+    coverage = json.loads((locks["modules"][0] / "coverage.json").read_text(encoding="utf8"))
+    _check(set(coverage["labelled"]) | set(coverage["ambiguous"]) | set(coverage["unassigned"])
+           == set(frame["class_ids"]), "module lock belongs to a different class population")
     selection = locks["selection"][0]
     mapping = selection / "mapping.json"
     validation = json.loads((locks["review"][0] / "validation.json").read_text(encoding="utf8"))
@@ -177,20 +185,28 @@ def prepare_handoff(out: Path, revision: str, locks: dict[str, tuple[Path, str]]
     _check(record["prediction_lock"] == locks["predictions"][1], "selection belongs to another prediction archive")
     metadata = json.loads((locks["predictions"][0] / "metadata.json").read_text(encoding="utf8"))
     _check(metadata["build_lock"] == locks["build"][1], "mismatched build")
-    return write_new(out, {"revision": revision, "locks": {k: d for k, (_, d) in locks.items()},
+    if "second_review" in locks:
+        second = json.loads((locks["second_review"][0] / "validation.json").read_text(encoding="utf8"))
+        _check(second["mapping_sha256"] == validation["mapping_sha256"]
+               and validation["annotator"] != second["annotator"], "invalid second review")
+    return write_new(out, {"revision": revision, "protocol_fingerprint": metadata["protocol_fingerprint"],
+                           "eligibility": frame["eligibility"], "module_coverage": coverage["coverage"],
+                           "locks": {k: d for k, (_, d) in locks.items()},
                            "omissions": omissions, "formal_execution_authorized": False})
 
 
 def archive_inputs(root: Path, build: Path, extraction: Path, sidecar: Path, frame: dict, out: Path,
                    protocol_fingerprint: str) -> dict:
     """Seal the build transcript and predictions before presentation."""
-    from .stage6_evidence import verify_replay
+    from .stage6_evidence import EXPORTS, verify_replay
     revision = frame["revision"]
     transcript = verify_replay(build, frame["root_project"], revision)
     _check(re.fullmatch("[0-9a-f]{64}", protocol_fingerprint), "missing protocol fingerprint")
-    _check(all(fingerprint_file(root / n) == h for n, h in transcript["dependency_hashes"].items()),
+    _check(all((root / n).resolve().is_relative_to(root.resolve()) and fingerprint_file(root / n) == h
+               for n, h in transcript["dependency_hashes"].items()),
            "dependency change")
     _check(frame["document_hash"] == fingerprint_file(sidecar), "document change")
+    _check(set(frame["hashes"]) == set(EXPORTS), "invalid export list")
     _check(all(fingerprint_file(extraction / n) == h for n, h in frame["hashes"].items()), "prediction change")
     out.mkdir(parents=True, exist_ok=False)
     build_digest = seal(out / "build", revision, "build", {
@@ -232,6 +248,7 @@ def prepare_selection(lock: tuple[Path, str], revision: str, source: Path, out: 
     if not paths:
         return {"status": selection.get("status", "NO_HANDLERS"), "selection": selection}
     metadata = dict(selection=selection, prediction_lock=digest, revision=revision,
+                    presentation_method="ordinal pooled paths, independent Python Random(seed).shuffle",
                     runtime_seconds=time.perf_counter()-start, presentation_seed=presentation_seed)
     out.mkdir(parents=True, exist_ok=False)
     analyst = out / "private"

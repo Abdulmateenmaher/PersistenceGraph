@@ -38,7 +38,7 @@ ANNOTATION_COLUMNS = [
     "reviewer_id", "relative_path", "operation_index", "class_or_record", "method",
     "source_line", "source_span", "context", "mapped_entity", "operation_family",
     "read_evidence", "explicit_write_evidence", "tracked_modification_evidence",
-    "unsupported_operation_evidence", "unresolved_evidence",
+    "unsupported_operation_evidence", "unsupported_intent", "unresolved_evidence",
     "explicit_negative_file", "reviewer_notes", "review_date", "annotator", "confidence", "rationale",
     "lookup_span", "local_instance", "assignment_spans", "guard_evidence", "save_span",
 ]
@@ -86,7 +86,7 @@ def _instructions_markdown(count: int) -> str:
         "For each operation enter a sequential operation_index from 1, source_line and "
         "a one-based startLine:startColumn-endLine:endColumn span. Use Read, WriteA, WriteB, "
         "Unsupported or Unresolved and the corresponding evidence field. For an unsupported "
-        "operation identify read/write intent in the evidence. Leave uncertain bindings blank. "
+        "operation enter Read or Write in unsupported_intent. Leave uncertain bindings blank. "
         "For WriteB include lookup_span, local_instance, semicolon-separated assignment_spans, "
         "guard_evidence and save_span. Use one row per episode. Use ISO timestamps and decimal minutes. "
         "Mark both negative indicators true on a negative file and false otherwise.\n\n"
@@ -133,7 +133,7 @@ def write_reviewer_package(selected_paths: list[str], output_dir: Path, *,
     analyst_mapping_path = Path(analyst_mapping_path)
     if overwrite:
         raise ValueError("review materials require a fresh directory")
-    if _private_name(output_dir.name):
+    if _private_name(output_dir.name) or output_dir.is_symlink() or getattr(output_dir, "is_junction", lambda: False)():
         raise ValueError("review directory discloses private information")
     if _is_within(analyst_mapping_path, output_dir):
         raise ValueError("analyst mapping must be stored outside the reviewer directory")
@@ -157,8 +157,8 @@ def write_reviewer_package(selected_paths: list[str], output_dir: Path, *,
         random.Random(presentation_seed).shuffle(normalized)
     if cell_of_path is not None:
         unknown = set(cell_of_path) ^ seen
-        if unknown:
-            raise ValueError(f"cell mapping references unselected paths: {sorted(unknown)}")
+        if unknown or not all(cell in {"C1", "C2", "C3", "C4"} for cell in cell_of_path.values()):
+            raise ValueError("cell mapping must cover the selection exactly with C1-C4")
 
     sources = {}
     if source_root is not None:
@@ -239,7 +239,7 @@ def scan_for_leakage(review_root: Path,
     if _private_name(review_root.name):
         hits.append({"file": ".", "token": "private directory name"})
     for path in sorted(review_root.rglob("*")):
-        if path.is_symlink() or path.is_junction() or _private_name(path.name):
+        if path.is_symlink() or getattr(path, "is_junction", lambda: False)() or _private_name(path.name):
             hits.append({"file": path.relative_to(review_root).as_posix(), "token": "unsafe name or link"})
             continue
         if not path.is_file():

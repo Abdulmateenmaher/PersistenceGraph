@@ -75,9 +75,12 @@ class FrameTests(unittest.TestCase):
 
         def frame():
             return private_frame(self.root, folder, sidecar, revision=self.rev, exposures=[prior, prior],
-                                 workflow_evidence=None, application_projects={"EfCore.App"})
+                                 workflow_evidence=None, application_projects={"EfCore.App"},
+                                 repository=dict(url="https://example.invalid/synthetic", owner="fixture",
+                                                 licence="fixture", redistribution="fixture"))
 
         result = frame()
+        self.assertEqual(result["provenance_status"], "RECORDED")
         files = result["files"]
         self.assertEqual(len(files["Shared.cs"]["projects"]), 2)
         self.assertEqual(files["EfCore.App/First.cs"]["classes"], files["EfCore.App/Second.cs"]["classes"])
@@ -122,6 +125,27 @@ class FrameTests(unittest.TestCase):
         for content in ("[]", "{", '{"status":"ready","researcher_approval":{"approved":"false"}}'):
             (self.tmp / "research-protocol.json").write_text(content)
             self.assertFalse(formal_execution_gate(self.tmp)["formal_execution_allowed"])
+
+    def test_pinned_revisions_blocked_before_source_access(self):
+        from analysis.persistence_graph.stage6_cases import DEFAULT_FORMAL_CASES, FormalExecutionBlocked
+        for case in DEFAULT_FORMAL_CASES.values():
+            with self.assertRaises(FormalExecutionBlocked):
+                record_replay(self.root, self.project, case["expected_commit"], self.tmp / "new", run=subprocess.run)
+        self.assertFalse((self.tmp / "new").exists())
+
+    def test_maximum_without_backfill_or_global_rng_dependency(self):
+        import random
+        from analysis.persistence_graph.formal_sampling import FrameRecord
+        records = [FrameRecord(f"src/File{i:03}.cs", i % 2 == 0, i % 4 < 2) for i in range(80)]
+        state = random.getstate()
+        draw = draw_jellyfin_sample(records, median_minutes=1)
+        self.assertEqual(random.getstate(), state)
+        self.assertEqual(len(set(draw.drawn_paths())), 60)
+        self.assertEqual(draw.to_manifest()["forecast_minutes"], 60)
+        self.assertTrue(all(c["inclusion_probability"] == .75 for c in draw.cells.values()))
+        self.assertNotIn("total_timing_rows", draw.workload)
+        with self.assertRaises(ValueError):
+            draw_jellyfin_sample(records, median_minutes=1, budget_minutes=True)
 
     def test_zero_budget_cap_and_pending(self):
         from analysis.persistence_graph.formal_sampling import FrameRecord
