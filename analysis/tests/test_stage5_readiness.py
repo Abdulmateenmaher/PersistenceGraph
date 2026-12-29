@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -84,8 +85,17 @@ def _build_full_run(run_dir: Path) -> None:
     (run_dir / "diagnostics-stage5b").mkdir(parents=True)
     (run_dir / "diagnostics-stage5b" / "pilot-diagnostics-summary.json").write_text("{}", encoding="utf-8")
     (run_dir / "inventory").mkdir(parents=True)
+    # pilot-inventory.json is a JSON *list* of eligible-file records (the real
+    # production format); the eligible count is its length.
     (run_dir / "inventory" / "pilot-inventory.json").write_text(
-        '{"total_eligible_source_files":826}', encoding="utf-8")
+        json.dumps([
+            {"relative_path": "src/ContextA.cs", "has_context_reference": True,
+             "is_repository_or_service": False},
+            {"relative_path": "src/RepoB.cs", "has_context_reference": False,
+             "is_repository_or_service": True},
+            {"relative_path": "src/ServiceC.cs", "has_context_reference": True,
+             "is_repository_or_service": True},
+        ], indent=2) + "\n", encoding="utf-8")
 
 
 class TestReadiness(unittest.TestCase):
@@ -134,6 +144,25 @@ class TestReadiness(unittest.TestCase):
             self.assertEqual(summary["human_validation_readiness"], "COMPLETE")
             self.assertEqual(summary["protocol_readiness"], "PENDING")
             self.assertEqual(summary["overall_stage5_status"], "PENDING_WITH_BLOCKERS")
+
+    def test_inventory_as_list_is_handled_without_attribute_error(self) -> None:
+        # Regression: pilot-inventory.json is a JSON *list* of records (the real
+        # production format), not a dict. The readiness checker must not call
+        # .get() on it (AttributeError) and must report the eligible count as
+        # the list length.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run_dir = root / "run"
+            _build_full_run(run_dir)
+            report = build_readiness(
+                "20261228_122615",
+                run_dir=run_dir,
+                manual_review_dir=None,
+                protocol_dir=PROTOCOL_DIR,
+            )
+            item9 = next(i for i in report.items if i.check_id == "9")
+            self.assertEqual(item9.status, STATUS_PASS)
+            self.assertIn("3 eligible files", item9.evidence)
 
     def test_incomplete_human_review_blocks_human_validation(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

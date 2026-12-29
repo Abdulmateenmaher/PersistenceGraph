@@ -776,3 +776,19 @@ Stage 6 is not started by this change.
     the sandbox allow-list) — exact Windows verification commands are in
     `docs/windows-powershell-guide.md` §13. No research methodology, graph equations,
     protocol fingerprint, extraction or Stage 6 work touched.
+
+- **2026-12-29 (Stage 5 Windows readiness crash fix):** the researcher's Windows Readiness
+  run surfaced a real root cause behind Defect 2 that PR #13's output-verification fix
+  correctly surfaced but did not address. `stage5_readiness.py` check 9 called
+  `inventory.get('total_eligible_source_files', ...)` on `pilot-inventory.json`, but the
+  production `pilot_inventory.py` writes that file as a JSON **list** of eligible-file
+  records (the eligible count lives in the companion `pilot-inventory-manifest.json`).
+  The `.get()` call raised `AttributeError: 'list' object has no attribute 'get'`, so the
+  readiness CLI exited 1 and no report was written. Fixed check 9 to handle the real list
+  form (eligible count = list length), with a defensive legacy-dict fallback. Updated the
+  readiness test fixture to the real list format and added
+  `test_inventory_as_list_is_handled_without_attribute_error`. Verified end-to-end: the
+  list-format inventory no longer crashes and both `stage5-readiness.json`/`.md` generate
+  with check 9 = PASS. Regression: `Ran 281 tests, OK (skipped=1)`; protocol fingerprint
+  unchanged (`72df430c…`). No research methodology, graph equations, protocol fingerprint,
+  extraction or Stage 6 work touched.

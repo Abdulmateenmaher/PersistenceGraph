@@ -227,8 +227,17 @@ def build_readiness(
     # --- 9. Inventory generation ----------------------------------------------
     inventory = _read_json(run_dir / "inventory" / "pilot-inventory.json") if run_dir else None
     if inventory is not None:
+        # pilot-inventory.json is a JSON *list* of eligible-file records (the
+        # eligible count lives in the companion pilot-inventory-manifest.json).
+        # Handle both the real list form and a legacy dict form defensively.
+        if isinstance(inventory, list):
+            eligible = len(inventory)
+        elif isinstance(inventory, dict):
+            eligible = inventory.get("total_eligible_source_files", "n/a")
+        else:
+            eligible = "n/a"
         report.add("9", "Inventory generation", STATUS_PASS,
-                   f"pilot-inventory.json present ({inventory.get('total_eligible_source_files', 'n/a')} eligible files)")
+                   f"pilot-inventory.json present ({eligible} eligible files)")
     elif run_dir is None:
         report.add("9", "Inventory generation", STATUS_PENDING_LOCAL, "inventory not available",
                    "Run scripts/build-pilot-inventory.ps1")

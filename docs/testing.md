@@ -23,13 +23,13 @@ All expected values are derived by hand from the fixture sources, not from the e
 python -m unittest discover -s analysis/tests -v
 ```
 
-280 tests in the Stage 5-final sandbox run (279 executed + 1 skipped: the dotnet
+281 tests in the Stage 5-final sandbox run (280 executed + 1 skipped: the dotnet
 end-to-end test, skipped only when no .NET SDK is present; on the researcher
 machine it runs). Without igraph installed, the igraph-dependent tests skip and
 the remaining pass; with igraph 0.11.9 all run. The Stage 5-final phase added new
 suites for form validation, timer, reconciliation and readiness, plus a historical
 distribution sampling test (269), and the Windows PowerShell compatibility session
-added `test_powershell_stage5_scripts` (11), bringing the total to 280.
+added `test_powershell_stage5_scripts` (11), plus the inventory-as-list regression test in `test_stage5_readiness` (1), bringing the total to 281.
 
 | Suite | Covers |
 |---|---|
@@ -45,7 +45,7 @@ added `test_powershell_stage5_scripts` (11), bringing the total to 280.
 | `test_pilot_review_validation` (19) | Stage 5-final form validation: blank/structure-only vs completed modes, multiple operations per file, negative files, missing evidence, unknown IDs, inconsistent path/group, contradictory positive+negative decisions, duplicate operation annotations, invalid operation families, unsupported/unresolved labels preserved, explicit negative decision required, duplicate/missing timing rows, invalid timestamps, negative and inconsistent active durations, identified-operations and negative-indicator cross-checks, zero-duration handling |
 | `test_pilot_timer` (14) | Stage 5-final timer: start/pause/resume/finish, in-progress pause subtraction, no double subtraction, double-start refusal, finish-before-start refusal, invalid resume/pause, state persistence across invocations, finished-timing overwrite protection, reset+archive, timing-row update preserving unrelated rows and encoding, force replacement |
 | `test_reconciliation` (7) | Stage 5-final reconciliation: exact matches, metrics withheld without matching-rule approval, unmatched human = false negative, unmatched automated = false positive, archive preserves original annotations + fingerprints, undefined metrics not substituted, line-tolerance matching |
-| `test_stage5_readiness` (4) | Stage 5-final readiness: missing local artifacts reported pending (not success), full-run engineering checks pass while researcher decisions remain pending, incomplete human review blocks human validation, readiness report writing, prevention of false Stage 5 completion |
+| `test_stage5_readiness` (5) | Stage 5-final readiness: missing local artifacts reported pending (not success), full-run engineering checks pass while researcher decisions remain pending, incomplete human review blocks human validation, readiness report writing, prevention of false Stage 5 completion, inventory-as-list (real production format) handled without AttributeError |
 | `test_powershell_stage5_scripts` (11) | Stage 5 Windows PowerShell fixes: all `.ps1` scripts pure ASCII (Defect 1 root cause — em dash / cp1252 string-break in PS 5.1), no cp1252 delimiter bytes, no em/en/smart dashes, no BOM; Readiness mode verifies both `stage5-readiness.json`/`.md` before success (Defect 2), Guided mode verifies too, fall-through is a hard failure not false success; runtime smoke tests of the readiness CLI writing both files, missing run dir → pending not crash, unwritable output → exit 2 error propagation |
 
 Leiden expectations are derived from graph construction (strong vs negligible
@@ -70,7 +70,7 @@ hosts (verification used CPython 3.11.2 with pinned igraph 0.11.9): all 224
 Python tests above were executed there (1 skipped — the dotnet end-to-end
 test). The researcher-reported 2026-12-28 local results (previously C# 61/61,
 Python 224/224 with 0 skipped, invariants 10/10, synthetic counts) are recorded
-in PROGRESS.md as reported results. **Updated 2026-12-28 (Stage 5-final session):** Python `Ran 280 tests, OK`
+in PROGRESS.md as reported results. **Updated 2026-12-28 (Stage 5-final session):** Python `Ran 281 tests, OK`
 (skipped=1, the dotnet end-to-end test; no .NET SDK in the sandbox). The C#
 baseline remains the researcher-verified 63/63 from PR #8. **Previously, after
 PR #8 merge, researcher Windows terminal:** `dotnet test PersistenceGraph.sln -c Release`
