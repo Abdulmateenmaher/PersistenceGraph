@@ -44,7 +44,17 @@ jobs:
       - name: Verify research protocol integrity (read-only)
         run: python -m analysis.verify_protocol
       - name: Python regression suite (unittest discover)
-        run: python -m unittest discover -s analysis/tests
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m unittest discover -s analysis/tests 2>&1 | tee unittest-output.txt
+      - name: Upload test output on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unittest-${{ matrix.os }}-py${{ matrix.python-version }}
+          path: unittest-output.txt
+          if-no-files-found: ignore
 
   dotnet:
     name: .NET Release build and tests (Windows)
@@ -85,7 +95,7 @@ jobs:
             $params = @("-Mode",$mode,"-PythonExecutable",$py)
             if ($mode -in @("Validate","Replay")) { $params += @("-InputDir","$root\SyntheticTest") }
             if ($mode -ne "Validate") { $params += @("-OutputDir",(Join-Path $root $mode)) }
-            & $entry @params
+            & $entry @params *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\stage7-powershell.log" -Append
             if ($LASTEXITCODE -ne 0) { throw "Stage 7 $mode failed under Windows PowerShell 5.1" }
           }
       - name: All six Stage 7 modes under PowerShell 7
@@ -98,9 +108,16 @@ jobs:
             $params = @("-Mode",$mode,"-PythonExecutable",$py)
             if ($mode -in @("Validate","Replay")) { $params += @("-InputDir","$root\SyntheticTest") }
             if ($mode -ne "Validate") { $params += @("-OutputDir",(Join-Path $root $mode)) }
-            & $entry @params
+            & $entry @params *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\stage7-powershell.log" -Append
             if ($LASTEXITCODE -ne 0) { throw "Stage 7 $mode failed under PowerShell 7" }
           }
+      - name: Upload PowerShell job output on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: powershell-job-output
+          path: ${{ runner.temp }}/stage7-powershell.log
+          if-no-files-found: ignore
 
   hygiene:
     name: Repository hygiene
