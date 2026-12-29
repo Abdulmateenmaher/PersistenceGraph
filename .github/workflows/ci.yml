@@ -110,7 +110,7 @@ jobs:
             $params = @("-Mode",$mode,"-PythonExecutable",$py)
             if ($mode -in @("Validate","Replay")) { $params += @("-InputDir","$root\SyntheticTest") }
             if ($mode -ne "Validate") { $params += @("-OutputDir",(Join-Path $root $mode)) }
-            & $entry @params *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\stage7-powershell.log" -Append
+            & powershell -NoProfile -ExecutionPolicy Bypass -File $entry @params 2>&1 | Tee-Object -FilePath $log -Append
             if ($LASTEXITCODE -ne 0) { throw "Stage 7 $mode failed under Windows PowerShell 5.1" }
           }
       - name: All six Stage 7 modes under PowerShell 7
@@ -128,7 +128,7 @@ jobs:
             $params = @("-Mode",$mode,"-PythonExecutable",$py)
             if ($mode -in @("Validate","Replay")) { $params += @("-InputDir","$root\SyntheticTest") }
             if ($mode -ne "Validate") { $params += @("-OutputDir",(Join-Path $root $mode)) }
-            & $entry @params *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\stage7-powershell.log" -Append
+            & pwsh -NoProfile -ExecutionPolicy Bypass -File $entry @params 2>&1 | Tee-Object -FilePath $log -Append
             if ($LASTEXITCODE -ne 0) { throw "Stage 7 $mode failed under PowerShell 7" }
           }
       - name: Upload PowerShell job output on failure
