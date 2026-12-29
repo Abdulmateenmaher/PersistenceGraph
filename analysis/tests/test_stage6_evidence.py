@@ -59,9 +59,11 @@ class FrameTests(unittest.TestCase):
         data = record_replay(self.root, self.project, self.rev, out, run=subprocess.run)
         self.assertEqual(data["status"], "success", [p.read_text(errors="replace")[-500:] for p in out.glob("*.log")])
         self.assertEqual(len(verify_replay(out, self.project, self.rev)["commands"]), 5)
+        saved = (out / "04.log").read_bytes()
         (out / "04.log").write_text("changed")
         with self.assertRaises(ValueError):
             verify_replay(out, self.project, self.rev)
+        (out / "04.log").write_bytes(saved)
         folder, sidecar = self.tmp / "extraction", self.tmp / "compiled.json"
         cmd = ["dotnet", "run", "--project", str(ROOT / "src/PersistenceGraph.Cli"), "-c", "Release",
                "--", "extract", "--project", str(self.root / self.project), "--case", "synthetic",
@@ -91,6 +93,14 @@ class FrameTests(unittest.TestCase):
         self.assertTrue(result["episodes"])
         self.assertTrue(files["EfCore.App/OrderWriter.cs"]["predicted_positive"])
         self.assertEqual(classify_cells(sampling_records(result))["known_examples_excluded"], [prior["path"]])
+        from analysis.persistence_graph.review_lock import archive_inputs, prepare_selection, verify_lock
+        from analysis.persistence_graph.protocol import compute_protocol_fingerprint
+        sealed = archive_inputs(self.root, out, folder, sidecar, result, self.tmp / "locked",
+                                compute_protocol_fingerprint(ROOT / "protocol"))
+        package = prepare_selection(sealed["predictions"], self.rev, self.root, self.tmp / "packet",
+                                    presentation_seed=23, median_minutes=None, budget_minutes=None)
+        self.assertEqual(package["status"], "BLANK")
+        verify_lock(*package["lock"], self.rev, "selection")
         original = sidecar.read_bytes()
         docs = json.loads(original)
         docs["Documents"].append(docs["Documents"][0])
