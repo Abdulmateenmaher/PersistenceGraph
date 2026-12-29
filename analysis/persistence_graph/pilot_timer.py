@@ -22,6 +22,8 @@ Invariants enforced here (mirrored by the form validator):
   finish), so a pause can never be double-subtracted.
 - A finished timing is never silently replaced: ``start`` refuses while a
   finished timing exists for the same file unless an explicit reset is requested.
+  A finished state belonging to a different file is archived and a fresh timer
+  starts (multi-file guided workflow).
 
 The module never reads or classifies source files and never touches the review
 form. Timing rows are updated in place, one row per ``file_id``.
@@ -129,17 +131,38 @@ def start_timer(
     now: datetime | str | None = None,
 ) -> dict:
     """Start a review timer. Refuses to start while running/paused or when a
-    finished timing already exists (use ``reset_timer`` to start a fresh review)."""
+    finished timing already exists **for the same file** (use ``reset_timer``
+    to start a fresh review of that file; finished timings are never silently
+    replaced). A finished state belonging to a *different* file is archived
+    first and a fresh timer starts for the new file — the finished timing row
+    itself lives in the timing form and is never touched here.
+    """
     moment = _now(now)
     state = load_state(state_path, run_id=run_id, file_id=file_id, relative_path=relative_path, group=group)
     if state["status"] in (STATUS_RUNNING, STATUS_PAUSED):
-        raise TimerError(f"Timer is already active (status: {state['status']}). Pause or finish it first.")
-    if state["status"] == STATUS_FINISHED:
+        if state["file_id"] == file_id:
+            raise TimerError(f"Timer is already active (status: {state['status']}). Pause or finish it first.")
         raise TimerError(
-            "A finished timing already exists for this file. Use reset_timer to start a fresh review; "
-            "finished timings are never silently replaced."
+            f"Timer state is active for a different file ({state['file_id']}). "
+            "Finish or reset that timer before starting a new one."
         )
+    if state["status"] == STATUS_FINISHED:
+        if state["file_id"] == file_id:
+            raise TimerError(
+                "A finished timing already exists for this file. Use reset_timer to start a fresh review; "
+                "finished timings are never silently replaced."
+            )
+        # Finished state for a different file: archive it for provenance and
+        # start a fresh timer for the new file (guided multi-file workflow).
+        if state["start_time"]:
+            archive = backup_path(state_path, when=moment)
+            if archive is not None:
+                shutil.copy2(state_path, archive)
     state.update(
+        run_id=run_id,
+        file_id=file_id,
+        relative_path=relative_path,
+        group=group,
         status=STATUS_RUNNING,
         start_time=_fmt(moment),
         finished_time=None,

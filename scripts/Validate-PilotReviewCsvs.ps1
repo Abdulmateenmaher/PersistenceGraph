@@ -37,6 +37,11 @@ if (-not (Test-Path -LiteralPath $PythonExecutable -PathType Leaf)) {
     throw "Python executable not found: $PythonExecutable. Create the analysis venv or pass -PythonExecutable."
 }
 
+# Normalize the mode to the exact casing required by the Python CLI: argparse
+# choices ("StructureOnly"/"Completed") are case-sensitive while the PowerShell
+# ValidateSet accepts any casing and preserves the caller's spelling.
+if ($Mode -ieq "completed") { $Mode = "Completed" } else { $Mode = "StructureOnly" }
+
 $argsList = @(
     "-m", "analysis.validate_pilot_review",
     "--manual-review-dir", $ManualReviewDir,

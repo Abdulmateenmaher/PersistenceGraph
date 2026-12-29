@@ -381,9 +381,13 @@ if ($Mode -eq "Guided") {
         Write-Host "  All selected files already have a recorded timing." -ForegroundColor Green
     }
 
-    $processed = 0
+    $completed = 0
+    $skippedIds = @()
+    $totalRemaining = $remaining.Count
+    $position = 0
     foreach ($file in $remaining) {
-        Write-Step ("Review file {0} of {1}: {2}" -f ($processed + 1), $remaining.Count, $file.relative_path)
+        $position++
+        Write-Step ("Review file {0} of {1}: {2}" -f $position, $totalRemaining, $file.relative_path)
         Write-Host "  file_id : $($file.file_id)"
         Write-Host "  group   : $($file.group)"
 
@@ -392,15 +396,36 @@ if ($Mode -eq "Guided") {
 
         $answer = Read-Host "Ready to start reviewing this file? (y/n)"
         if ($answer -notin @("y", "Y", "yes", "YES")) {
-            Write-Host "  Skipping this file for now (you can resume later)." -ForegroundColor Yellow
+            Write-Host "  Skipped: this file is NOT marked completed; its timing row stays blank and it remains pending for the next session." -ForegroundColor Yellow
+            $skippedIds += $file.file_id
             continue
         }
 
-        # Start the timer only after the researcher confirms readiness.
-        & (Join-Path $PSScriptRoot "Start-PilotReviewTimer.ps1") `
-            -Action Start -ManualReviewDir $ManualReviewDir `
-            -RunId $RunId -FileId $file.file_id -RelativePath $file.relative_path -Group $file.group `
-            -PythonExecutable $PythonExecutable
+        # Probe the timer state before starting: a skip with a running timer
+        # must never become an illegal double-start, and a state belonging to
+        # another file must be resolved by the researcher first.
+        $statusOutput = & (Join-Path $PSScriptRoot "Start-PilotReviewTimer.ps1") `
+            -Action Status -ManualReviewDir $ManualReviewDir -PythonExecutable $PythonExecutable
+        $timerStatus = $null
+        try { $timerStatus = ($statusOutput -join "`n") | ConvertFrom-Json } catch { $timerStatus = $null }
+        $timerActive = $false
+        if ($timerStatus -and $timerStatus.state -and $timerStatus.state.status) {
+            if ($timerStatus.state.status -in @("running", "paused")) {
+                if ($timerStatus.state.file_id -eq $file.file_id) {
+                    Write-Host "  Timer already active for this file (status: $($timerStatus.state.status)); continuing without restarting." -ForegroundColor Yellow
+                    $timerActive = $true
+                } else {
+                    Fail ("Timer state is active for a different file ({0}). Finish it (-Action Finish) or reset it (-Action Reset) via Start-PilotReviewTimer.ps1, then re-run Guided." -f $timerStatus.state.file_id)
+                }
+            }
+        }
+        if (-not $timerActive) {
+            # Start the timer only after the researcher confirms readiness.
+            & (Join-Path $PSScriptRoot "Start-PilotReviewTimer.ps1") `
+                -Action Start -ManualReviewDir $ManualReviewDir `
+                -RunId $RunId -FileId $file.file_id -RelativePath $file.relative_path -Group $file.group `
+                -PythonExecutable $PythonExecutable
+        }
 
         Open-InVsCode -AbsolutePath $absolute
 
@@ -424,7 +449,8 @@ if ($Mode -eq "Guided") {
         # Confirm annotations are saved before finishing the timer.
         $annot = Read-Host "Have you saved your annotations for this file in pilot-review-form.csv? (y/n)"
         if ($annot -notin @("y", "Y", "yes", "YES")) {
-            Write-Host "  Annotations not confirmed. Timer left running; re-run Guided to resume." -ForegroundColor Yellow
+            Write-Host "  Annotations not confirmed. Timer left running; this file is not completed and will be offered again." -ForegroundColor Yellow
+            $skippedIds += $file.file_id
             continue
         }
 
@@ -442,8 +468,18 @@ if ($Mode -eq "Guided") {
         # Verify the saved record.
         Invoke-Python @("-m", "analysis.validate_pilot_review", "--manual-review-dir", $ManualReviewDir, "--mode", "StructureOnly") | Out-Null
         Write-Host "  Saved records verified (structure)." -ForegroundColor Green
-        $processed++
+        $completed++
     }
+
+    Write-Step "Review session summary"
+    Write-Host ("  files offered this session : {0}" -f $totalRemaining) -ForegroundColor Green
+    Write-Host ("  completed                  : {0}" -f $completed) -ForegroundColor Green
+    $skippedNote = ""
+    if ($skippedIds.Count -gt 0) { $skippedNote = " - " + ($skippedIds -join ", ") }
+    Write-Host ("  skipped (not completed)    : {0}{1}" -f $skippedIds.Count, $skippedNote) -ForegroundColor Yellow
+    $stillRemaining = Get-RemainingFiles
+    Write-Host ("  still pending              : {0}" -f $stillRemaining.Count) -ForegroundColor Yellow
+    Write-Host "  Skipped files keep blank timing rows; they are never marked completed and reappear in the next Guided session." -ForegroundColor Yellow
 
     # Final validation, workload and readiness.
     Write-Step "Running completed-mode validation"
