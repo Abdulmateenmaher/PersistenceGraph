@@ -19,8 +19,19 @@ A persistence-aware weighted graph framework for identifying microservice bounda
   against automated extraction (`reconciliation.py`), and a **Stage 5 readiness checker**
   (`stage5_readiness.py`). See `docs/pilot-study.md`, `docs/stage5-final-report.md` and
   `docs/stage5-local-completion-guide.md`.
-- **Not yet**: Stage 6 (independent evaluation data and manual validation), Stage 7 metrics,
-  formal 140-attempt runs. Protocol is `DRAFT — RESEARCHER REVIEW REQUIRED` and is not frozen.
+- **Stage 6 engineering (Python + PowerShell, no C# change)**: formal-case infrastructure
+  (Table C4-pinned Todo/Jellyfin configs, commit verification, eligibility, compilation
+  manifests, DRAFT execution gate), Jellyfin four-cell independent sampling
+  (`random.Random(13013)` Fisher–Yates, Table C9 cap) and Todo census, blinded reviewer
+  package with leakage scanning, independent architectural reference labels
+  (separation/mixing), graph-comparison reporting, connectivity/writer diagnostics,
+  community diagnostics (crossing call sites, split rates), size-preserving
+  randomization, descriptive paired statistics, the 140-attempt **dry-run** plan
+  (no formal execution while the protocol is DRAFT), and reporting/readiness tooling
+  (`python -m analysis.stage6`, `scripts/Complete-Stage6.ps1`). See
+  `docs/stage6-engineering-report.md`, `docs/stage6-readiness.md`,
+  `docs/stage6-local-verification.md`. **Not yet**: formal 140-attempt runs and real
+  Todo/Jellyfin analysis. Protocol is `DRAFT — RESEARCHER REVIEW REQUIRED` and is not frozen.
 
 ## Setup
 - .NET 10 SDK (`dotnet --list-sdks`); pinned packages in `src/PersistenceGraph.Extractor/PersistenceGraph.Extractor.csproj`.
