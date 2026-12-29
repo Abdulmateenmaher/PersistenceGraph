@@ -1,4 +1,6 @@
 """Descriptive diagnostics over matched repetitions of one application revision."""
+
+import statistics
 from itertools import combinations
 
 from .accuracy import rate
@@ -8,9 +10,18 @@ from .paired_statistics import PRIMARY_CONTRASTS, paired_contrasts, per_config_s
 from .randomization import partition_controls
 
 WEIGHTS = ("G3", "G2", "G4")
-EFFECTS = (*PRIMARY_CONTRASTS, ("G3", "G0"), ("G4", "G0"), ("G3", "G1"), ("G4", "G1"),
-           ("G4", "G2"), ("G3", "G2"), ("E-G2", "E-G1"), ("E-G1", "G0"), ("E-G2", "G0"),
-           ("G1", "E-G1"), ("G2", "E-G2"))
+EFFECTS = (
+    *PRIMARY_CONTRASTS,
+    ("G3", "G0"),
+    ("G4", "G0"),
+    ("G3", "G1"),
+    ("G4", "G1"),
+    ("G4", "G2"),
+    ("G3", "G2"),
+    ("E-G2", "E-G1"),
+    ("G1", "E-G1"),
+    ("G2", "E-G2"),
+)
 
 
 def graph_checks(inputs, layers, configs):
@@ -22,7 +33,7 @@ def graph_checks(inputs, layers, configs):
     same_access = all(inputs.accesses_of("E", c) == inputs.accesses_of("T", c) for c in inputs.class_ids)
     if same_access and (layers.p_e != layers.p_t or configs.g1_e != configs.g1_t):
         raise ValueError("identical accesses must preserve P and G1")
-    return dict(same_access=same_access, comparisons=reports)
+    return {"same_access": same_access, "comparisons": reports}
 
 
 def stability(partitions, graphs):
@@ -46,8 +57,17 @@ def stability(partitions, graphs):
             changed, total, _ = comembership_differences(left.membership, right.membership)
             if exact and changed:
                 raise ValueError("identical graph changed deterministic co-membership")
-            rows.append(dict(first=a, second=b, seed=seed, exact_weights=exact, within_tolerance=equal,
-                             equivalent=not changed, change=rate(changed, total)))
+            rows.append(
+                {
+                    "first": a,
+                    "second": b,
+                    "seed": seed,
+                    "exact_weights": exact,
+                    "within_tolerance": equal,
+                    "equivalent": not changed,
+                    "change": rate(changed, total),
+                }
+            )
     return rows
 
 
@@ -62,13 +82,26 @@ def frequencies(partitions, inventories):
         for entity, owners in sorted(writers.items()):
             for a, b in combinations(sorted(set(owners)), 2):
                 hits = sum(g[a] == g[b] for g in groups)
-                yield dict(config=config, entity=entity, first=a, second=b,
-                           successful_seeds=sorted(p.seed for p in runs),
-                           together=rate(hits, len(runs), "no_successful_seeds"))
+                yield {
+                    "config": config,
+                    "entity": entity,
+                    "first": a,
+                    "second": b,
+                    "successful_seeds": sorted(p.seed for p in runs),
+                    "together": rate(hits, len(runs), "no_successful_seeds"),
+                }
 
 
 def summarize(observations, names):
     stats = per_config_summary(observations, names)
+    for key, bucket in stats["per_config"].items():
+        rows = [r for r in observations if key == r["case"] + "|" + r["config"] and r["status"] == "success"]
+        bucket["collapsed"] = sum(bool(r.get("diagnostics", {}).get("collapsed")) for r in rows)
+        for metric, summary in bucket["metrics"].items():
+            values = [r["metrics"][metric] for r in rows if r["metrics"].get(metric) is not None]
+            summary["sample_sd"] = statistics.stdev(values) if len(values) > 1 else None
+            summary["sd_reason"] = None if len(values) > 1 else "fewer_than_two_values"
+            summary["reason"] = None if values else "no_successful_values"
     paired = paired_contrasts(observations, names, EFFECTS, rate_metrics=tuple(names))
     reversals = []
     for case, contrasts in paired["per_case"].items():
@@ -77,16 +110,24 @@ def summarize(observations, names):
                 summary["absolute"] = [abs(d) for d in summary["differences"]]
         for baseline in ("G0", "G1"):
             for metric in names:
-                vectors = {cfg: contrasts[cfg+"-"+baseline]["metrics"][metric] for cfg in WEIGHTS}
+                vectors = {cfg: contrasts[cfg + "-" + baseline]["metrics"][metric] for cfg in WEIGHTS}
                 changes = {cfg: dict(zip(v["seeds"], v["differences"])) for cfg, v in vectors.items()}
                 for seed in range(1, 11):
                     deltas = {cfg: vec.get(seed) for cfg, vec in changes.items()}
                     valid = [v for v in deltas.values() if v is not None]
                     reversal = min(valid) < -1e-12 and max(valid) > 1e-12 if len(valid) == 3 else None
-                    reversals.append(dict(case=case, seed=seed, metric=metric, baseline=baseline,
-                                          deltas=deltas, reversal=reversal,
-                                          reason=None if reversal is not None else "missing_matched_weight"))
-    return dict(descriptive=stats, paired=paired, reversals=reversals)
+                    reversals.append(
+                        {
+                            "case": case,
+                            "seed": seed,
+                            "metric": metric,
+                            "baseline": baseline,
+                            "deltas": deltas,
+                            "reversal": reversal,
+                            "reason": None if reversal is not None else "missing_matched_weight",
+                        }
+                    )
+    return {"descriptive": stats, "paired": paired, "reversals": reversals}
 
 
 def controls(*args, interpolation, **kwargs):

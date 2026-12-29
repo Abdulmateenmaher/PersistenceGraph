@@ -854,3 +854,4 @@ Formal work remains blocked. No new human labels, timing, reconciliation, sampli
 - [x] Verified integrated histories, protected tree baseline and proposal. Baseline Release build clean, 64 C# and 429 Python tests passed. [Gap matrix](docs/stage7-engineering-report.md).
 - [x] Site audit, design weights, agreement and writer recovery. Fixtures A–C and degeneracy checks passed (19 tests).
 - [x] Fixed partitions, matched rebuilds, seed and weight checks, omissions and size controls. Eleven further tests passed including fixtures D and E.
+- [x] Integrated Stage 6 projections, synthetic-only CLI, PowerShell modes, reports and fresh-process replay. Both Windows hosts passed, including refusal paths.

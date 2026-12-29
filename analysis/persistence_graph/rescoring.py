@@ -1,8 +1,9 @@
 """Fixed evidence comparisons. No graph construction or optimizer dependency."""
-from collections import Counter
-from dataclasses import asdict, dataclass
+
 import hashlib
 import json
+from collections import Counter
+from dataclasses import asdict, dataclass
 
 from .accuracy import rate
 from .membership import canonicalize_membership
@@ -22,12 +23,23 @@ class Partition:
     membership: tuple[int, ...]
 
     def __post_init__(self):
-        if (not self.case or not self.revision or self.config not in CONFIGS or CONFIGS[self.config] != self.rule
-                or type(self.seed) is not int or not 1 <= self.seed <= 10
-                or type(self.attempt) is not int or self.attempt < 1):
+        if (
+            not self.case
+            or not self.revision
+            or self.config not in CONFIGS
+            or CONFIGS[self.config] != self.rule
+            or type(self.seed) is not int
+            or not 1 <= self.seed <= 10
+            or type(self.attempt) is not int
+            or self.attempt < 1
+        ):
             raise ValueError("invalid partition identity")
-        if (type(self.membership) is not tuple or not self.classes or tuple(sorted(set(self.classes))) != self.classes
-                or any(not isinstance(c, str) or not c for c in self.classes)):
+        if (
+            type(self.membership) is not tuple
+            or not self.classes
+            or tuple(sorted(set(self.classes))) != self.classes
+            or any(not isinstance(c, str) or not c for c in self.classes)
+        ):
             raise ValueError("expected immutable ordered node population")
         canonicalize_membership(list(self.classes), self.membership)
 
@@ -62,10 +74,15 @@ def split_rate(flags):
 
 def difference(before, after):
     a, b = before["value"], after["value"]
-    delta = None if a is None or b is None else b-a
-    return dict(before=before, after=after, signed=delta, absolute=abs(delta) if delta is not None else None,
-                percentage_points=100*delta if delta is not None else None,
-                reason=None if delta is not None else before["reason"] or after["reason"])
+    delta = None if a is None or b is None else b - a
+    return {
+        "before": before,
+        "after": after,
+        "signed": delta,
+        "absolute": abs(delta) if delta is not None else None,
+        "percentage_points": 100 * delta if delta is not None else None,
+        "reason": None if delta is not None else before["reason"] or after["reason"],
+    }
 
 
 def rescore(partition, original, alternative, *, source, target, expected_hash):
@@ -76,32 +93,60 @@ def rescore(partition, original, alternative, *, source, target, expected_hash):
     common = entering = leaving = None
     if a is not None and b is not None:
         common = sorted(a.keys() & b.keys())
-        entering, leaving = sorted(b.keys()-a.keys()), sorted(a.keys()-b.keys())
+        entering, leaving = sorted(b.keys() - a.keys()), sorted(a.keys() - b.keys())
+
     def restricted(flags):
         return split_rate({k: flags[k] for k in common} if common is not None else None)
+
     if partition.fingerprint != expected_hash or partition.sizes != sizes:
         raise ValueError("partition changed during rescoring")
-    return dict(source=source, target=target, original_hash=expected_hash, verified_hash=partition.fingerprint,
-                sizes=sizes, original_flags=a, rescored_flags=b, entering=entering, leaving=leaving,
-                entering_count=len(entering) if entering is not None else None,
-                leaving_count=len(leaving) if leaving is not None else None,
-                own_denominators=difference(split_rate(a), split_rate(b)), common_entities=common,
-                common=difference(restricted(a), restricted(b)))
+    return {
+        "source": source,
+        "target": target,
+        "original_hash": expected_hash,
+        "verified_hash": partition.fingerprint,
+        "sizes": sizes,
+        "original_flags": a,
+        "rescored_flags": b,
+        "entering": entering,
+        "leaving": leaving,
+        "entering_count": len(entering) if entering is not None else None,
+        "leaving_count": len(leaving) if leaving is not None else None,
+        "own_denominators": difference(split_rate(a), split_rate(b)),
+        "common_entities": common,
+        "common": difference(restricted(a), restricted(b)),
+    }
 
 
 def rebuilt(explicit, tracked, reviewed, scope):
     """The same evidence on two independently built matched partitions."""
     if (explicit.case, explicit.revision, explicit.seed, explicit.classes, explicit.config) != (
-            tracked.case, tracked.revision, tracked.seed, tracked.classes, "E-"+tracked.config):
+        tracked.case,
+        tracked.revision,
+        tracked.seed,
+        tracked.classes,
+        "E-" + tracked.config,
+    ):
         raise ValueError("unmatched rebuilt partitions")
-    return dict(scope=scope, seed=tracked.seed, config=tracked.config,
-                explicit_hash=explicit.fingerprint, tracked_hash=tracked.fingerprint,
-                effect=difference(split_rate(splits(explicit, reviewed)), split_rate(splits(tracked, reviewed))))
+    return {
+        "scope": scope,
+        "seed": tracked.seed,
+        "config": tracked.config,
+        "explicit_hash": explicit.fingerprint,
+        "tracked_hash": tracked.fingerprint,
+        "effect": difference(split_rate(splits(explicit, reviewed)), split_rate(splits(tracked, reviewed))),
+    }
 
 
 def omissions(partition, writers):
     flags = splits(partition, writers)
     before = split_rate(flags)
-    return [dict(entity=e, effect=difference(before, rate(before["numerator"]-int(flag), len(flags)-1,
-                                                         "no_remaining_entities")))
-            for e, flag in flags.items()]
+    return [
+        {
+            "entity": e,
+            "effect": difference(
+                before, rate(before["numerator"] - int(flag), len(flags) - 1, "no_remaining_entities")
+            ),
+        }
+        for e, flag in flags.items()
+    ]
