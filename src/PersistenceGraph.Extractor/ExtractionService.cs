@@ -18,6 +18,8 @@ public sealed class ExtractionOptions
 
     public required string OutDirectory { get; init; }
 
+    public string? DocumentManifest { get; init; }
+
     public string? Commit { get; init; }
 }
 
@@ -247,6 +249,11 @@ public sealed class ExtractionService
             Path.Combine(options.OutDirectory, "persistence-summary.json"),
             JsonSerializer.Serialize(summaries, JsonPretty),
             new UTF8Encoding(false));
+
+        if (options.DocumentManifest is not null)
+        {
+            await CompiledDocuments.ExportAsync(options.DocumentManifest, manifest, session, classes, rootPath);
+        }
 
         return new ExtractionResult
         {

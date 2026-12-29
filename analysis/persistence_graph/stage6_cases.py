@@ -29,6 +29,7 @@ import re
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from . import protocol as protocol_module
 
@@ -59,7 +60,7 @@ DEFAULT_FORMAL_CASES: dict[str, dict] = {
 CASE_HASH: dict[str, int] = {"A": 1, "B": 2}  # Proposal Section 4.9 size-control seed formula: a = 1 Todo, 2 Jellyfin.
 
 EXCLUDED_SEGMENTS = {"obj", "bin", ".git"}
-GENERATED_SUFFIXES = (".g.cs", ".designer.cs")
+GENERATED_SUFFIXES = (".g.cs", ".designer.cs", ".generated.cs")
 
 
 class FormalExecutionBlocked(RuntimeError):
@@ -82,11 +83,15 @@ def validate_case_config(case: dict, *, where: str = "case") -> dict:
     build_project = case.get("build_project")
     if not isinstance(build_project, str) or not build_project.endswith(".csproj"):
         raise ValueError(f"{where}: build_project must be a .csproj path, got {build_project!r}")
-    if build_project.replace("\\", "/").startswith(("/", "../")) or ".." in Path(build_project).parts:
+    if ":" in build_project or build_project.replace("\\", "/").startswith(("/", "../")) or ".." in build_project.replace("\\", "/").split("/"):
         raise ValueError(f"{where}: build_project must be repository-relative without '..', got {build_project!r}")
     repository = case.get("repository")
     if repository is not None and not (isinstance(repository, str) and repository.startswith(("http://", "https://"))):
         raise ValueError(f"{where}: repository must be an http(s) URL or null, got {repository!r}")
+    if repository:
+        url = urlsplit(repository)
+        if not url.hostname or url.username is not None or url.query or url.fragment:
+            raise ValueError("Expected a public repository URL without credentials or query")
     props = case.get("build_properties", {})
     if not isinstance(props, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in props.items()):
         raise ValueError(f"{where}: build_properties must be a string-to-string object")
@@ -158,6 +163,15 @@ def verify_source_commit(source_root: Path, expected_commit: str) -> dict:
         result["reason"] = f"git rev-parse HEAD failed (exit {proc.returncode})"
         return result
     result["observed_commit"] = observed
+    try:
+        status = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"],
+                                cwd=source_root, capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError) as exc:
+        result["reason"] = f"cannot verify worktree: {exc}"
+        return result
+    if status.returncode or status.stdout:
+        result["reason"] = "checkout is dirty or git status failed"
+        return result
     result["status"] = "MATCH" if observed == expected_commit else "MISMATCH"
     result["reason"] = "HEAD equals the pinned commit" if observed == expected_commit else "HEAD differs from the pinned commit"
     return result
@@ -193,7 +207,7 @@ def file_eligibility(relative_path: str) -> tuple[bool, str]:
     Returns (eligible, reason)."""
     rel = relative_path.replace("\\", "/")
     parts = [p for p in rel.split("/") if p not in ("", ".")]
-    if rel.startswith("/") or ".." in parts:
+    if ":" in rel or any(p in ("", ".", "..") for p in rel.split("/")):
         return False, "unsafe path (absolute or containing '..')"
     lower = rel.lower()
     if not lower.endswith(".cs"):
@@ -204,7 +218,7 @@ def file_eligibility(relative_path: str) -> tuple[bool, str]:
         return False, "generated code file"
     if any(part.lower() == "migrations" for part in parts):
         return False, "EF Core migration file"
-    if any("test" in part.lower() for part in parts[:-1]):
+    if any(part.lower() in {"test", "tests"} or part.lower().endswith(".tests") for part in parts[:-1]):
         return False, "inside a test project directory"
     return True, "eligible production C# source file"
 
@@ -324,12 +338,14 @@ def formal_execution_gate(protocol_dir: Path) -> dict:
     protocol is DRAFT, unapproved, invalid, or its fingerprint cannot be
     computed. Returns explicit reasons; never silently allows."""
     protocol_dir = Path(protocol_dir)
-    reasons: list[str] = []
+    # No trusted approval, review or freeze record exists in this engineering release.
+    reasons = ["Stage 5 human validation deferred", "D1-D7 pending",
+               "Explicit formal authorization and scientific prerequisites unverified"]
     fingerprint: str | None = None
     status_text: str | None = None
     try:
         fingerprint = protocol_module.compute_protocol_fingerprint(protocol_dir)
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, AttributeError, TypeError, KeyError) as exc:
         reasons.append(f"protocol fingerprint unavailable: {exc}")
     proto_path = protocol_dir / "research-protocol.json"
     approved = False
@@ -337,8 +353,8 @@ def formal_execution_gate(protocol_dir: Path) -> dict:
         try:
             data = json.loads(proto_path.read_text(encoding="utf-8-sig"))
             status_text = data.get("status")
-            approved = bool((data.get("researcher_approval") or {}).get("approved"))
-        except (OSError, json.JSONDecodeError) as exc:
+            approved = (data.get("researcher_approval") or {}).get("approved") is True
+        except (OSError, ValueError, AttributeError, TypeError) as exc:
             reasons.append(f"research-protocol.json unreadable: {exc}")
     else:
         reasons.append("research-protocol.json missing")
@@ -350,7 +366,7 @@ def formal_execution_gate(protocol_dir: Path) -> dict:
         validation = protocol_module.validate_protocol(protocol_dir)
         if not validation.get("valid"):
             reasons.append(f"protocol validation failed: {validation.get('errors')}")
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, AttributeError, TypeError, KeyError) as exc:
         reasons.append(f"protocol validation unavailable: {exc}")
     allowed = not reasons
     return {

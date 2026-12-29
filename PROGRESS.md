@@ -836,3 +836,5 @@ The researcher accepted D1 through D7 as documented. Exact-line reconciliation i
 ## Stage 6 integration audit
 
 Both local histories located. The Windows recovery safeguards and Stage 6 proposal plan are being integrated on a feature branch. D1–D7 remain pending. Stage 5 human validation stays deferred.
+
+The two histories were integrated at 97a7bbd. All 29 Windows review and PowerShell regression tests passed with temporary fixtures. The original D: baseline had three timer wrapper parse failures. The first compiled-frame test run passed 28 case, evidence and sampling tests, including a separate synthetic Git checkout with restore and two Release builds. No formal source was used.
