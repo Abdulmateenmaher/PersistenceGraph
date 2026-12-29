@@ -27,8 +27,6 @@ jobs:
     name: Python ${{ matrix.python-version }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    outputs:
-      failure_tail: ${{ steps.expose.outputs.tail }}
     strategy:
       fail-fast: false
       matrix:
@@ -63,11 +61,22 @@ jobs:
         shell: bash
         run: |
           {
-            echo 'tail<<PG_EOF'
+            echo '## unittest failures (tail)'
             grep -E "^(FAIL|ERROR):" unittest-output.txt || true
+            echo '```'
             tail -n 120 unittest-output.txt
-            echo 'PG_EOF'
-          } >> "$GITHUB_OUTPUT"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          python3 - << 'PYEOF'
+          from pathlib import Path
+          p = Path("unittest-output.txt")
+          text = p.read_text(errors="replace") if p.exists() else "unittest-output.txt missing"
+          lines = [l for l in text.splitlines() if l.startswith(("FAIL:", "ERROR:"))]
+          tail = "\n".join(text.splitlines()[-80:])
+          msg = "\n".join(lines + ["---"] + tail) if lines else tail
+          esc = msg.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print(f"::error title=unittest failure tail::{esc}")
+          PYEOF
 
   dotnet:
     name: .NET Release build and tests (Windows)
@@ -89,8 +98,6 @@ jobs:
     name: Stage 7 wrapper under PowerShell 5.1 and 7 (Windows)
     runs-on: windows-latest
     timeout-minutes: 30
-    outputs:
-      failure_tail: ${{ steps.expose.outputs.tail }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -144,9 +151,11 @@ jobs:
         run: |
           $log = Join-Path $env:RUNNER_TEMP "stage7-powershell.log"
           $tail = if (Test-Path $log) { Get-Content $log -Tail 120 } else { "log file missing" }
-          "tail<<PG_EOF" | Out-File -Encoding utf8 -Append $env:GITHUB_OUTPUT
-          $tail | Out-File -Encoding utf8 -Append $env:GITHUB_OUTPUT
-          "PG_EOF" | Out-File -Encoding utf8 -Append $env:GITHUB_OUTPUT
+          "## Stage 7 PowerShell log (tail)" | Out-File -Encoding utf8 -Append $env:GITHUB_STEP_SUMMARY
+          $tail | Out-File -Encoding utf8 -Append $env:GITHUB_STEP_SUMMARY
+          $msg = ($tail -join "`n")
+          $esc = $msg.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+          Write-Output "::error title=Stage 7 PowerShell log tail::$esc"
 
   hygiene:
     name: Repository hygiene
