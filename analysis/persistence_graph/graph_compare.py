@@ -21,6 +21,8 @@ for G1/G2. No normalization or weight redistribution happens here.
 
 from __future__ import annotations
 
+import math
+
 from .differences import PRIMARY_TOLERANCE, contrast, identity_max_deviation
 from .layers import EdgeMap, GraphConfigurations, LayerSet
 
@@ -45,6 +47,12 @@ def _support(edge_map: EdgeMap | None) -> set:
 def compare_graphs(name: str, higher: EdgeMap | None, lower: EdgeMap | None,
                    *, tolerance: float = PRIMARY_TOLERANCE) -> dict:
     """Full comparison record for one directed contrast higher - lower."""
+    if not math.isfinite(tolerance) or tolerance < 0:
+        raise ValueError("invalid contrast tolerance")
+    for edges in (higher, lower):
+        if edges is not None and any(i >= j or i < 0 or not math.isfinite(w) or w <= 0
+                                     for (i, j), w in edges.items()):
+            raise ValueError("expected positive finite weights on canonical pairs")
     base = contrast(name, higher, lower)
     if higher is None or lower is None:
         missing = [label for label, graph in ((name.split("-")[0], higher), (name.split("-")[-1], lower))
@@ -58,7 +66,8 @@ def compare_graphs(name: str, higher: EdgeMap | None, lower: EdgeMap | None,
             "total_abs_difference": None, "mean_abs_difference": None,
             "max_abs_difference": None, "signed_sum_difference": None,
             "identical_graphs": None,
-            "differences": {},
+            "differences": {}, "absolute_differences": {}, "changed_pairs": None,
+            "counts_by_tolerance": None, "exactly_equal": None,
         }
     higher_support, lower_support = _support(higher), _support(lower)
     added = sorted(higher_support - lower_support)
@@ -83,6 +92,10 @@ def compare_graphs(name: str, higher: EdgeMap | None, lower: EdgeMap | None,
         "added_edges": len(added), "added_edge_pairs": [list(p) for p in added],
         "removed_edges": len(removed), "removed_edge_pairs": [list(p) for p in removed],
         "changed_edges": len(changed_both),
+        "changed_pairs": counts["changed"],
+        "counts_by_tolerance": base.counts_by_tolerance,
+        "exactly_equal": higher == lower,
+        "absolute_differences": {f"{i}-{j}": abs(d) for (i, j), d in sorted(base.differences.items())},
         "unchanged_edges": base.pairs_compared - counts["changed"],
         "increased": counts["increased"], "decreased": counts["decreased"],
         "total_abs_difference": base.sum_abs,
@@ -135,6 +148,13 @@ def build_comparison_report(layers: LayerSet, configs: GraphConfigurations,
         "tolerance": tolerance,
         "layer_available": layer_status,
         "configuration_available": config_status,
+        "unavailable_reasons": {
+            name: [f"zero-total layer {layer}" for layer in
+                   (["S"] + (["P_" + name[-1]] if name != "G0" else []) +
+                    (["Q_" + name[-1]] if name.startswith(("G2", "G3", "G4")) else []))
+                   if not layer_status[layer]]
+            for name, available in config_status.items() if not available
+        },
         "contrasts": contrasts,
         "identity": identity,
         "empty_layers": [name for name, ok in layer_status.items() if not ok],

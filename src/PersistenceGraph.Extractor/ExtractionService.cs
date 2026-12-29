@@ -72,7 +72,15 @@ public sealed class ExtractionService
     public async Task<ExtractionResult> ExtractAsync(ExtractionOptions options)
     {
         var loader = new WorkspaceLoader();
-        using var session = await loader.LoadAsync(options.ProjectOrSolution, options.RootProjectName);
+        if (options.DocumentManifest is not null)
+        {
+            var output = Path.GetFullPath(options.OutDirectory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            var sidecar = Path.GetFullPath(options.DocumentManifest);
+            if (File.Exists(sidecar) || sidecar.StartsWith(output, StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Use a new document manifest path outside the extraction directory.");
+        }
+        using var session = await loader.LoadAsync(options.ProjectOrSolution, options.RootProjectName,
+            evaluationBuild: options.DocumentManifest is not null);
         var rootProject = session.Solution.GetProject(session.RootProjectId) ?? throw new InvalidOperationException("Root project missing.");
         var rootPath = FindRoot(rootProject.FilePath!);
         var scanner = new ProductionClassScanner();

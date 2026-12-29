@@ -18,6 +18,7 @@ Rules enforced here:
 from __future__ import annotations
 
 import statistics
+import math
 
 from .membership import comembership_differences
 
@@ -29,12 +30,12 @@ PRIMARY_CONTRASTS = (("G1", "G0"), ("G2", "G1"), ("G2", "G0"))
 
 def _summarize_differences(differences: list[float], *, tie_tolerance: float = 1e-12) -> dict:
     if not differences:
-        return {"n": 0, "median": None, "mean": None, "min": None, "max": None,
+        return {"n": 0, "range": None, "unavailable_reason": "no matched values", "median": None, "mean": None, "min": None, "max": None,
                 "increases": 0, "ties": 0, "decreases": 0, "differences": []}
     increases = sum(1 for d in differences if d > tie_tolerance)
     decreases = sum(1 for d in differences if d < -tie_tolerance)
     return {
-        "n": len(differences),
+        "n": len(differences), "range": max(differences)-min(differences),
         "median": statistics.median(differences),
         "mean": statistics.fmean(differences),
         "min": min(differences), "max": max(differences),
@@ -44,11 +45,28 @@ def _summarize_differences(differences: list[float], *, tie_tolerance: float = 1
     }
 
 
+def _validate_observations(observations, metric_names):
+    unique = set()
+    revisions = {}
+    for obs in observations:
+        key = obs["case"], obs["config"], obs["seed"]
+        if key in unique or type(obs["seed"]) is not int:
+            raise ValueError("duplicate observation or invalid seed")
+        unique.add(key)
+        if revisions.setdefault(obs["case"], obs.get("revision")) != obs.get("revision"):
+            raise ValueError("cannot pool different revisions")
+        for m in metric_names:
+            v = (obs.get("metrics") or {}).get(m)
+            if v is not None and (type(v) not in (int, float) or not math.isfinite(v)):
+                raise ValueError("metrics must be finite numbers or unavailable")
+
+
 def per_config_summary(observations: list[dict], metric_names: list[str]) -> dict:
     """Per (case, config) descriptive summary across seeds.
 
     Each observation: {case, config, seed, status, metrics: {name: float|None},
     membership?}. Failed/unavailable attempts are counted, not dropped."""
+    _validate_observations(observations, metric_names)
     grouped: dict[tuple[str, str], dict] = {}
     for obs in observations:
         key = (obs.get("case", ""), obs.get("config", ""))
@@ -75,7 +93,8 @@ def per_config_summary(observations: list[dict], metric_names: list[str]) -> dic
         for metric in metric_names:
             values = sorted(bucket["values"][metric])
             metrics[metric] = {
-                "n": len(values),
+                "n": len(values), "missing_success_values": bucket["success"] - len(values),
+                "range": max(values)-min(values) if values else None,
                 "mean": statistics.fmean(values) if values else None,
                 "median": statistics.median(values) if values else None,
                 "min": min(values) if values else None,
@@ -100,6 +119,7 @@ def paired_contrasts(observations: list[dict], metric_names: list[str],
     seeds where BOTH attempts succeeded with a non-None metric. Membership
     change is computed where both memberships are present. Cases are never
     pooled."""
+    _validate_observations(observations, metric_names)
     by_key: dict[tuple[str, str, int], dict] = {}
     for obs in observations:
         key = (obs.get("case", ""), obs.get("config", ""), obs.get("seed"))
@@ -133,11 +153,14 @@ def paired_contrasts(observations: list[dict], metric_names: list[str],
                     used_seeds.append(seed)
                 summary = _summarize_differences(diffs, tie_tolerance=tie_tolerance)
                 summary["seeds"] = used_seeds
+                summary["missing_seeds"] = sorted(set(seeds) - set(used_seeds))
                 if metric in rate_metrics and diffs:
+                    summary["percentage_points"] = [d * 100 for d in diffs]
                     summary["percentage_point_median"] = summary["median"] * 100.0
                     summary["percentage_point_mean"] = summary["mean"] * 100.0
                 metric_out[metric] = summary
 
+            pair_counts = []
             membership_changes: list[float] = []
             for seed in matched_seeds:
                 hi_m = by_key[(case, higher, seed)].get("membership")
@@ -145,10 +168,12 @@ def paired_contrasts(observations: list[dict], metric_names: list[str],
                 if hi_m is None or lo_m is None:
                     continue
                 _disagree, _total, fraction = comembership_differences(lo_m, hi_m)
+                pair_counts.append(dict(seed=seed, changed=_disagree, pairs=_total, fraction=fraction))
                 if fraction is not None:
                     membership_changes.append(fraction)
             case_out[label] = {
-                "matched_seed_attempts": len(matched_seeds),
+                "matched_seed_attempts": len(matched_seeds), "pair_counts": pair_counts,
+                "unmatched_seeds": sorted(set(seeds) - set(matched_seeds)),
                 "metrics": metric_out,
                 "membership_change": _summarize_differences(membership_changes,
                                                             tie_tolerance=tie_tolerance),

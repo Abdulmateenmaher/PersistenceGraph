@@ -21,7 +21,6 @@ from .stage6_cases import ensure_empty_output_dir, load_case_config
 PASS = "PASS"
 FAIL = "FAIL"
 PENDING_RESEARCHER = "PENDING_RESEARCHER"
-pending_local = "PENDING_LOCAL_EXECUTION"
 BLOCKED = "BLOCKED_BY_PROTOCOL"
 DEFERRED = "DEFERRED"
 
@@ -29,7 +28,7 @@ COMPONENT_MODULES = (
     "stage6_cases", "formal_sampling", "reviewer_package", "reference_labels",
     "graph_compare", "connectivity_report", "community_diagnostics",
     "randomization", "paired_statistics", "experiment_plan",
-    "stage6_reporting",
+    "stage6_reporting", "stage6_evidence", "review_lock",
 )
 
 RESEARCHER_DECISIONS = ("D1", "D2", "D3", "D4", "D5", "D6", "D7")
@@ -139,11 +138,9 @@ def build_stage6_readiness(protocol_dir: Path) -> Stage6ReadinessReport:
                "Stage 6 engineering does not resume, reset or regenerate it",
                "researcher resumes human review only under the Stage 5 workflow")
 
-    # Local Windows verification.
-    report.add("S6-R14", "windows_verification", pending_local,
-               "dotnet/PowerShell verification is researcher-machine work; see "
-               "docs/stage6-local-verification.md",
-               "run docs/stage6-local-verification.md commands on Windows")
+    report.add("S6-R14", "windows_verification", "DOCUMENTED",
+               "See docs/stage6-local-verification.md for the recorded Windows test run.",
+               "This readiness command does not rerun the suites.")
 
     # Todo/Jellyfin cell count is data-dependent.
     report.add("S6-R15", "jellyfin_k", PENDING_RESEARCHER,
@@ -176,7 +173,7 @@ def _report_markdown(report: Stage6ReadinessReport) -> str:
 
 def write_stage6_readiness(report: Stage6ReadinessReport, output_dir: Path,
                            *, overwrite: bool = False) -> list[Path]:
-    output_dir = ensure_empty_output_dir(Path(output_dir), overwrite=overwrite)
+    output_dir = ensure_empty_output_dir(Path(output_dir))
     json_path = output_dir / "stage6-readiness.json"
     md_path = output_dir / "stage6-readiness.md"
     json_path.write_text(json.dumps(report.to_dict(), indent=2, sort_keys=True) + "\n", encoding="utf-8")

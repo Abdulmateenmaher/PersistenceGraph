@@ -37,10 +37,17 @@ public sealed class WorkspaceLoader
         }
     }
 
-    public async Task<WorkspaceSession> LoadAsync(string projectOrSolution, string? rootProjectName)
+    public async Task<WorkspaceSession> LoadAsync(string projectOrSolution, string? rootProjectName,
+        bool evaluationBuild = false)
     {
         EnsureLocator();
-        var workspace = MSBuildWorkspace.Create();
+        var workspace = evaluationBuild
+            ? MSBuildWorkspace.Create(new Dictionary<string, string>
+            {
+                ["Configuration"] = "Release",
+                ["OpenApiGenerateDocuments"] = "false"
+            })
+            : MSBuildWorkspace.Create();
         workspace.SkipUnrecognizedProjects = false;
         // Referenced production projects must load as source projects (not compiled metadata) so that
         // cross-project classes, DbContexts and entities resolve from source declarations. With

@@ -13,7 +13,7 @@ import re
 from .pilot_review_validation import ACTIVE_DURATION_ROUNDING_TOLERANCE_MINUTES
 from .review_packet import reviewer_index
 from .reviewer_package import ANNOTATION_COLUMNS, TIMING_COLUMNS, scan_for_leakage
-from .stage6_cases import fingerprint_file
+from .stage6_cases import fingerprint_file, guard_revision
 from .stage6_evidence import span_coordinates, write_new
 from .stage6_reporting import hash_tree
 
@@ -211,6 +211,7 @@ def prepare_selection(lock: tuple[Path, str], revision: str, source: Path, out: 
     from .formal_sampling import draw_jellyfin_sample
     from .stage6_evidence import sampling_records
     from .reviewer_package import write_reviewer_package
+    guard_revision(revision)
     root, digest = lock
     verify_lock(root, digest, revision, "predictions")
     frame = json.loads((root / "frame.json").read_text(encoding="utf8"))

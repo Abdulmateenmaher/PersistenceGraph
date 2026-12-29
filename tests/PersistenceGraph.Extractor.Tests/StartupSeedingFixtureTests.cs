@@ -58,6 +58,38 @@ public class StartupSeedingFixtureTests
         });
     }
 
+    [Fact]
+    public async Task OptionalDocumentManifestPreservesExcludedPartialAndOriginalExports()
+    {
+        WorkspaceLoader.EnsureLocator();
+        var temp = Directory.CreateTempSubdirectory("pg-documents-");
+        try
+        {
+            var sidecar = Path.Combine(temp.FullName, "compiled.json");
+            var options = new ExtractionOptions
+            {
+                ProjectOrSolution = StartupSeedingProject, Case = "synthetic",
+                OutDirectory = Path.Combine(temp.FullName, "extraction"), DocumentManifest = sidecar,
+            };
+            var service = new ExtractionService();
+            await service.ExtractAsync(options);
+            Assert.Equal(14, Directory.GetFiles(options.OutDirectory).Length);
+            using var manifest = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(sidecar));
+            var rows = manifest.RootElement.GetProperty("Documents").EnumerateArray().ToList();
+            var partial = rows.Single(r => r.GetProperty("File").GetString()!.EndsWith("/Spanning.Other.cs"));
+            Assert.Empty(partial.GetProperty("Declarations").EnumerateArray());
+            Assert.Contains("startupSeeding", partial.GetProperty("Exclusions").EnumerateArray().Select(x => x.GetString()));
+            var helper = rows.Single(r => r.GetProperty("File").GetString()!.EndsWith("/Helper.cs"));
+            Assert.Single(helper.GetProperty("Declarations").EnumerateArray());
+            Assert.Equal(64, helper.GetProperty("Sha256").GetString()!.Length);
+            await Assert.ThrowsAsync<IOException>(() => service.ExtractAsync(options));
+        }
+        finally
+        {
+            temp.Delete(recursive: true);
+        }
+    }
+
     private static string ClassName(string classId) => classId.Split('.').Last();
 
     [Fact]

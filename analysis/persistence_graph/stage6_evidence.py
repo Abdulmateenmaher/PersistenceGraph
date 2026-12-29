@@ -9,10 +9,13 @@ import re
 import subprocess
 import time
 
+from .connectivity_report import build_connectivity_report
+
 from .formal_sampling import CensusRecord, FrameRecord, build_todo_census, keyword_hit
 from .inputs import REQUIRED_FILES, load_inputs, read_csv_rows
+from .layers import normalize, structural_raw_pairs
 from .review_packet import reviewer_index
-from .stage6_cases import fingerprint_file, stable_file_id, verify_source_commit
+from .stage6_cases import fingerprint_file, guard_revision, stable_file_id, verify_source_commit
 
 EXPORTS = (*REQUIRED_FILES, "contexts.jsonl", "entities.jsonl", "operations.jsonl",
            "tracking-evidence.jsonl", "persistence-diagnostics.jsonl", "unresolved.jsonl",
@@ -45,9 +48,11 @@ def replay_commands(project: str) -> list[list[str]]:
 
 def record_replay(root: Path, project: str, commit: str, out: Path, *, run) -> dict:
     """Record an isolated replay via an injected runner. No live formal runner is provided."""
+    guard_revision(commit)
     if verify_source_commit(root, commit)["status"] != "MATCH":
         raise ValueError("clean pinned revision required")
-    if not project.endswith(".csproj") or not (root / project).resolve(strict=True).is_relative_to(root.resolve()):
+    if (not project.endswith(".csproj") or Path(project).anchor or ".." in Path(project).parts
+            or not (root / project).resolve(strict=True).is_relative_to(root.resolve())):
         raise ValueError("invalid build project")
     if out.resolve().is_relative_to(root.resolve()):
         raise ValueError("logs must be outside checkout")
@@ -180,7 +185,7 @@ def _predictions(folder, files, inputs, entities, operations, episodes):
             raise ValueError("duplicate or inconsistent operation site")
         seen.add(key)
         evidence = op["TrackingEvidenceKey"]
-        if evidence and episodes[evidence]["EntityId"] != eid:
+        if evidence and (episodes[evidence]["EntityId"] != eid or episodes[evidence]["ContextId"] != ctx):
             raise ValueError("episode has different mapped entity")
         if kind in {"Unsupported", "Unresolved"} and op["SupportStatus"] == kind:
             continue
@@ -188,7 +193,9 @@ def _predictions(folder, files, inputs, entities, operations, episodes):
                 or entities[eid]["ContextId"] != ctx or not op["ApiSignature"]):
             raise ValueError("invalid supported operation")
         if kind == "WriteB" and (not evidence or not episodes[evidence]["FeasiblePath"]
-                                 or not episodes[evidence]["SameContext"] or not episodes[evidence]["ModificationLocations"]):
+                                 or not episodes[evidence]["SameContext"] or not episodes[evidence]["ModificationLocations"]
+                                 or not episodes[evidence]["LocalInstance"] or not episodes[evidence]["ModifiedProperties"]
+                                 or not episodes[evidence]["RetrievalSite"] or not episodes[evidence]["SaveSite"]):
             raise ValueError("missing tracked-write evidence")
     for rule in ("E", "T"):
         access, writers = set(), defaultdict(set)
@@ -214,11 +221,15 @@ def _predictions(folder, files, inputs, entities, operations, episodes):
 def private_frame(root: Path, folder: Path, sidecar: Path, *, revision: str, exposures: list[dict],
                   workflow_evidence: str | None, application_projects: set[str] | None = None) -> dict:
     """Validate the private population from a clean revision before any selection."""
+    guard_revision(revision)
     if verify_source_commit(root, revision)["status"] != "MATCH":
         raise ValueError("source commit or cleanliness mismatch")
     inputs = load_inputs(folder)
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf8"))
     docs = json.loads(sidecar.read_text(encoding="utf8"))
+    if (manifest["Counts"].get("compileErrors") != 0 or len(inputs.class_ids) != manifest["Counts"]["productionClasses"]
+            or not docs["RootProject"].endswith(".csproj") or not (root / docs["RootProject"]).resolve(strict=True).is_relative_to(root.resolve())):
+        raise ValueError("missing compilation evidence")
     if (docs["Failures"] or docs["Commit"] != revision or manifest["Commit"] != revision
             or docs["Case"] != manifest["Case"] or not docs["Documents"]):
         raise ValueError("incomplete or inconsistent workspace")
@@ -258,21 +269,14 @@ def private_frame(root: Path, folder: Path, sidecar: Path, *, revision: str, exp
         for eid in ids:
             sets[eid].append(c)
     patterns = {tuple(sorted(v)) for v in sets.values() if len(v) >= 2}
-    calls = {c["siteid"] for c in inputs.calls if c["caller"] != c["target"]
-             and c["caller"] in classes and c["target"] in classes}
+    _unique(inputs.calls, "siteid")
+    indices = {cid: i for i, cid in enumerate(inputs.class_ids)}
+    pairs, _, _ = structural_raw_pairs(inputs.calls, indices)
+    calls = sum(pairs.values())
     status = ("PENDING_WORKFLOW_EVIDENCE" if not workflow_evidence else
               "INELIGIBLE" if not calls or not patterns else
               "ILLUSTRATION_ONLY" if len(patterns) == 1 else "ELIGIBLE")
-    from .connectivity_report import build_connectivity_report
-    from .layers import normalize
-    indices = {cid: i for i, cid in enumerate(inputs.class_ids)}
-    pairs = {}
-    for call in inputs.calls:
-        if call["siteid"] in calls:
-            pair = tuple(sorted((indices[call["caller"]], indices[call["target"]])))
-            if pairs.setdefault(call["siteid"], pair) != pair:
-                raise ValueError("conflicting structural site")
-    structural = normalize(dict(Counter(pairs.values())))
+    structural = normalize(pairs)
     dispatch = _rows(folder / "unresolved.jsonl")
     profiles = {rule: build_connectivity_report(inputs.class_ids, structural, inputs.writers[rule],
                                                 inputs.entity_context, indirect_calls=dispatch)
@@ -282,7 +286,7 @@ def private_frame(root: Path, folder: Path, sidecar: Path, *, revision: str, exp
                 hashes={name: fingerprint_file(folder / name) for name in EXPORTS}, files=files,
                 mapped_names=sorted(names), operations=operations, episodes=episodes, entities=entities,
                 class_ids=inputs.class_ids, workflow_evidence=workflow_evidence, eligibility=status,
-                distinct_patterns=len(patterns), resolved_sites=len(calls),
+                distinct_patterns=len(patterns), resolved_sites=calls,
                 census=build_todo_census(handlers) if application_projects else None)
 
 

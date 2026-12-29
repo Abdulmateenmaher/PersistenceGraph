@@ -25,7 +25,9 @@ import csv
 import json
 from pathlib import Path
 
-from .stage6_cases import FormalExecutionBlocked, ensure_empty_output_dir, formal_execution_gate
+from .protocol import compute_protocol_fingerprint
+from .stage6_cases import (FormalExecutionBlocked, ensure_empty_output_dir, formal_execution_gate,
+                           load_case_config, fingerprint_file)
 
 # (rule, graph, formula) -- Proposal Table C1 / protocol/graph-configurations.json.
 CONFIGURATION_MATRIX = (
@@ -46,7 +48,7 @@ PLAN_COLUMNS = ["run_id", "case_code", "seed", "rule", "graph", "attempt",
 def formal_run_id(case_code: str, seed: int, rule: str, graph: str, attempt: int = 1) -> str:
     if case_code not in CASE_CODES:
         raise ValueError(f"case_code must be one of {CASE_CODES}, got {case_code!r}")
-    if isinstance(seed, bool) or seed not in SEEDS:
+    if type(seed) is not int or seed not in SEEDS:
         raise ValueError(f"seed must be in 1..10, got {seed!r}")
     if (rule, graph) not in {(r, g) for r, g, _f in CONFIGURATION_MATRIX}:
         raise ValueError(f"({rule!r}, {graph!r}) is not an approved (rule, graph) configuration")
@@ -78,6 +80,11 @@ def validate_plan(rows: list[dict], *, expected_total: int = 140) -> dict:
     """Validates a plan: total, unique run IDs, complete case x seed x matrix
     coverage. Returns explicit issue lists (never silently passes)."""
     issues: list[str] = []
+    if any(not isinstance(row, dict) or not isinstance(row.get("run_id"), str) for row in rows):
+        return {"valid": False, "issues": ["invalid row or run ID"], "rows": len(rows)}
+    expected_rows = generate_plan()
+    if rows != expected_rows:
+        issues.append("rows disagree with approved order, identities, formulas or blank fields")
     run_ids = [r.get("run_id", "") for r in rows]
     if len(rows) != expected_total:
         issues.append(f"plan has {len(rows)} rows, expected {expected_total}")
@@ -86,7 +93,8 @@ def validate_plan(rows: list[dict], *, expected_total: int = 140) -> dict:
         issues.append(f"duplicate run IDs: {duplicates}")
     expected = {(c, s, r, g) for c in CASE_CODES for s in SEEDS
                 for r, g, _f in CONFIGURATION_MATRIX}
-    actual = {(r.get("case_code"), r.get("seed"), r.get("rule"), r.get("graph")) for r in rows}
+    actual = {(r.get("case_code"), r.get("seed"), r.get("rule"), r.get("graph")) for r in rows
+              if type(r.get("seed")) is int and all(isinstance(r.get(k), str) for k in ("case_code", "rule", "graph"))}
     missing = sorted(expected - actual)
     extra = sorted(actual - expected)
     if missing:
@@ -104,29 +112,50 @@ def resume_plan(plan_rows: list[dict], ledger_rows: list[dict]) -> dict:
     (never attempted, or failed/unavailable and awaiting a numbered retry),
     the completed first-success run IDs, and ledger IDs unknown to the plan.
     """
-    plan_ids = {r["run_id"] for r in plan_rows}
-    completed: dict[str, str] = {}
-    unknown_ledger: list[str] = []
+    if not validate_plan(plan_rows)["valid"]:
+        raise ValueError("invalid base plan")
+    index = {r["run_id"].rsplit("-", 1)[0]: r for r in plan_rows}
+    attempts = {key: {} for key in index}
+    unknown = []
+    protocol, revisions = set(), {}
     for row in ledger_rows:
-        run_id = row.get("run_id", "")
-        if run_id not in plan_ids:
-            unknown_ledger.append(run_id)
+        rid = row["run_id"]
+        key, _, suffix = rid.rpartition("-")
+        if key not in index:
+            unknown.append(rid)
             continue
-        key = f"{row.get('case_code', run_id[:1])}|{row.get('seed', '')}|{row.get('rule', '')}|{row.get('graph', '')}"
-        if row.get("status") == "success" and key not in completed:
-            completed[key] = run_id
-    remaining = []
-    for row in plan_rows:
-        key = f"{row['case_code']}|{row['seed']}|{row['rule']}|{row['graph']}"
-        if key not in completed:
-            remaining.append(dict(row))
+        base = index[key]
+        number = int(suffix)
+        if (number < 1 or suffix != f"{number:02d}" or number in attempts[key]
+                or row.get("attempt", number) != number
+                or any(row.get(k, base[k]) != base[k] for k in ("case_code", "seed", "rule", "graph"))
+                or row.get("status") not in {"success", "failure", "unavailable"}):
+            raise ValueError(f"inconsistent or repeated attempt {rid}")
+        protocol.add(row.get("protocol_fingerprint"))
+        rev = row.get("revision")
+        if revisions.setdefault(base["case_code"], rev) != rev or len(protocol) != 1:
+            raise ValueError("mixed protocol or case revisions")
+        attempts[key][number] = row
+    completed, remaining, next_attempts = [], [], []
+    for key, base in index.items():
+        entries = attempts[key]
+        if sorted(entries) != list(range(1, len(entries) + 1)):
+            raise ValueError(f"missing earlier attempt for {key}")
+        successes = [n for n, r in entries.items() if r["status"] == "success"]
+        if successes:
+            completed.append(entries[min(successes)]["run_id"])
+            continue
+        number = len(entries) + 1
+        remaining.append(dict(base))
+        next_attempts.append(dict(base, attempt=number, run_id=f"{key}-{number:02d}"))
     return {
-        "planned": len(plan_rows),
-        "completed_first_success": sorted(completed.values()),
-        "completed_count": len(completed),
-        "remaining": remaining,
-        "remaining_count": len(remaining),
-        "unknown_ledger_run_ids": sorted(set(unknown_ledger)),
+        "planned": len(plan_rows), "completed_first_success": sorted(completed),
+        "completed_count": len(completed), "remaining": remaining,
+        "remaining_count": len(remaining), "next_attempts": next_attempts,
+        "unknown_ledger_run_ids": sorted(set(unknown)),
+        "ledger_consistent": not unknown, "ledger_rows": len(ledger_rows),
+        "attempt_counts": {s: sum(row["status"] == s for entries in attempts.values() for row in entries.values())
+                           for s in ("success", "failure", "unavailable")},
     }
 
 
@@ -165,6 +194,10 @@ def write_plan_outputs(rows: list[dict], output_dir: Path, *, overwrite: bool = 
         for row in rows:
             writer.writerow({col: row.get(col, "") for col in PLAN_COLUMNS})
     json_path = output_dir / "experiment-plan.json"
-    json_path.write_text(json.dumps({"rows": rows, "validation": validation}, indent=2) + "\n",
+    metadata = {"rows": rows, "validation": validation, "dry_run": True,
+                "case_revisions": {k: v["expected_commit"] for k, v in load_case_config().items()},
+                "protocol_fingerprint": compute_protocol_fingerprint(Path(__file__).resolve().parents[2] / "protocol"),
+                "csv_sha256": fingerprint_file(csv_path)}
+    json_path.write_text(json.dumps(metadata, indent=2) + "\n",
                          encoding="utf-8")
     return [csv_path, json_path]

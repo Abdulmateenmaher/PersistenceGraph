@@ -154,7 +154,7 @@ WRITER_CSV_COLUMNS = [
 def write_connectivity_reports(report: dict, output_dir: Path, *, overwrite: bool = False) -> list[Path]:
     """Writes entities.csv, writers.csv and connectivity-report.json deterministically."""
     from .stage6_cases import ensure_empty_output_dir
-    output_dir = ensure_empty_output_dir(Path(output_dir), overwrite=overwrite)
+    output_dir = ensure_empty_output_dir(Path(output_dir))
     with (output_dir / "entities.csv").open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=ENTITY_CSV_COLUMNS)
         writer.writeheader()
@@ -181,3 +181,12 @@ def write_connectivity_reports(report: dict, output_dir: Path, *, overwrite: boo
     json_path = output_dir / "connectivity-report.json"
     json_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return [output_dir / "entities.csv", output_dir / "writers.csv", json_path]
+
+
+def frozen_groups(report: dict) -> dict:
+    """Project a pre-clustering report into the per-entity diagnostics interface."""
+    return {row["entity_id"]: {"writers": tuple(row["writers"]),
+                                "in_group_b": row["connected_subset_b"],
+                                "in_group_c": row["spanning_subset_c"],
+                                "in_group_d": row["isolated_writer_subset_d"]}
+            for row in report["entities"]}

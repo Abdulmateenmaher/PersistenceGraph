@@ -1,7 +1,7 @@
 """Blinded reviewer package for formal manual validation (Stage 6).
 
 Builds a reviewer-facing package that cannot disclose automated predictions:
-no extender predictions, writer classifications, sampling-cell membership,
+no extractor predictions, writer classifications, sampling-cell membership,
 keyword-hit status, automated outcomes, graph partitions or known-outcome
 information appear in reviewer materials (checked by token scan in tests).
 

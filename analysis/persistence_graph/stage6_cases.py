@@ -192,7 +192,7 @@ def discover_projects(source_root: Path) -> dict:
                 continue
             if path.suffix == ".csproj":
                 projects.append(rel.as_posix())
-            elif path.suffix == ".sln":
+            elif path.suffix in (".sln", ".slnx"):
                 solutions.append(rel.as_posix())
     return {"projects": sorted(projects), "solutions": sorted(solutions)}
 
@@ -385,3 +385,8 @@ def assert_formal_execution_allowed(protocol_dir: Path) -> dict:
         raise FormalExecutionBlocked(
             "Formal experiment execution is blocked: " + "; ".join(gate["blocking_reasons"]))
     return gate
+
+def guard_revision(revision: str) -> None:
+    """Keep the pinned evaluation revisions out of synthetic engineering workflows."""
+    if revision in {c["expected_commit"] for c in DEFAULT_FORMAL_CASES.values()}:
+        assert_formal_execution_allowed(Path(__file__).resolve().parents[2] / "protocol")
