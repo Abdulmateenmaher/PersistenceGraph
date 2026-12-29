@@ -27,6 +27,8 @@ jobs:
     name: Python ${{ matrix.python-version }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    outputs:
+      failure_tail: ${{ steps.expose.outputs.tail }}
     strategy:
       fail-fast: false
       matrix:
@@ -55,6 +57,17 @@ jobs:
           name: unittest-${{ matrix.os }}-py${{ matrix.python-version }}
           path: unittest-output.txt
           if-no-files-found: ignore
+      - name: Expose failure tail as job output
+        if: failure()
+        id: expose
+        shell: bash
+        run: |
+          {
+            echo 'tail<<PG_EOF'
+            grep -E "^(FAIL|ERROR):" unittest-output.txt || true
+            tail -n 120 unittest-output.txt
+            echo 'PG_EOF'
+          } >> "$GITHUB_OUTPUT"
 
   dotnet:
     name: .NET Release build and tests (Windows)
@@ -76,6 +89,8 @@ jobs:
     name: Stage 7 wrapper under PowerShell 5.1 and 7 (Windows)
     runs-on: windows-latest
     timeout-minutes: 30
+    outputs:
+      failure_tail: ${{ steps.expose.outputs.tail }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -88,6 +103,10 @@ jobs:
       - name: All six Stage 7 modes under Windows PowerShell 5.1
         shell: powershell
         run: |
+          $log = Join-Path $env:RUNNER_TEMP "stage7-powershell.log"
+          "python=$((Get-Command python -ErrorAction SilentlyContinue).Source)" | Tee-Object -FilePath $log
+          "entry=$(Resolve-Path .\scripts\Complete-Stage7.ps1)" | Tee-Object -FilePath $log -Append
+          "temp=$env:RUNNER_TEMP" | Tee-Object -FilePath $log -Append
           $py = (Get-Command python).Source
           $entry = (Resolve-Path .\scripts\Complete-Stage7.ps1).Path
           $root = Join-Path $env:RUNNER_TEMP "pg7-ps51"
@@ -118,6 +137,16 @@ jobs:
           name: powershell-job-output
           path: ${{ runner.temp }}/stage7-powershell.log
           if-no-files-found: ignore
+      - name: Expose failure tail as job output
+        if: failure()
+        id: expose
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP "stage7-powershell.log"
+          $tail = if (Test-Path $log) { Get-Content $log -Tail 120 } else { "log file missing" }
+          "tail<<PG_EOF" | Out-File -Encoding utf8 -Append $env:GITHUB_OUTPUT
+          $tail | Out-File -Encoding utf8 -Append $env:GITHUB_OUTPUT
+          "PG_EOF" | Out-File -Encoding utf8 -Append $env:GITHUB_OUTPUT
 
   hygiene:
     name: Repository hygiene
