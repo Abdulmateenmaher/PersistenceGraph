@@ -25,7 +25,8 @@ python -m unittest discover -s analysis/tests -v
 
 281 tests in the Stage 5-final sandbox run (280 executed + 1 skipped: the dotnet
 end-to-end test, skipped only when no .NET SDK is present; on the researcher
-machine it runs). Without igraph installed, the igraph-dependent tests skip and
+machine it runs). After Stage 6 engineering the suite is 377 tests (375 executed
++ 2 skipped in the sandbox: dotnet end-to-end and live PowerShell parse). Without igraph installed, the igraph-dependent tests skip and
 the remaining pass; with igraph 0.11.9 all run. The Stage 5-final phase added new
 suites for form validation, timer, reconciliation and readiness, plus a historical
 distribution sampling test (269), and the Windows PowerShell compatibility session
@@ -47,6 +48,18 @@ added `test_powershell_stage5_scripts` (11), plus the inventory-as-list regressi
 | `test_reconciliation` (7) | Stage 5-final reconciliation: exact matches, metrics withheld without matching-rule approval, unmatched human = false negative, unmatched automated = false positive, archive preserves original annotations + fingerprints, undefined metrics not substituted, line-tolerance matching |
 | `test_stage5_readiness` (5) | Stage 5-final readiness: missing local artifacts reported pending (not success), full-run engineering checks pass while researcher decisions remain pending, incomplete human review blocks human validation, readiness report writing, prevention of false Stage 5 completion, inventory-as-list (real production format) handled without AttributeError |
 | `test_powershell_stage5_scripts` (11) | Stage 5 Windows PowerShell fixes: all `.ps1` scripts pure ASCII (Defect 1 root cause — em dash / cp1252 string-break in PS 5.1), no cp1252 delimiter bytes, no em/en/smart dashes, no BOM; Readiness mode verifies both `stage5-readiness.json`/`.md` before success (Defect 2), Guided mode verifies too, fall-through is a hard failure not false success; runtime smoke tests of the readiness CLI writing both files, missing run dir → pending not crash, unwritable output → exit 2 error propagation |
+| `test_stage6_cases` (11) | Stage 6 case configs (Table C4 commits/build projects), override validation, real-git commit MATCH/MISMATCH/UNAVAILABLE, file eligibility, compilation-manifest pending states, output protection, DRAFT gate with unchanged fingerprint |
+| `test_formal_sampling` (13) | Jellyfin four-cell classification (C1-C4, k=4 hand frame), keyword case-insensitivity + mapped set names, known-example exclusion, stdlib `Random(13013)` shuffle reference, draw without replacement, pending-cap (no invented median), worked cap 11 (B=900,k=4,m=20), empty frame; Todo census known-subset separation |
+| `test_reviewer_package` (6) | Blinded forms strictly blank, no group/cell/keyword/prediction columns, opaque REV ids, analyst mapping outside reviewer dir (inside rejected), overwrite/missing-source refusal, leakage scanner clean + planted-leak detection |
+| `test_reference_labels` (7) | Coverage 3/5, conflict->ambiguous, unknown/duplicate reporting; separation 1/1, mixing 1/2 hand pairs; missing categories unavailable; CSV/JSON loading |
+| `test_graph_compare` (7) | Hand contrast (1 added/1 removed/1 changed, sum 0.75), identical graphs, empty-union mean/max undefined, unavailable not zero-filled, identity deviation 0.5 fixture, empty Q layer |
+| `test_connectivity_report` (7) | Components [2,2,1], groups A-D hand fixtures incl. spanning+isolated-writer overlap, writer-pair reachability, mediator diagnostics never become G0 edges, CSV roundtrip |
+| `test_community_diagnostics` (8) | Sizes [2,2], crossing rate 1/6 (call sites), split 1/3, subsets B/C/D, reader separation 1/2, collapsed/all-singleton/zero-denominator edges, unavailable attempts preserved |
+| `test_randomization` (8) | Seed formula (A,g2,s1 -> 1010201), size-vector preservation (50 seeds), type-7 percentiles (p97.5=0.925), MCSE 0.25 hand fixture, unavailable counted, deterministic rerun |
+| `test_paired_statistics` (6) | Per-config medians/counts, matched-seed diff -0.2 (-20pp) with unavailable seed unmatched, membership change 4/6, cases never pooled, duplicate rejection, no p-value fields |
+| `test_experiment_plan` (6) | 140 rows A01-SG0-01..B10-EG2-01 blank results, ID validation, duplicate/gap detection, overwrite refusal, safe resume (first success), DRAFT execution blocking |
+| `test_stage6_reporting` (10) | Environment/fingerprint manifest, synthetic banner, blank C11 rows, markdown unavailable rendering, readiness BLOCKED + D1-D7 pending + Stage 5 deferred, CLI preflight/gate/plan/synthetic/validate-labels |
+| `test_powershell_stage6_script` (7) | `Complete-Stage6.ps1` pure ASCII/no BOM, five safe modes, `analysis.stage6` delegation + casing, `$LASTEXITCODE`/output verification, no bypass tokens; live parse skipped without pwsh |
 
 Leiden expectations are derived from graph construction (strong vs negligible
 weights, disconnected components), never from recorded algorithm output, and no

@@ -792,3 +792,21 @@ Stage 6 is not started by this change.
   with check 9 = PASS. Regression: `Ran 281 tests, OK (skipped=1)`; protocol fingerprint
   unchanged (`72df430c…`). No research methodology, graph equations, protocol fingerprint,
   extraction or Stage 6 work touched.
+
+- **2026-12-29 (Stage 6 engineering):** implemented all technically independent Stage 6
+  engineering in one session on `arena/39d460f7-persistencegraph` (from `6451f01`):
+  formal-case infrastructure (Table C4 commits, commit verification, eligibility,
+  compilation manifests, DRAFT gate with no bypass), Jellyfin four-cell sampling
+  (`Random(13013)`, Table C9 cap from supplied median only) + Todo census, blinded
+  reviewer package with leakage scanning, independent reference labels
+  (separation/mixing), graph-comparison reporting, connectivity diagnostics,
+  community diagnostics, size-preserving randomization (seed `1000000+10000a+100g+s`),
+  descriptive paired statistics, 140-attempt dry-run plan, reporting/readiness,
+  `python -m analysis.stage6` CLI and `scripts/Complete-Stage6.ps1`
+  (Preflight/Plan/SyntheticTest/Validate/Readiness). Protocol unchanged
+  (fingerprint `72df430c...`); no Todo/Jellyfin acquired or executed; Stage 5 human
+  review untouched (still deferred/paused). Sync audit: local commit `1488ead` and its
+  Stage 6 plan/reviewer-generator are **absent** from the connected repository —
+  see `docs/stage6-engineering-report.md` §0. Tests (sandbox): `Ran 377 tests OK
+  (skipped=2)` (dotnet e2e + live pwsh unavailable); C#/PowerShell runtime verification
+  pending on Windows — exact commands in `docs/stage6-local-verification.md`.

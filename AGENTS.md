@@ -57,4 +57,13 @@ Master's research framework: *"A Persistence-Aware Weighted Graph Framework for 
 - Do not analyze CleanArchitecture Todo or Jellyfin during Stage 5.
 
 ## Next Stage
-Stage 6 (independent evaluation data and manual validation) begins only after researcher review and protocol freeze approval.
+Stage 6 **engineering infrastructure** is implemented (formal-case configs, Jellyfin
+four-cell sampling, Todo census, blinded reviewer package, reference labels,
+graph comparison, connectivity/community diagnostics, size-preserving randomization,
+paired statistics, 140-attempt dry-run plan + DRAFT gate; `analysis/stage6.py`,
+`scripts/Complete-Stage6.ps1`). See `docs/stage6-engineering-report.md`. Formal
+Stage 6 **research execution** (acquiring Todo/Jellyfin, sampling, the 140 runs)
+begins only after researcher review and protocol freeze approval (D1–D7 pending);
+the gate blocks it with no bypass. Note: local commit `1488ead` reported by the
+previous session is absent from the connected repository — see the sync audit in
+`docs/stage6-engineering-report.md` §0 before merging any local commits.
