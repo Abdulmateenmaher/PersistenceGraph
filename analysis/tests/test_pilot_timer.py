@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -92,6 +93,36 @@ class TestTimerStateMachine(unittest.TestCase):
         with self.assertRaises(TimerError):
             start_timer(self.state, run_id="R", file_id="F", relative_path="src/A.cs", group="1",
                         now="2026-12-28 10:10:00")
+
+    def test_finished_state_for_different_file_archives_and_starts(self) -> None:
+        """Guided multi-file flow: after finishing file F, starting file G must
+        succeed (archiving F's finished state) instead of refusing."""
+        start_timer(self.state, run_id="R", file_id="F", relative_path="src/A.cs", group="1",
+                    now="2026-12-28 10:00:00")
+        finish_timer(self.state, now="2026-12-28 10:05:00")
+        state = start_timer(self.state, run_id="R", file_id="G", relative_path="src/B.cs", group="2",
+                            now="2026-12-28 10:06:00")
+        self.assertEqual(state["status"], STATUS_RUNNING)
+        self.assertEqual(state["file_id"], "G")
+        self.assertEqual(state["relative_path"], "src/B.cs")
+        self.assertEqual(state["start_time"], "2026-12-28 10:06:00")
+        self.assertEqual(state["accumulated_paused_minutes"], 0.0)
+        archived = list(self.state.parent.glob(self.state.name + ".bak-*"))
+        self.assertEqual(len(archived), 1, "the previous file's finished state must be archived")
+        self.assertEqual(json.loads(archived[0].read_text(encoding="utf-8"))["file_id"], "F")
+
+    def test_running_state_for_different_file_refused(self) -> None:
+        """An active timer for one file must be resolved (finish/reset) before
+        another file starts - never silently abandoned."""
+        start_timer(self.state, run_id="R", file_id="F", relative_path="src/A.cs", group="1",
+                    now="2026-12-28 10:00:00")
+        with self.assertRaisesRegex(TimerError, "different file"):
+            start_timer(self.state, run_id="R", file_id="G", relative_path="src/B.cs", group="2",
+                        now="2026-12-28 10:01:00")
+        state = load_state(self.state, run_id="R", file_id="F", relative_path="src/A.cs", group="1")
+        self.assertEqual(state["status"], STATUS_RUNNING)
+        self.assertEqual(state["file_id"], "F")
+
 
     def test_reset_archives_and_returns_to_idle(self) -> None:
         start_timer(self.state, run_id="R", file_id="F", relative_path="src/A.cs", group="1",

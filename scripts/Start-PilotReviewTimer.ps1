@@ -40,6 +40,16 @@ param(
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 if (-not $PythonExecutable) { $PythonExecutable = Join-Path $repoRoot "analysis\.venv\Scripts\python.exe" }
+
+# Normalize the action before it reaches Python: argparse subcommands are
+# case-sensitive ("start"), while PowerShell ValidateSet/switch comparisons
+# are case-insensitive and preserve the caller's casing ("Start", "START").
+# Without this normalization the Python CLI rejects the capitalized action
+# with "invalid choice" (exit 2). Lowercasing here keeps every documented
+# PowerShell spelling working.
+$Action = $Action.ToLowerInvariant()
+
+if (-not $StateFile) {
 if (-not $StateFile) {
     if (-not $ManualReviewDir) { throw "Provide -StateFile or -ManualReviewDir." }
     $StateFile = Join-Path $ManualReviewDir "pilot-timer-state.json"
@@ -51,13 +61,13 @@ if (-not (Test-Path -LiteralPath $PythonExecutable -PathType Leaf)) {
 
 $argsList = @("-m", "analysis.pilot_review_timer", $Action, "--state", $StateFile)
 switch ($Action) {
-    "Start" {
+    "start" {
         if (-not $RunId -or -not $FileId -or -not $RelativePath -or -not $Group) {
             throw "Action Start requires -RunId, -FileId, -RelativePath and -Group."
         }
         $argsList += @("--run-id", $RunId, "--file-id", $FileId, "--relative-path", $RelativePath, "--group", $Group)
     }
-    "Finish" {
+    "finish" {
         if ($TimingCsv) {
             if (-not $FileId) { throw "Action Finish with -TimingCsv requires -FileId." }
             $argsList += @("--timing-csv", $TimingCsv, "--file-id", $FileId)

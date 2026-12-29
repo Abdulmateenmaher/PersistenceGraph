@@ -27,11 +27,19 @@ Windows verification commands to run under PowerShell 5.1 and 7.
 
 from __future__ import annotations
 
+import csv
+import json
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+from analysis.persistence_graph.pilot_review import (
+    PilotFileRecord,
+    write_pilot_review_package,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS_DIR = REPO_ROOT / "scripts"
@@ -211,6 +219,261 @@ class TestReadinessCliRuntime(unittest.TestCase):
             result = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True)
             self.assertEqual(result.returncode, 2, result.stderr)
             self.assertIn("Error", result.stderr)
+
+
+TIMER_SCRIPT = SCRIPTS_DIR / "Start-PilotReviewTimer.ps1"
+VALIDATE_WRAPPER = SCRIPTS_DIR / "Validate-PilotReviewCsvs.ps1"
+
+
+class TestTimerActionCaseNormalization(unittest.TestCase):
+    """Regression: the wrapper must normalize the action before Python.
+
+    Windows execution report: entering "y" in Guided mode produced
+    ``pilot_review_timer.py: error: argument action: invalid choice: 'Start'``
+    because PowerShell's ``ValidateSet``/``switch`` comparisons are
+    case-insensitive (they accept any spelling and preserve the caller's
+    casing) while the Python argparse subcommand choices are case-sensitive.
+    """
+
+    def test_timer_wrapper_lowercases_action_before_argslist(self) -> None:
+        text = TIMER_SCRIPT.read_text(encoding="ascii")
+        normalize_pos = text.index("$Action = $Action.ToLowerInvariant()")
+        args_pos = text.index("$argsList = @(")
+        self.assertLess(
+            normalize_pos, args_pos,
+            "the action must be normalized before the Python arguments are built",
+        )
+
+    def test_timer_wrapper_keeps_capitalized_validateset_for_compatibility(self) -> None:
+        text = TIMER_SCRIPT.read_text(encoding="ascii")
+        self.assertIn('[ValidateSet("Start", "Pause", "Resume", "Finish", "Status", "Reset")]', text)
+
+    def test_timer_wrapper_switch_labels_match_normalized_values(self) -> None:
+        text = TIMER_SCRIPT.read_text(encoding="ascii")
+        switch_block = text.split("switch ($Action)", 1)[1].split("& $PythonExecutable", 1)[0]
+        self.assertIn('"start" {', switch_block)
+        self.assertIn('"finish" {', switch_block)
+        self.assertNotIn('"Start" {', switch_block)
+        self.assertNotIn('"Finish" {', switch_block)
+
+    def test_validate_wrapper_maps_mode_to_canonical_casing(self) -> None:
+        text = VALIDATE_WRAPPER.read_text(encoding="ascii")
+        normalize_pos = text.index('$Mode -ieq "completed"')
+        args_pos = text.index("$argsList = @(")
+        self.assertLess(normalize_pos, args_pos)
+        self.assertIn('$Mode = "Completed"', text)
+        self.assertIn('$Mode = "StructureOnly"', text)
+
+
+class TestGuidedSkipSemantics(unittest.TestCase):
+    """Regression: skipping must not complete a file and progress must count
+    skipped and completed files distinctly."""
+
+    def _guided_block(self) -> str:
+        text = COMPLETE_SCRIPT.read_text(encoding="ascii")
+        return text.split('if ($Mode -eq "Guided")', 1)[1]
+
+    def test_no_stale_processed_counter(self) -> None:
+        self.assertNotIn("$processed", COMPLETE_SCRIPT.read_text(encoding="ascii"))
+
+    def test_progress_numbering_uses_position_over_all_remaining(self) -> None:
+        guided = self._guided_block()
+        self.assertIn("$position++", guided)
+        self.assertIn('{0} of {1}: {2}" -f $position, $totalRemaining', guided)
+
+    def test_skip_branch_records_skipped_and_states_not_completed(self) -> None:
+        guided = self._guided_block()
+        self.assertIn('$skippedIds += $file.file_id', guided)
+        self.assertIn("NOT marked completed", guided)
+        # Both the pre-start skip and the unconfirmed-annotations skip count.
+        self.assertGreaterEqual(guided.count("$skippedIds += $file.file_id"), 2)
+
+    def test_session_summary_distinguishes_completed_and_skipped(self) -> None:
+        guided = self._guided_block()
+        self.assertIn('"Review session summary"', guided)
+        self.assertIn('"  completed                  : {0}"', guided)
+        self.assertIn('"  skipped (not completed)    : {0}{1}"', guided)
+        summary_pos = guided.index('"Review session summary"')
+        final_validation_pos = guided.index('"Running completed-mode validation"')
+        self.assertLess(summary_pos, final_validation_pos)
+
+    def test_timer_state_probed_before_start(self) -> None:
+        guided = self._guided_block()
+        status_pos = guided.index("-Action Status")
+        start_pos = guided.index("-Action Start")
+        self.assertLess(status_pos, start_pos, "Guided must probe the timer state before starting")
+        self.assertIn("$timerActive", guided)
+        # An active state for a DIFFERENT file must fail loudly, never restart.
+        self.assertIn("Timer state is active for a different file", guided)
+
+
+def _find_powershell() -> str | None:
+    for name in ("pwsh", "powershell"):
+        found = shutil.which(name)
+        if found:
+            return found
+    return None
+
+
+POWERSHELL_EXE = _find_powershell()
+
+
+@unittest.skipIf(POWERSHELL_EXE is None,
+                 "no PowerShell runtime on PATH (sandbox); these tests run on Windows")
+class TestPowerShellRuntimeWhereAvailable(unittest.TestCase):
+    """Real PowerShell runtime tests of the wrapper-to-Python invocation layer.
+
+    These exercise the exact defect reported from Windows: a capitalized
+    -Action value must reach Python as a lowercase subcommand. Python-only
+    tests cannot verify this integration; these can, wherever a PowerShell
+    runtime exists (Windows PowerShell 5.1 via ``powershell``, PowerShell 7
+    via ``pwsh``).
+    """
+
+    def _run_wrapper(self, *wrapper_args: str) -> subprocess.CompletedProcess:
+        cmd = [
+            POWERSHELL_EXE, "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
+            "Bypass", "-File", str(TIMER_SCRIPT), *wrapper_args,
+        ]
+        return subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True, timeout=300)
+
+    def _make_package(self, root: Path) -> tuple[Path, str]:
+        review = root / "manual-review"
+        records = [PilotFileRecord("src/ContextA.cs", has_context_reference=True)]
+        write_pilot_review_package(records, review, source_commit="test")
+        with (review / "pilot-selected-files.csv").open(encoding="utf-8", newline="") as handle:
+            file_id = next(iter(csv.DictReader(handle)))["file_id"]
+        return review, file_id
+
+    def test_capitalized_start_action_is_accepted(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            review, file_id = self._make_package(Path(tmp))
+            result = self._run_wrapper(
+                "-Action", "Start", "-ManualReviewDir", str(review),
+                "-RunId", "20261228_122615", "-FileId", file_id,
+                "-RelativePath", "src/ContextA.cs", "-Group", "1",
+                "-PythonExecutable", sys.executable,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+            state = json.loads((review / "pilot-timer-state.json").read_text(encoding="utf-8"))
+            self.assertEqual(state["status"], "running")
+
+    def test_uppercase_status_and_mixed_case_finish_round_trip(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            review, file_id = self._make_package(Path(tmp))
+            started = self._run_wrapper(
+                "-Action", "START", "-ManualReviewDir", str(review),
+                "-RunId", "20261228_122615", "-FileId", file_id,
+                "-RelativePath", "src/ContextA.cs", "-Group", "1",
+                "-PythonExecutable", sys.executable,
+            )
+            self.assertEqual(started.returncode, 0, started.stderr or started.stdout)
+            status = self._run_wrapper(
+                "-Action", "STATUS", "-ManualReviewDir", str(review),
+                "-PythonExecutable", sys.executable,
+            )
+            self.assertEqual(status.returncode, 0, status.stderr or status.stdout)
+            self.assertIn('"status": "running"', status.stdout)
+            finished = self._run_wrapper(
+                "-Action", "Finish", "-ManualReviewDir", str(review),
+                "-FileId", file_id, "-IdentifiedOperations", "2",
+                "-NegativeFileIndicator", "true",
+                "-PythonExecutable", sys.executable,
+            )
+            self.assertEqual(finished.returncode, 0, finished.stderr or finished.stdout)
+            with (review / "pilot-timing-form.csv").open(encoding="utf-8-sig", newline="") as handle:
+                row = next(iter(csv.DictReader(handle)))
+            self.assertTrue(row["finish_time"])
+            self.assertEqual(row["identified_operations"], "2")
+            reset = self._run_wrapper(
+                "-Action", "Reset", "-ManualReviewDir", str(review),
+                "-PythonExecutable", sys.executable,
+            )
+            self.assertEqual(reset.returncode, 0, reset.stderr or reset.stdout)
+
+    def test_all_six_actions_accepted_in_their_documented_casing(self) -> None:
+        # Backward compatibility: every documented PowerShell spelling
+        # (Start/Pause/Resume/Finish/Status/Reset) must keep working.
+        with tempfile.TemporaryDirectory() as tmp:
+            review, file_id = self._make_package(Path(tmp))
+            common = ("-ManualReviewDir", str(review), "-PythonExecutable", sys.executable)
+            self.assertEqual(self._run_wrapper("-Action", "Start", *common, "-RunId", "r1",
+                                               "-FileId", file_id, "-RelativePath", "src/A.cs",
+                                               "-Group", "1").returncode, 0)
+            self.assertEqual(self._run_wrapper("-Action", "Pause", *common).returncode, 0)
+            self.assertEqual(self._run_wrapper("-Action", "Resume", *common).returncode, 0)
+            self.assertEqual(self._run_wrapper("-Action", "Finish", *common, "-FileId", file_id).returncode, 0)
+            self.assertEqual(self._run_wrapper("-Action", "Status", *common).returncode, 0)
+            self.assertEqual(self._run_wrapper("-Action", "Reset", *common).returncode, 0)
+
+
+class TestTimerCliActionsEndToEnd(unittest.TestCase):
+    """Runtime tests of the Python timer CLI the wrapper drives (synthetic)."""
+
+    def _make_package(self, root: Path) -> tuple[Path, str]:
+        review = root / "manual-review"
+        records = [PilotFileRecord("src/ContextA.cs", has_context_reference=True)]
+        write_pilot_review_package(records, review, source_commit="test")
+        with (review / "pilot-selected-files.csv").open(encoding="utf-8", newline="") as handle:
+            file_id = next(iter(csv.DictReader(handle)))["file_id"]
+        return review, file_id
+
+    def _timer(self, *args: str) -> subprocess.CompletedProcess:
+        cmd = [sys.executable, "-m", "analysis.pilot_review_timer", *args]
+        return subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True)
+
+    def test_full_lowercase_lifecycle_and_row_write(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            review, file_id = self._make_package(Path(tmp))
+            state = str(review / "pilot-timer-state.json")
+            timing = str(review / "pilot-timing-form.csv")
+            self.assertEqual(self._timer("start", "--state", state, "--run-id", "r1",
+                                         "--file-id", file_id, "--relative-path", "src/A.cs",
+                                         "--group", "1").returncode, 0)
+            self.assertEqual(self._timer("pause", "--state", state).returncode, 0)
+            self.assertEqual(self._timer("resume", "--state", state).returncode, 0)
+            finished = self._timer("finish", "--state", state, "--timing-csv", timing,
+                                   "--file-id", file_id, "--identified-operations", "3",
+                                   "--negative-file-indicator", "false")
+            self.assertEqual(finished.returncode, 0, finished.stderr)
+            self.assertIn('"active_review_minutes"', finished.stdout)
+            self.assertEqual(self._timer("status", "--state", state).returncode, 0)
+            reset = self._timer("reset", "--state", state)
+            self.assertEqual(reset.returncode, 0, reset.stderr)
+            self.assertIn("archived_to", reset.stdout)
+            backups = list(review.glob("pilot-timing-form.csv.bak-*"))
+            self.assertEqual(len(backups), 1, "finish must back up the timing CSV before writing")
+            with (review / "pilot-timing-form.csv").open(encoding="utf-8-sig", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+            self.assertEqual(rows[0]["identified_operations"], "3")
+            self.assertTrue(rows[0]["finish_time"])
+
+    def test_capitalized_action_is_rejected_by_python_by_design(self) -> None:
+        # Python argparse is intentionally strict; the PowerShell wrapper owns
+        # the normalization. This pins the contract that made the Windows
+        # failure possible and guards against accidentally loosening it.
+        with tempfile.TemporaryDirectory() as tmp:
+            review, file_id = self._make_package(Path(tmp))
+            result = self._timer("Start", "--state", str(review / "pilot-timer-state.json"),
+                                 "--run-id", "r1", "--file-id", file_id,
+                                 "--relative-path", "src/A.cs", "--group", "1")
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("invalid choice: 'Start'", result.stderr)
+
+    def test_validate_cli_accepts_canonical_mode_and_rejects_other_casing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            review, _ = self._make_package(Path(tmp))
+            ok = subprocess.run(
+                [sys.executable, "-m", "analysis.validate_pilot_review",
+                 "--manual-review-dir", str(review), "--mode", "StructureOnly"],
+                cwd=REPO_ROOT, capture_output=True, text=True)
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+            bad = subprocess.run(
+                [sys.executable, "-m", "analysis.validate_pilot_review",
+                 "--manual-review-dir", str(review), "--mode", "structureonly"],
+                cwd=REPO_ROOT, capture_output=True, text=True)
+            self.assertEqual(bad.returncode, 2)
+            self.assertIn("invalid choice", bad.stderr)
 
 
 if __name__ == "__main__":

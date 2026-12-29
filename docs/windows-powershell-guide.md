@@ -202,3 +202,37 @@ powershell -ExecutionPolicy Bypass -File scripts\Complete-Stage5.ps1 `
 Test-Path "artifacts\pilot\MyMeetings\20261228_122615\stage5-output\stage5-readiness.json"
 Test-Path "artifacts\pilot\MyMeetings\20261228_122615\stage5-output\stage5-readiness.md"
 ```
+
+**Action/mode casing normalization (PowerShell-to-Python boundary):**
+
+PowerShell `ValidateSet` and `switch` comparisons are case-insensitive and
+preserve the caller's casing, while the Python CLIs' argparse choices
+(`start`/`pause`/`resume`/`finish`/`status`/`reset` and
+`StructureOnly`/`Completed`) are case-sensitive. The wrappers therefore
+normalize at the boundary: `Start-PilotReviewTimer.ps1` lowercases `-Action`
+(`$Action.ToLowerInvariant()`), and `Validate-PilotReviewCsvs.ps1` maps
+`-Mode` to the exact canonical spelling. Every documented spelling
+(`Start`, `START`, `start`, `StructureOnly`, `structureonly`, ...) keeps
+working. The Guided mode additionally probes the timer state (`-Action
+Status`) before starting a timer, so a skip with a running timer continues
+instead of double-starting, skipped files are explicitly reported as *not
+completed* in a session summary, and starting a different file after a
+finished timer archives the previous state automatically.
+
+```powershell
+# Regression tests include real PowerShell runtime tests; run the suite
+# (they execute wherever a PowerShell runtime exists and skip elsewhere):
+analysis\.venv\Scripts\python.exe -m unittest analysis.tests.test_powershell_stage5_scripts -v
+
+# Manual check of the exact reported failure against a SYNTHETIC directory
+# (never the real pilot review package; must exit 0 and print JSON):
+$tmp = Join-Path $env:TEMP "timer-case-check"
+New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+powershell -ExecutionPolicy Bypass -File scripts\Start-PilotReviewTimer.ps1 `
+    -Action Start -StateFile (Join-Path $tmp "state.json") `
+    -RunId "synthetic" -FileId "PILOT-0000000000" -RelativePath "src/Probe.cs" -Group 1
+# Clean the synthetic state afterwards:
+powershell -ExecutionPolicy Bypass -File scripts\Start-PilotReviewTimer.ps1 `
+    -Action Reset -StateFile (Join-Path $tmp "state.json")
+Remove-Item -Recurse -Force $tmp
+```
