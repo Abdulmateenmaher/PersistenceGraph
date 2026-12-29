@@ -40,7 +40,7 @@ if (-not (Test-Path -LiteralPath $PythonExecutable -PathType Leaf)) {
 $argsList = @(
     "-m", "analysis.validate_pilot_review",
     "--manual-review-dir", $ManualReviewDir,
-    "--mode", $Mode
+    "--mode", $(if ($Mode -eq "Completed") { "Completed" } else { "StructureOnly" })
 )
 if ($OutputJson) { $argsList += @("--output", $OutputJson) }
 

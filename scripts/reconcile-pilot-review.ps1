@@ -5,13 +5,13 @@
 .DESCRIPTION
   Requires the manual review to validate in Completed mode. The completed review is
   archived (with SHA-256 fingerprints) before comparison and is never modified.
-  Derived metrics are withheld unless -ApproveMatchingRules is supplied, reflecting
+  Comparison is blocked unless -ApproveMatchingRules is supplied, reflecting
   that the matching criteria require an explicit researcher decision.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File scripts\reconcile-pilot-review.ps1 `
       -RunId "20261228_122615" `
-      -ExtractionDir "artifacts\pilot\MyMeetings\20261228_122615\extraction"
+      -ExtractionDir "artifacts\pilot\MyMeetings\20261228_122615\extraction" -ApproveMatchingRules
 #>
 [CmdletBinding()]
 param(

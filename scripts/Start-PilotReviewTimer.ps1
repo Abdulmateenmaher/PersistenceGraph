@@ -49,6 +49,7 @@ if (-not (Test-Path -LiteralPath $PythonExecutable -PathType Leaf)) {
     throw "Python executable not found: $PythonExecutable. Create the analysis venv or pass -PythonExecutable."
 }
 
+$Action = $Action.ToLowerInvariant()
 $argsList = @("-m", "analysis.pilot_review_timer", $Action, "--state", $StateFile)
 switch ($Action) {
     "Start" {
@@ -62,8 +63,14 @@ switch ($Action) {
             if (-not $FileId) { throw "Action Finish with -TimingCsv requires -FileId." }
             $argsList += @("--timing-csv", $TimingCsv, "--file-id", $FileId)
             if ($IdentifiedOperations) { $argsList += @("--identified-operations", $IdentifiedOperations) }
-            if ($NegativeFileIndicator) { $argsList += @("--negative-file-indicator", $NegativeFileIndicator) }
-            if ($ReviewerNotes) { $argsList += @("--reviewer-notes", $ReviewerNotes) }
+            if ($NegativeFileIndicator) { $argsList += @("--negative-file-indicator", $NegativeFileIndicator.ToLowerInvariant()) }
+            if ($ReviewerNotes) {
+                # Windows PowerShell builds one native command line and consumes unescaped quotes.
+                if (-not $PSNativeCommandArgumentPassing -or $PSNativeCommandArgumentPassing -eq "Legacy") {
+                    $ReviewerNotes = $ReviewerNotes -replace '(\\*)"', '$1$1\"'
+                }
+                $argsList += "--reviewer-notes=$ReviewerNotes"
+            }
         }
     }
 }

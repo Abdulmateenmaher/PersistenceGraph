@@ -72,11 +72,11 @@ def _resolve_operation_path(op_file: str, selected_paths: set[str]) -> str | Non
     norm = _normalize_separators(op_file or "")
     if not norm:
         return None
-    for rel in selected_paths:
-        norm_rel = _normalize_separators(rel)
-        if norm == norm_rel or norm.endswith("/" + norm_rel):
-            return rel
-    return None
+    candidates = [rel for rel in selected_paths if norm == _normalize_separators(rel)
+                  or norm.endswith("/" + _normalize_separators(rel))]
+    if len(candidates) > 1:
+        raise ValueError(f"Ambiguous selected file for {norm}. Researcher review required.")
+    return candidates[0] if candidates else None
 
 
 def load_selected_paths(manual_review_dir: Path) -> dict[str, dict[str, str]]:
@@ -134,6 +134,7 @@ def load_automated_operations(
     if not ops_path.is_file():
         raise FileNotFoundError(f"Missing operations.jsonl: {ops_path}")
     by_path: dict[str, list[dict]] = {}
+    seen_ids = set()
     with ops_path.open("r", encoding="utf-8-sig") as handle:
         for line in handle:
             line = line.strip()
@@ -144,6 +145,10 @@ def load_automated_operations(
             rel = _resolve_operation_path(str(lowered.get("file", "")), selected_paths)
             if rel is None:
                 continue
+            op_id = lowered.get("operationid")
+            if not op_id or op_id in seen_ids:
+                raise ValueError("Missing or duplicated automated operation ID.")
+            seen_ids.add(op_id)
             category = str(lowered.get("category", "")).strip()
             line_no = lowered.get("line")
             try:
@@ -175,37 +180,38 @@ def match_file_operations(
     *,
     line_tolerance: int = DEFAULT_LINE_TOLERANCE,
 ) -> FileMatch:
-    """Greedily match human and automated operations for one file by family + line."""
+    """Reserve exact matches first. Stop for researcher review on competing candidates."""
+    if line_tolerance < 0:
+        raise ValueError("Line tolerance cannot be negative.")
     match = FileMatch(relative_path="")
-    used_auto: set[int] = set()
-    for human in human_ops:
-        family = human["operation_family"]
-        h_line = _to_int(human.get("source_line"))
-        best = None
-        best_key = None
-        for idx, auto in enumerate(auto_ops):
-            if idx in used_auto:
+    available = set(range(len(auto_ops)))
+    pending = set(range(len(human_ops)))
+    for tolerance in (0, line_tolerance):
+        pairs = {}
+        for i in sorted(pending):
+            human = human_ops[i]
+            line = _to_int(human.get("source_line"))
+            if not line or line < 1:
                 continue
-            if auto["category"] != family:
+            candidates = []
+            for j in sorted(available):
+                auto = auto_ops[j]
+                target = _to_int(auto.get("line"))
+                if (auto["category"] == human["operation_family"] and target and target > 0
+                        and abs(line - target) <= tolerance):
+                    candidates.append(j)
+            if not candidates:
                 continue
-            a_line = _to_int(auto.get("line"))
-            if h_line is None or a_line is None:
-                key = (1, 0)  # line unknown: allow family match
-            elif abs(h_line - a_line) <= line_tolerance:
-                key = (abs(h_line - a_line), idx)
-            else:
-                continue
-            if best_key is None or key < best_key:
-                best_key = key
-                best = idx
-        if best is not None:
-            used_auto.add(best)
-            match.matched.append({**human, "matched_operation_id": auto_ops[best]["operation_id"]})
-        else:
-            match.human_unmatched.append(human)
-    for idx, auto in enumerate(auto_ops):
-        if idx not in used_auto:
-            match.auto_unmatched.append(auto)
+            if len(candidates) > 1 or candidates[0] in pairs.values():
+                raise ValueError(f"Ambiguous {human['operation_family']} near line {line}. Researcher review required.")
+            pairs[i] = candidates[0]
+        for i, j in pairs.items():
+            pending.remove(i)
+            available.remove(j)
+            match.matched.append({**human_ops[i], "matched_operation_id": auto_ops[j]["operation_id"],
+                                  "automated_line": auto_ops[j]["line"]})
+    match.human_unmatched = [human_ops[i] for i in sorted(pending)]
+    match.auto_unmatched = [auto_ops[j] for j in sorted(available)]
     return match
 
 
@@ -327,6 +333,8 @@ def archive_completed_review(
         "pilot-review-form.csv",
         "pilot-timing-form.csv",
         "pilot-sampling-manifest.json",
+        "pilot-review-disclosure.md",
+        "pilot-file-inventory.csv",
         "pilot-annotation-guide.md",
         "pilot-review-instructions.md",
     ):
@@ -337,8 +345,7 @@ def archive_completed_review(
 
     fingerprints = {
         name: sha256_file(archive_dir / name)
-        for name in ("pilot-review-form.csv", "pilot-timing-form.csv")
-        if (archive_dir / name).is_file()
+        for name in copied
     }
     manifest = {
         "archived_at_utc": (now or datetime.now(timezone.utc)).isoformat(),
@@ -369,9 +376,9 @@ def reconcile(
 
     archive_manifest = archive_completed_review(manual_review_dir, archive_dir, now=now)
 
-    human_by_path = load_human_annotations(manual_review_dir)
+    human_by_path = load_human_annotations(archive_dir)
     auto_by_path = load_automated_operations(extraction_dir, selected_paths)
-    negatives_human = load_negative_files(manual_review_dir)
+    negatives_human = load_negative_files(archive_dir)
 
     matches: list[FileMatch] = []
     for rel in sorted(selected_paths):
@@ -393,7 +400,6 @@ def reconcile(
         for op in m.auto_unmatched:
             unmatched_report.append({"file": m.relative_path, "side": "automated", "operation": op})
 
-    gated_metrics = None
     decision_note = (
         "Matching criteria are not yet approved by the researcher. Raw matched/unmatched counts are "
         "reported above; derived precision/recall/F1/agreement metrics are withheld pending an explicit "
@@ -401,8 +407,9 @@ def reconcile(
         "tolerance). Unmatched cases are reported for investigation and are never auto-adjudicated."
     )
     if matching_rules_approved:
-        gated_metrics = metrics
+        decision_note = "Matching rules approved for this comparison."
     else:
+        metrics["negative_file"]["agreement"] = None
         for key in (
             "precision",
             "recall",

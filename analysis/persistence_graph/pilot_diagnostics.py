@@ -647,6 +647,8 @@ def verify_repository_example(
         for op in ops
         if filename_fragment.lower() in json.dumps(op).lower()
     ]
+    write_ids = {op["operationid"] for op in matched_ops
+                 if op.get("category") == "WriteA" and op.get("operationid")}
     matched_classes = sorted(
         {
             str(op.get("classid") or op.get("caller") or op.get("class") or "")
@@ -665,11 +667,13 @@ def verify_repository_example(
         "example_file": filename_fragment,
         "found": len(matched_ops) > 0,
         "operation_site_count": len(matched_ops),
+        "explicit_write_site_count": len(write_ids),
         "matched_classes": matched_classes,
         "writer_relationships_e": len(matched_writers_e),
         "writer_relationships_t": len(matched_writers_t),
         "deduplicated_to_single_writer": (
-            len(matched_ops) == 2 and len(matched_writers_e) == 1 and len(matched_writers_t) == 1
+            len(write_ids) == 2 and len(matched_writers_e) == len(matched_writers_t) == 1
+            and all(set(row.supporting_operation_ids) == write_ids for row in matched_writers_e + matched_writers_t)
         ),
         "operations": matched_ops,
         "writers_e": [
@@ -864,7 +868,8 @@ def write_diagnostic_reports(
         f"- Operation site count: **{example['operation_site_count']}**\n"
         f"- Writer relationships (Rule E): **{example['writer_relationships_e']}**\n"
         f"- Writer relationships (Rule T): **{example['writer_relationships_t']}**\n"
-        f"- Deduplicated to single writer (2 sites -> 1 writer): **{example['deduplicated_to_single_writer']}**\n\n"
+        f"- Explicit write sites: **{example['explicit_write_site_count']}**\n"
+        f"- Deduplicated to single writer (2 write sites -> 1 writer): **{example['deduplicated_to_single_writer']}**\n\n"
         "## Supporting operation IDs\n\n"
         + "\n".join(
             f"- Rule E writer `{w[0]}` on `{w[1]}`: {', '.join(w[2]) or '(none)'}"

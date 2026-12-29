@@ -71,7 +71,7 @@ def calculate_workload(
     max_per_cell: int = MAX_PER_CELL_CAP,
 ) -> WorkloadResult:
     """Compute the Table C9 per-cell sampling cap from active review durations."""
-    if budget_minutes < 0:
+    if not math.isfinite(budget_minutes) or budget_minutes < 0:
         raise ValueError("budget_minutes cannot be negative.")
     if nonempty_cells is not None and nonempty_cells < 0:
         raise ValueError("nonempty_cells cannot be negative.")
@@ -114,11 +114,11 @@ def calculate_workload(
 
     median_m = float(statistics.median(nonzero))
 
-    if nonempty_cells is None:
+    if missing or nonempty_cells is None:
         return WorkloadResult(
-            status="PENDING_CELL_COUNT",
+            status="PENDING_TIMING_DATA" if missing else "PENDING_CELL_COUNT",
             budget_minutes=float(budget_minutes),
-            nonempty_cells=None,
+            nonempty_cells=nonempty_cells,
             total_timing_rows=len(durations_minutes),
             completed_nonzero_durations=len(nonzero),
             ignored_zero_durations=ignored_zero,
@@ -128,7 +128,7 @@ def calculate_workload(
             cap_per_cell=None,
             max_planned_sample=None,
             requires_workload_review=False,
-            message="Median active duration computed; final sample cap is pending nonempty cell count k.",
+            message="Incomplete timings; provisional median only." if missing else "Median active duration computed; final sample cap is pending nonempty cell count k.",
         )
 
     if nonempty_cells == 0:

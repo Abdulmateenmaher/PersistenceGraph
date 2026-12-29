@@ -103,6 +103,7 @@ class TestReadiness(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             report = build_readiness("20261228_122615", run_dir=None, manual_review_dir=None,
                                      protocol_dir=PROTOCOL_DIR)
+            self.assertEqual(summarize(report)["engineering_readiness"], "INCOMPLETE")
             counts = report.counts
             # Artifact-dependent checks are pending, never success.
             self.assertGreater(counts.get("PENDING_LOCAL_EXECUTION", 0), 0)
@@ -145,6 +146,35 @@ class TestReadiness(unittest.TestCase):
             self.assertEqual(summary["protocol_readiness"], "PENDING")
             self.assertEqual(summary["overall_stage5_status"], "PENDING_WITH_BLOCKERS")
 
+    def test_production_artifact_shapes_and_failed_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp) / "run"
+            _build_full_run(run)
+            (run / "extraction/manifest.json").write_text('{"Counts":{"compileErrors":0,"productionClasses":875}}')
+            checks = [{"passed": True} for _ in range(10)]
+            graph = run / "graphs/graph-summary.json"
+            graph.write_text(json.dumps({"invariants": checks}))
+            (run / "partitions/partition-manifest.json").write_text('{"selectedConfigurations":["G0"],"seeds":[1]}')
+            ledger = run / "partitions/run-ledger.csv"
+            ledger.write_text("ConfigId,Seed,Status\nG0,1,success\n")
+            diag = run / "diagnostics-stage5b/diagnostic-manifest.json"
+            import hashlib
+            digest = hashlib.sha256((run / "extraction/manifest.json").read_bytes()).hexdigest()
+            diag.write_text(json.dumps({"run_id": "run", "source_artifacts": {"manifest.json": digest}}))
+            def statuses():
+                report = build_readiness("run", run_dir=run, protocol_dir=PROTOCOL_DIR)
+                return {i.check_id: i.status for i in report.items}
+            good = statuses()
+            for key in ("4", "5", "6", "8"):
+                self.assertEqual(good[key], STATUS_PASS)
+            checks[-1]["passed"] = False
+            graph.write_text(json.dumps({"invariants": checks}))
+            ledger.write_text("ConfigId,Seed,Status\nG0,1,failure\n")
+            (run / "extraction/manifest.json").write_text('{"Counts":{"compileErrors":1}}')
+            bad = statuses()
+            for key in ("4", "5", "6", "8"):
+                self.assertEqual(bad[key], "FAIL")
+
     def test_inventory_as_list_is_handled_without_attribute_error(self) -> None:
         # Regression: pilot-inventory.json is a JSON *list* of records (the real
         # production format), not a dict. The readiness checker must not call
@@ -177,6 +207,7 @@ class TestReadiness(unittest.TestCase):
             )  # blank, not completed
             report = build_readiness("20261228_122615", run_dir=run_dir, manual_review_dir=review,
                                      protocol_dir=PROTOCOL_DIR)
+            self.assertEqual(next(i.status for i in report.items if i.check_id == "11"), STATUS_PENDING_RESEARCHER)
             item12 = next(i for i in report.items if i.check_id == "12")
             self.assertEqual(item12.status, STATUS_PENDING_RESEARCHER)
             summary = summarize(report)

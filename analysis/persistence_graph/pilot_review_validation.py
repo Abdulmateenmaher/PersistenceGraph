@@ -28,6 +28,7 @@ non-positive.
 from __future__ import annotations
 
 import csv
+import json
 import math
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -178,6 +179,10 @@ def load_selected_identities(selected_csv: Path) -> dict[str, dict[str, str]]:
             raise GraphInputError(f"{selected_csv.name}: selected file row with empty file_id.")
         if fid in identities:
             raise GraphInputError(f"{selected_csv.name}: duplicate selected file_id '{fid}'.")
+        if not row["relative_path"] or row["group"] not in ("1", "2", "3"):
+            raise GraphInputError(f"Missing path or invalid group for {fid}.")
+        if any(item["relative_path"] == row["relative_path"] for item in identities.values()):
+            raise GraphInputError(f"Duplicate selected path for {fid}.")
         identities[fid] = {
             "relative_path": row["relative_path"],
             "group": row["group"],
@@ -199,7 +204,7 @@ def _identity_issues(
         return False
     expected = identities[fid]
     matched = True
-    if row["relative_path"] and row["relative_path"] != expected["relative_path"]:
+    if row["relative_path"] != expected["relative_path"]:
         issues.append(
             ValidationIssue(
                 "error",
@@ -208,7 +213,7 @@ def _identity_issues(
             )
         )
         matched = False
-    if row["group"] and row["group"] != expected["group"]:
+    if row["group"] != expected["group"]:
         issues.append(
             ValidationIssue(
                 "error",
@@ -225,6 +230,7 @@ def validate_review_form(
     identities: dict[str, dict[str, str]],
     *,
     mode: str,
+    annotation_file_id: str | None = None,
 ) -> tuple[dict[str, list[dict[str, str]]], list[ValidationIssue], int]:
     """Validate ``pilot-review-form.csv``; return (rows_by_file, issues, reviewed_files)."""
     if mode not in VALID_MODES:
@@ -243,10 +249,13 @@ def validate_review_form(
         rows_by_file.setdefault(fid, []).append(row)
 
     reviewed_files = 0
-    for fid, selected in identities.items():
+    if annotation_file_id is not None and annotation_file_id not in identities:
+        raise GraphInputError("The requested file ID is outside the selected sample.")
+    for fid in identities:
+        require_decision = mode == MODE_COMPLETED or fid == annotation_file_id
         file_rows = rows_by_file.get(fid, [])
         if not file_rows:
-            if mode == MODE_COMPLETED:
+            if require_decision:
                 issues.append(
                     ValidationIssue("error", "review", f"Selected file '{fid}' has no review rows.")
                 )
@@ -269,6 +278,9 @@ def validate_review_form(
                 )
             )
         for row in file_rows:
+            flag = row.get("explicit_negative_file", "")
+            if not _is_false(flag) and not _is_true(flag):
+                issues.append(ValidationIssue("error", "review", f"Invalid explicit_negative_file for {fid}."))
             if row["operation_family"].strip() and _is_true(row.get("explicit_negative_file", "")):
                 issues.append(
                     ValidationIssue(
@@ -281,7 +293,8 @@ def validate_review_form(
         # Duplicate operation annotations (same file, line and family).
         seen_ops: set[tuple[str, str, str]] = set()
         for row in classified:
-            key = (fid, row.get("source_line", "").strip(), row["operation_family"].strip())
+            line = row.get("source_line", "").strip().lstrip("0")
+            key = (fid, line, row["operation_family"].strip())
             if key in seen_ops:
                 issues.append(
                     ValidationIssue(
@@ -299,9 +312,10 @@ def validate_review_form(
                 ValidationIssue("error", "review", f"file_id '{fid}' has multiple explicit negative decisions.")
             )
 
-        if classified:
+        if classified or negative_rows:
             reviewed_files += 1
-            if mode == MODE_COMPLETED:
+        if classified:
+            if require_decision:
                 for row in classified:
                     family = row["operation_family"].strip()
                     if family not in OPERATION_FAMILIES:
@@ -314,6 +328,9 @@ def validate_review_form(
                             )
                         )
                         continue
+                    line = row.get("source_line", "").strip()
+                    if not line.isdecimal() or int(line) < 1:
+                        issues.append(ValidationIssue("error", "review", f"file_id '{fid}' needs a positive source_line."))
                     evidence_col = FAMILY_EVIDENCE_COLUMN[family]
                     if not row.get(evidence_col, "").strip():
                         issues.append(
@@ -326,7 +343,7 @@ def validate_review_form(
                         )
         else:
             # No classified operations -> the file must carry an explicit negative decision.
-            if mode == MODE_COMPLETED and not negative_rows:
+            if require_decision and not negative_rows:
                 issues.append(
                     ValidationIssue(
                         "error",
@@ -383,6 +400,10 @@ def validate_timing_form(
                 issues.append(ValidationIssue("error", "timing", f"file_id '{fid}' missing start_time."))
             if finish is None:
                 issues.append(ValidationIssue("error", "timing", f"file_id '{fid}' missing finish_time."))
+            if paused is None:
+                issues.append(ValidationIssue("error", "timing", f"file_id '{fid}' missing paused_minutes."))
+            if not row.get("negative_file_indicator", "").strip():
+                issues.append(ValidationIssue("error", "timing", f"file_id '{fid}' missing negative_file_indicator."))
             if active is None:
                 issues.append(ValidationIssue("error", "timing", f"file_id '{fid}' missing active_review_minutes."))
 
@@ -390,7 +411,7 @@ def validate_timing_form(
         if start is not None and finish is not None and paused is not None and active is not None:
             elapsed_minutes = (finish - start).total_seconds() / 60.0
             expected = elapsed_minutes - paused
-            if active < 0 or abs(active - expected) > ACTIVE_DURATION_ROUNDING_TOLERANCE_MINUTES:
+            if expected < -0.001 or active < 0 or abs(active - expected) > ACTIVE_DURATION_ROUNDING_TOLERANCE_MINUTES:
                 issues.append(
                     ValidationIssue(
                         "error",
@@ -462,6 +483,7 @@ def validate_manual_review_package(
     manual_review_dir: Path,
     *,
     mode: str = MODE_COMPLETED,
+    annotation_file_id: str | None = None,
 ) -> ValidationReport:
     """Validate the full manual review package in ``manual_review_dir``.
 
@@ -480,8 +502,17 @@ def validate_manual_review_package(
             raise GraphInputError(f"Missing required manual review file: {path}")
 
     identities = load_selected_identities(selected_csv)
+    if not identities:
+        raise GraphInputError("The selection is empty.")
+    manifest_path = manual_review_dir / "pilot-sampling-manifest.json"
+    if manifest_path.is_file():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+        groups = {g: sum(r["group"] == g for r in identities.values()) for g in ("1", "2", "3")}
+        if (len(identities) != manifest.get("total_selected_files")
+                or groups != manifest.get("selected_group_counts")):
+            raise GraphInputError("Selection count or groups disagree with the sampling manifest.")
     rows_by_file, review_issues, reviewed_files = validate_review_form(
-        review_csv, identities, mode=mode
+        review_csv, identities, mode=mode, annotation_file_id=annotation_file_id
     )
     timing_rows, timing_issues, timed_files = validate_timing_form(
         timing_csv, identities, mode=mode, rows_by_file=rows_by_file

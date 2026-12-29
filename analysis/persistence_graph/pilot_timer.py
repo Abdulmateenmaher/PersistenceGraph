@@ -32,7 +32,7 @@ from __future__ import annotations
 import csv
 import json
 import shutil
-from dataclasses import dataclass
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
@@ -48,7 +48,7 @@ STATE_FILENAME = "pilot-timer-state.json"
 
 def _now(now: datetime | str | None) -> datetime:
     if now is None:
-        return datetime.now()
+        return datetime.now().replace(microsecond=0)
     if isinstance(now, str):
         return datetime.fromisoformat(now)
     return now
@@ -139,6 +139,7 @@ def start_timer(
             "A finished timing already exists for this file. Use reset_timer to start a fresh review; "
             "finished timings are never silently replaced."
         )
+    state = _empty_state(run_id, file_id, relative_path, group)
     state.update(
         status=STATUS_RUNNING,
         start_time=_fmt(moment),
@@ -177,7 +178,10 @@ def resume_timer(state_path: Path, *, now: datetime | str | None = None) -> dict
     return state
 
 
-def finish_timer(state_path: Path, *, now: datetime | str | None = None) -> dict:
+def finish_timer(
+    state_path: Path, *, now: datetime | str | None = None,
+    write_row: Callable[[dict, dict], None] | None = None,
+) -> dict:
     """Finish the timer and return the computed timing values.
 
     Returns a dict with ``start_time``, ``finish_time``, ``paused_minutes`` and
@@ -199,28 +203,31 @@ def finish_timer(state_path: Path, *, now: datetime | str | None = None) -> dict
     state["status"] = STATUS_FINISHED
     state["finished_time"] = _fmt(moment)
     state["pause_start_time"] = None
-    save_state(state_path, state, now=moment)
-
     total_minutes = (moment - start).total_seconds() / 60.0
     active = total_minutes - state["accumulated_paused_minutes"]
     if active < 0:
         # Clock skew / rounding: clamp to zero but never fabricate a negative duration.
         active = 0.0
-    return {
+    timing = {
         "start_time": _fmt(start),
         "finish_time": _fmt(moment),
         "paused_minutes": round(state["accumulated_paused_minutes"], 3),
         "active_review_minutes": round(active, 3),
     }
+    # A rejected/locked CSV must leave the timer resumable.
+    if write_row is not None:
+        write_row(state, timing)
+    save_state(state_path, state, now=moment)
+    return timing
 
 
 def reset_timer(state_path: Path, *, now: datetime | str | None = None) -> dict:
     """Archive the current state and return to idle. Requires an explicit call."""
     moment = _now(now)
     state = load_state(state_path, run_id="", file_id="", relative_path="", group="")
-    archive = backup_path(state_path, when=moment)
+    archive = None
     if state["status"] != STATUS_IDLE and state["start_time"]:
-        shutil.copy2(state_path, archive)
+        archive = backup_file(state_path, when=moment)
     fresh = _empty_state(
         state.get("run_id", ""),
         state.get("file_id", ""),
@@ -239,6 +246,8 @@ def get_status(state_path: Path) -> dict:
     state = load_state(state_path, run_id="", file_id="", relative_path="", group="")
     return {
         "exists": True,
+        "run_id": state["run_id"],
+        "group": state["group"],
         "status": state["status"],
         "file_id": state["file_id"],
         "relative_path": state["relative_path"],
@@ -255,7 +264,12 @@ def backup_path(path: Path, *, when: datetime | str | None = None) -> Path | Non
     if not path.exists():
         return None
     stamp = _now(when).strftime("%Y%m%d_%H%M%S")
-    return path.with_name(f"{path.name}.bak-{stamp}")
+    target = path.with_name(f"{path.name}.bak-{stamp}")
+    index = 0
+    while target.exists():
+        index += 1
+        target = path.with_name(f"{path.name}.bak-{stamp}-{index}")
+    return target
 
 
 def backup_file(path: Path, *, when: datetime | str | None = None) -> Path | None:
@@ -320,9 +334,11 @@ def update_timing_row(
             target[key] = value
 
     encoding = "utf-8-sig" if _detect_bom(timing_csv) else "utf-8"
-    with timing_csv.open("w", encoding=encoding, newline="") as handle:
+    tmp = timing_csv.with_suffix(".csv.tmp")
+    with tmp.open("w", encoding=encoding, newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
         writer.writeheader()
         for row in rows:
             writer.writerow({name: row.get(name, "") for name in fieldnames})
+    tmp.replace(timing_csv)
     return target

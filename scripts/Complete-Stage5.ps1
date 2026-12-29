@@ -132,13 +132,13 @@ function Test-SourceCommit([string]$SourceRoot) {
     }
     Push-Location $SourceRoot
     try {
-        $head = (git rev-parse HEAD).Trim()
-        if ($head -ne $script:ExpectedCommit) {
-            Fail "Source commit mismatch: found $head, expected $script:ExpectedCommit"
+        $head = git rev-parse HEAD
+        if ($LASTEXITCODE -ne 0 -or $head -ne $script:ExpectedCommit) {
+            Fail "Cannot verify source commit: found $head, expected $script:ExpectedCommit"
         }
-        $dirty = @(git status --porcelain)
-        if ($dirty.Count -gt 0) {
-            Write-Warning "Source working tree has local modifications (reviewed as-is; the pinned commit is correct)."
+        $dirty = @(git --no-optional-locks status --porcelain)
+        if ($LASTEXITCODE -ne 0 -or $dirty.Count -gt 0) {
+            Fail "Cannot confirm a clean source checkout. Preserve changes and use the pinned clean checkout."
         }
         Write-Host "  commit   : $head" -ForegroundColor Green
         Write-Host "  clean    : $($dirty.Count -eq 0)" -ForegroundColor Green
@@ -167,13 +167,13 @@ function Test-ReviewPackage {
 function Get-SelectedFiles {
     $selectedCsv = Join-Path $ManualReviewDir "pilot-selected-files.csv"
     if (-not (Test-Path $selectedCsv)) { Fail "Missing pilot-selected-files.csv: $selectedCsv" }
-    return @(Import-Csv -LiteralPath $selectedCsv)
+    return @(Import-Csv -Encoding UTF8 -LiteralPath $selectedCsv)
 }
 
 function Get-TimingRow([string]$FileId) {
     $timingCsv = Join-Path $ManualReviewDir "pilot-timing-form.csv"
     if (-not (Test-Path $timingCsv)) { return $null }
-    $row = @(Import-Csv -LiteralPath $timingCsv | Where-Object { $_.file_id -eq $FileId })
+    $row = @(Import-Csv -Encoding UTF8 -LiteralPath $timingCsv | Where-Object { $_.file_id -eq $FileId })
     if ($row.Count -eq 0) { return $null }
     return $row[0]
 }
@@ -198,10 +198,11 @@ function Backup-ManualReview {
     Write-Step "Creating timestamped backup before changes"
     $backupDir = Join-Path $ManualReviewDir ".backups"
     New-Item -ItemType Directory -Force -Path $backupDir | Out-Null
-    $stamp = Get-Date -Format "yyyyMMdd_HHmmss"
+    $stamp = Get-Date -Format "yyyyMMdd_HHmmss_fffffff"
     $target = Join-Path $backupDir $stamp
-    New-Item -ItemType Directory -Force -Path $target | Out-Null
-    Copy-Item -Path (Join-Path $ManualReviewDir "*") -Destination $target -Recurse -Force
+    New-Item -ItemType Directory -Path $target | Out-Null
+    Get-ChildItem -LiteralPath $ManualReviewDir -File -Force |
+        ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $target }
     Write-Host "  backup   : $target" -ForegroundColor Green
 }
 
@@ -211,27 +212,26 @@ function Open-InVsCode([string]$AbsolutePath) {
         try {
             Start-Process code -ArgumentList @("`"$AbsolutePath`"") -PassThru | Out-Null
         } catch {
-            Write-Warning "Could not launch VS Code; open the file manually: $AbsolutePath"
+            Fail "Could not launch VS Code. Timer will pause. Check the editor and resume Guided."
         }
     } else {
-        Write-Warning "VS Code ('code') not found on PATH. Open the file manually:"
-        Write-Warning "  $AbsolutePath"
+        Fail "VS Code ('code') not found on PATH. Timer will pause. Check the editor and resume Guided."
     }
 }
 
 function Get-SuggestedOperationCount([string]$FileId) {
     $reviewCsv = Join-Path $ManualReviewDir "pilot-review-form.csv"
     if (-not (Test-Path $reviewCsv)) { return 0 }
-    $count = @(Import-Csv -LiteralPath $reviewCsv |
+    $count = @(Import-Csv -Encoding UTF8 -LiteralPath $reviewCsv |
         Where-Object { $_.file_id -eq $FileId -and -not [string]::IsNullOrWhiteSpace($_.operation_family) }).Count
     return $count
 }
 
 function Get-NegativeIndicator([string]$FileId) {
     $reviewCsv = Join-Path $ManualReviewDir "pilot-review-form.csv"
-    if (-not (Test-Path $reviewCsv)) { return "false" }
-    $neg = @(Import-Csv -LiteralPath $reviewCsv |
-        Where-Object { $_.file_id -eq $FileId -and ($_.explicit_negative_file -eq "true") }).Count
+    if (-not (Test-Path $reviewCsv)) { Fail "Missing review CSV." }
+    $neg = @(Import-Csv -Encoding UTF8 -LiteralPath $reviewCsv |
+        Where-Object { $_.file_id -eq $FileId -and ($_.explicit_negative_file.Trim() -in @("true","1","yes","y","t")) }).Count
     if ($neg -gt 0) { return "true" }
     return "false"
 }
@@ -245,7 +245,7 @@ if ($Mode -eq "Preflight") {
 
     Write-Step "Verifying selected pilot run directory"
     if (-not (Test-Path -LiteralPath $script:RunDir -PathType Container)) {
-        Write-Warning "Pilot run directory not found: $script:RunDir (expected after scripts\run-pilot.ps1)."
+        Fail "Pilot run directory not found: $script:RunDir (expected after scripts\run-pilot.ps1)."
     } else {
         Write-Host "  run dir  : $script:RunDir" -ForegroundColor Green
     }
@@ -259,11 +259,11 @@ if ($Mode -eq "Preflight") {
 
     if (Test-Path -LiteralPath $ManualReviewDir -PathType Container) {
         Test-ReviewPackage
-        $remaining = Get-RemainingFiles
+        $remaining = @(Get-RemainingFiles)
         Write-Step "Remaining review count"
         Write-Host "  remaining files to review: $($remaining.Count)" -ForegroundColor Green
     } else {
-        Write-Warning "Manual review package not found: $ManualReviewDir"
+        Fail "Manual review package not found: $ManualReviewDir"
     }
 
     Write-Host ""
@@ -278,7 +278,7 @@ if ($Mode -eq "Preflight") {
 if ($Mode -eq "Review") {
     Test-Tools
     Test-ReviewPackage
-    $remaining = Get-RemainingFiles
+    $remaining = @(Get-RemainingFiles)
     Write-Step "Files remaining for manual review"
     if ($remaining.Count -eq 0) {
         Write-Host "  All selected files already have a recorded timing." -ForegroundColor Green
@@ -302,7 +302,7 @@ if ($Mode -eq "Validate") {
     Test-Tools
     & (Join-Path $PSScriptRoot "Validate-PilotReviewCsvs.ps1") `
         -ManualReviewDir $ManualReviewDir -Mode $ValidateMode -PythonExecutable $PythonExecutable
-    if (-not $?) { exit 1 }
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit 0
 }
 
@@ -337,7 +337,8 @@ if ($Mode -eq "Readiness") {
     if (Test-Path $disclosure) {
         $readinessArgs += @("--disclosure", $disclosure)
     }
-    $reconDir = Join-Path $ManualReviewDir "reconciliation"
+    $reconDir = Join-Path $script:RunDir "reconciliation"
+    if (-not (Test-Path -LiteralPath $reconDir)) { $reconDir = Join-Path $ManualReviewDir "reconciliation" }
     if (Test-Path $reconDir) {
         $readinessArgs += @("--reconciliation-dir", $reconDir)
     }
@@ -374,65 +375,94 @@ if ($Mode -eq "Guided") {
     # Detect already completed reviews and preserve human annotations.
     Backup-ManualReview
 
-    $remaining = Get-RemainingFiles
+    $remaining = @(Get-RemainingFiles)
     Write-Step "Remaining review count"
     Write-Host "  files remaining: $($remaining.Count)" -ForegroundColor Green
     if ($remaining.Count -eq 0) {
         Write-Host "  All selected files already have a recorded timing." -ForegroundColor Green
     }
 
-    $processed = 0
+    $timer = Join-Path $PSScriptRoot "Start-PilotReviewTimer.ps1"
+    $timerArgs = @{ ManualReviewDir = $ManualReviewDir; PythonExecutable = $PythonExecutable }
+    $state = (& $timer @timerArgs -Action Status | Out-String | ConvertFrom-Json).state
+    if ($state.status -ne "idle" -and $state.run_id -ne $RunId) { Fail "Timer belongs to another run." }
+    if ($state.status -in @("running", "paused")) {
+        $current = @($remaining | Where-Object { $_.file_id -eq $state.file_id })
+        if ($current.Count -ne 1 -or $current[0].relative_path -ne $state.relative_path -or $current[0].group -ne $state.group) {
+            Fail "Active timer does not match a remaining file. Check timer status."
+        }
+        if ($state.status -eq "running") {
+            & $timer @timerArgs -Action Pause | Out-Null
+            Write-Warning "Interrupted running timer paused. Check for unmeasured downtime before resuming."
+            $state.status = "paused"
+        }
+        $remaining = $current + @($remaining | Where-Object { $_.file_id -ne $state.file_id })
+    }
+
+    $position = 0
     foreach ($file in $remaining) {
-        Write-Step ("Review file {0} of {1}: {2}" -f ($processed + 1), $remaining.Count, $file.relative_path)
+        $position++
+        Write-Step ("Review file {0} of {1}: {2}" -f $position, $remaining.Count, $file.relative_path)
         Write-Host "  file_id : $($file.file_id)"
         Write-Host "  group   : $($file.group)"
 
         $absolute = Join-Path $resolvedSource ($file.relative_path -replace '/', '\')
         Write-Host "  path    : $absolute"
 
-        $answer = Read-Host "Ready to start reviewing this file? (y/n)"
-        if ($answer -notin @("y", "Y", "yes", "YES")) {
+        if (-not (Test-Path -LiteralPath $absolute -PathType Leaf)) { Fail "Source file missing: $absolute" }
+        $answer = Read-Host "Ready to start or resume reviewing this file? (y/n)"
+        if ($answer -notin @("y", "yes")) {
+            if ($state.status -eq "paused") { Write-Host "Review remains paused."; return }
             Write-Host "  Skipping this file for now (you can resume later)." -ForegroundColor Yellow
             continue
         }
 
-        # Start the timer only after the researcher confirms readiness.
-        & (Join-Path $PSScriptRoot "Start-PilotReviewTimer.ps1") `
-            -Action Start -ManualReviewDir $ManualReviewDir `
-            -RunId $RunId -FileId $file.file_id -RelativePath $file.relative_path -Group $file.group `
-            -PythonExecutable $PythonExecutable
-
-        Open-InVsCode -AbsolutePath $absolute
-
-        # Pause / resume loop.
-        $running = $true
-        while ($running) {
-            $action = Read-Host "Timer is running. Enter 'pause', 'resume', or 'done' when annotations are complete"
-            if ($action -eq "pause") {
-                & (Join-Path $PSScriptRoot "Start-PilotReviewTimer.ps1") -Action Pause -ManualReviewDir $ManualReviewDir -PythonExecutable $PythonExecutable
-                Write-Host "  Timer paused." -ForegroundColor Yellow
-            } elseif ($action -eq "resume") {
-                & (Join-Path $PSScriptRoot "Start-PilotReviewTimer.ps1") -Action Resume -ManualReviewDir $ManualReviewDir -PythonExecutable $PythonExecutable
-                Write-Host "  Timer resumed." -ForegroundColor Green
-            } elseif ($action -eq "done") {
-                $running = $false
-            } else {
-                Write-Host "  Unknown command. Use 'pause', 'resume' or 'done'." -ForegroundColor Yellow
+        if ($state.status -eq "finished") {
+            if (-not (Test-FileCompleted $state.file_id)) { Fail "Previous timing not saved. Check timer status." }
+            & $timer @timerArgs -Action Reset | Out-Null
+            $state.status = "idle"
+        }
+        if ($state.status -eq "paused") {
+            & $timer @timerArgs -Action Resume | Out-Null
+        } else {
+            & $timer @timerArgs -Action Start -RunId $RunId -FileId $file.file_id -RelativePath $file.relative_path -Group $file.group | Out-Null
+        }
+        $paused = $false
+        try {
+            Open-InVsCode -AbsolutePath $absolute
+            while ($true) {
+                $action = Read-Host "Enter pause, resume, stop (save for later), or done after annotation"
+                if ($action -eq "done") { break }
+                if ($action -eq "stop" -or $null -eq $action) { return }
+                if ($action -eq "pause" -and -not $paused) {
+                    & $timer @timerArgs -Action Pause | Out-Null
+                    $paused = $true
+                    Write-Host "  Timer paused."
+                } elseif ($action -eq "resume" -and $paused) {
+                    & $timer @timerArgs -Action Resume | Out-Null
+                    $paused = $false
+                    Write-Host "  Timer resumed."
+                } else { Write-Warning "Invalid command for the current timer state." }
             }
+        } finally {
+            if (-not $paused) { & $timer @timerArgs -Action Pause | Out-Null }
         }
 
-        # Confirm annotations are saved before finishing the timer.
         $annot = Read-Host "Have you saved your annotations for this file in pilot-review-form.csv? (y/n)"
-        if ($annot -notin @("y", "Y", "yes", "YES")) {
-            Write-Host "  Annotations not confirmed. Timer left running; re-run Guided to resume." -ForegroundColor Yellow
-            continue
+        if ($annot -notin @("y", "yes")) {
+            Write-Host "  Timer paused. Re-run Guided to resume."
+            return
         }
-
+        Invoke-Python @("-m", "analysis.validate_pilot_review", "--manual-review-dir", $ManualReviewDir,
+                        "--mode", "StructureOnly", "--annotation-file-id", $file.file_id)
         $suggested = Get-SuggestedOperationCount -FileId $file.file_id
         $neg = Get-NegativeIndicator -FileId $file.file_id
         $opsAnswer = Read-Host "Number of operations identified for this file (suggested: $suggested)"
         if ([string]::IsNullOrWhiteSpace($opsAnswer)) { $opsAnswer = $suggested }
 
+        if ("$opsAnswer" -ne "$suggested" -or ($suggested -eq 0 -and $neg -ne "true")) {
+            Fail "Operation count or explicit negative decision missing or inconsistent. Timer paused."
+        }
         & (Join-Path $PSScriptRoot "Start-PilotReviewTimer.ps1") `
             -Action Finish -ManualReviewDir $ManualReviewDir `
             -FileId $file.file_id -IdentifiedOperations $opsAnswer -NegativeFileIndicator $neg `
@@ -442,31 +472,23 @@ if ($Mode -eq "Guided") {
         # Verify the saved record.
         Invoke-Python @("-m", "analysis.validate_pilot_review", "--manual-review-dir", $ManualReviewDir, "--mode", "StructureOnly") | Out-Null
         Write-Host "  Saved records verified (structure)." -ForegroundColor Green
-        $processed++
+        $state = (& $timer @timerArgs -Action Status | Out-String | ConvertFrom-Json).state
     }
 
-    # Final validation, workload and readiness.
-    Write-Step "Running completed-mode validation"
-    & (Join-Path $PSScriptRoot "Validate-PilotReviewCsvs.ps1") `
-        -ManualReviewDir $ManualReviewDir -Mode Completed -PythonExecutable $PythonExecutable
-    if (-not $?) {
-        Write-Warning "Completed-mode validation did not pass; workload and readiness below will report pending items."
+    if (@(Get-RemainingFiles).Count -gt 0) {
+        Write-Host "Review pending. Re-run Guided to continue skipped files."
+        return
     }
+    Write-Step "Running completed-mode validation"
+    Invoke-Python @("-m", "analysis.validate_pilot_review", "--manual-review-dir", $ManualReviewDir, "--mode", "Completed")
 
     Write-Step "Calculating permitted workload statistics"
     $timingCsv = Join-Path $ManualReviewDir "pilot-timing-form.csv"
     Invoke-Python @("-m", "analysis.calculate_pilot_workload", "--timing", $timingCsv, "--budget", $BudgetMinutes)
 
     Write-Step "Generating Stage 5 readiness summary"
-    Invoke-Python @(
-        "-m", "analysis.check_stage5_readiness",
-        "--run-id", $RunId,
-        "--run-dir", $script:RunDir,
-        "--manual-review-dir", $ManualReviewDir,
-        "--protocol-dir", (Join-Path $script:RepoRoot "protocol"),
-        "--output-json", (Join-Path $OutputDir "stage5-readiness.json"),
-        "--output-md", (Join-Path $OutputDir "stage5-readiness.md")
-    )
+    & $PSCommandPath -Mode Readiness -RunId $RunId -ArtifactsRoot $ArtifactsRoot -ManualReviewDir $ManualReviewDir -PythonExecutable $PythonExecutable -OutputDir $OutputDir
+    if ($LASTEXITCODE -ne 0) { Fail "Readiness generation failed." }
     Verify-ReadinessOutput $OutputDir
 
     Write-Host ""
