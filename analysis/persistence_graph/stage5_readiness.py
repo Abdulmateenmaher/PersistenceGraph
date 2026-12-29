@@ -7,6 +7,7 @@ covering the 22 Stage 5 completion checks. Every check is categorized as one of:
     FAIL                  - present but inconsistent / defective.
     PENDING_RESEARCHER    - requires an explicit researcher decision or approval.
     PENDING_LOCAL_EXECUTION - requires artifacts produced by local Windows execution.
+    DEFERRED              - intentionally postponed and still blocking.
     NOT_APPLICABLE        - not applicable to this stage.
 
 Missing local artifacts (the web environment has no Windows pilot artifacts) are
@@ -38,6 +39,7 @@ STATUS_FAIL = "FAIL"
 STATUS_PENDING_RESEARCHER = "PENDING_RESEARCHER"
 STATUS_PENDING_LOCAL = "PENDING_LOCAL_EXECUTION"
 STATUS_NA = "NOT_APPLICABLE"
+STATUS_DEFERRED = "DEFERRED"
 
 
 @dataclass
@@ -68,7 +70,7 @@ class ReadinessReport:
 
     @property
     def counts(self) -> dict[str, int]:
-        counts = {s: 0 for s in (STATUS_PASS, STATUS_FAIL, STATUS_PENDING_RESEARCHER, STATUS_PENDING_LOCAL, STATUS_NA)}
+        counts = {s: 0 for s in (STATUS_PASS, STATUS_FAIL, STATUS_PENDING_RESEARCHER, STATUS_PENDING_LOCAL, STATUS_DEFERRED, STATUS_NA)}
         for item in self.items:
             counts[item.status] = counts.get(item.status, 0) + 1
         return counts
@@ -77,7 +79,7 @@ class ReadinessReport:
         return [
             i
             for i in self.items
-            if i.status in (STATUS_FAIL, STATUS_PENDING_RESEARCHER, STATUS_PENDING_LOCAL)
+            if i.status in (STATUS_FAIL, STATUS_PENDING_RESEARCHER, STATUS_PENDING_LOCAL, STATUS_DEFERRED)
         ]
 
     def to_dict(self) -> dict:
@@ -433,6 +435,13 @@ def build_readiness(
             if key == "D4":
                 item.component = "Jellyfin sampling rule decision (observed k deferred)"
 
+    # Deferral is a scheduling decision. Never mask failed checks or missing artifacts.
+    if decisions.get("human_validation") == STATUS_DEFERRED:
+        for item in report.items:
+            if item.check_id in {"11", "12", "13", "14", "15"} and item.status == STATUS_PENDING_RESEARCHER:
+                item.status = STATUS_DEFERRED
+                item.remaining_action = "After researcher resumes: " + item.remaining_action
+
     # --- 20. Protocol validation ----------------------------------------------
     try:
         protocol_report = validate_protocol(protocol_dir)
@@ -481,6 +490,9 @@ def summarize(report: ReadinessReport) -> dict:
         else "PENDING"
     )
 
+    if any(i.status == STATUS_DEFERRED for i in report.items):
+        human_validation_readiness = STATUS_DEFERRED
+
     protocol_readiness = (
         "COMPLETE"
         if all(i.status in (STATUS_PASS, STATUS_NA) for i in report.items if i.check_id in ("20", "21", "22"))
@@ -505,6 +517,8 @@ def summarize(report: ReadinessReport) -> dict:
 def _next_action(blocking: list[ReadinessItem]) -> str:
     if not blocking:
         return "No blocking items; Stage 5 is complete."
+    if any(i.status == STATUS_DEFERRED for i in blocking):
+        return "Human validation deferred. Preserve the checkpoint until the researcher requests resumption."
     priorities = {
         "21": "Researcher: explicitly approve the protocol.",
         "22": "Researcher: freeze the protocol after approval.",
@@ -550,7 +564,7 @@ def write_readiness_reports(
         f"- Counts: PASS={counts.get(STATUS_PASS, 0)}, FAIL={counts.get(STATUS_FAIL, 0)}, "
         f"PENDING_RESEARCHER={counts.get(STATUS_PENDING_RESEARCHER, 0)}, "
         f"PENDING_LOCAL_EXECUTION={counts.get(STATUS_PENDING_LOCAL, 0)}, "
-        f"NOT_APPLICABLE={counts.get(STATUS_NA, 0)}",
+        f"DEFERRED={counts.get(STATUS_DEFERRED, 0)}, NOT_APPLICABLE={counts.get(STATUS_NA, 0)}",
         "",
         f"**Recommended next action:** {summary['recommended_next_action']}",
         "",

@@ -140,6 +140,34 @@ class TestReadiness(unittest.TestCase):
             record["protocol_fingerprint"] = "wrong"
             self.assertEqual(check("sample")["16"].status, STATUS_PENDING_RESEARCHER)
 
+    def test_deferred_human_work_stays_blocking_and_scoped_to_run(self):
+        from analysis.persistence_graph.protocol import compute_protocol_fingerprint
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _build_full_run(root)
+            review = root / "manual-review"
+            write_pilot_review_package([PilotFileRecord("src/Example.cs")], review, source_commit=PINNED_COMMIT)
+            path = root / "stage5-output" / "researcher-decisions.json"
+            path.parent.mkdir()
+            path.write_text(json.dumps(dict(
+                run_id="demo", authority="synthetic", recorded_at="2026-12-29", approved_decisions=[],
+                human_validation="DEFERRED", protocol_fingerprint=compute_protocol_fingerprint(PROTOCOL_DIR)
+            )), encoding="utf-8")
+            def check(key):
+                return build_readiness(key, run_dir=root, manual_review_dir=review, protocol_dir=PROTOCOL_DIR)
+
+            report = check("demo")
+            summary = summarize(report)
+            self.assertEqual(summary["human_validation_readiness"], "DEFERRED")
+            self.assertEqual(summary["overall_stage5_status"], "PENDING_WITH_BLOCKERS")
+            self.assertEqual({i.check_id for i in report.blocking_items() if i.status == "DEFERRED"},
+                             {"11", "12", "13", "14", "15"})
+            self.assertEqual(summarize(check("other"))["human_validation_readiness"], "PENDING")
+            self.assertEqual(report.counts["DEFERRED"], 5)
+            for item in report.items:
+                if item.check_id in ("16", "17", "18", "19", "21", "22"):
+                    self.assertEqual(item.status, STATUS_PENDING_RESEARCHER)
+
     def test_full_run_engineering_passes_but_overall_not_complete(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
