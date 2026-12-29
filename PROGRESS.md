@@ -4,6 +4,8 @@
 
 **Stage 7 engineering verified on Windows.** The current [handover](STAGE7_HANDOVER.md) links the [traceability matrix](docs/stage7-engineering-report.md) and [reproduction steps](docs/stage7-local-verification.md). The synthetic suite passed 64 C# and 474 Python tests. The empirical gate remains closed.
 
+**Stage 7 independently re-verified on Linux (29 December 2026).** Python 3.11.2 with igraph 0.11.9 passed 469 Python tests (12 platform-gated skips for .NET/PowerShell, 0 failures) and reproduced the synthetic evidence package byte-identically in a fresh process; the `formal` mode refusal and protocol fingerprint `72df430c…` were re-confirmed. This pass fixed a Python <3.12 `Path.is_junction` portability error in `analysis/stage7.py`, added static Stage 7 PowerShell-contract tests (481 Python tests collected) and created the previously missing [STAGE7_HANDOVER.md](STAGE7_HANDOVER.md). See the Linux section in [local verification](docs/stage7-local-verification.md). C# on Linux remains unverified.
+
 **Earlier Stage 6 integration.** The integrated D: feature branch includes `a888d2c` and the seven local C: commits through `1488ead`. See [handover](STAGE6_HANDOVER.md), [requirements trace](docs/stage6-engineering-report.md) and [verification](docs/stage6-local-verification.md). Earlier sync warnings and test counts below are historical.
 
 **Stage 5 engineering preserved. Human validation DEFERRED. D1 through D7 PENDING. Protocol DRAFT.** This checkpoint supersedes earlier acceptance for all seven decisions. Historical records remain available. No formal evaluation or protocol freeze is authorized.
