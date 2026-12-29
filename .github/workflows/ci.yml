@@ -1,0 +1,189 @@
+# PersistenceGraph CI — engineering verification only.
+# No formal case studies, acquisitions or experiment attempts ever run here.
+# The research protocol gate (DRAFT) is verified, never bypassed.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PYTHONUTF8: "1"
+
+jobs:
+  python:
+    name: Python ${{ matrix.python-version }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: analysis/requirements.lock.txt
+      - name: Install locked dependencies
+        run: python -m pip install -r analysis/requirements.lock.txt
+      - name: Verify research protocol integrity (read-only)
+        run: python -m analysis.verify_protocol
+      - name: Python regression suite (unittest discover)
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m unittest discover -s analysis/tests 2>&1 | tee unittest-output.txt || {
+            MSG=$(grep -E "^(FAIL|ERROR):" unittest-output.txt | head -5; echo ---; tail -n 80 unittest-output.txt)
+            MSG=${MSG//%/\%25}
+            MSG=${MSG//$'\r'/%0D}
+            MSG=${MSG//$'\n'/%0A}
+            echo "::error title=unittest failure tail::$MSG"
+            exit 1
+          }
+      - name: Upload test output on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unittest-${{ matrix.os }}-py${{ matrix.python-version }}
+          path: unittest-output.txt
+          if-no-files-found: ignore
+
+  dotnet:
+    name: .NET Release build and tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore PersistenceGraph.sln
+      - name: Build (Release)
+        run: dotnet build PersistenceGraph.sln -c Release --no-restore
+      - name: Test (Release)
+        run: dotnet test PersistenceGraph.sln -c Release --no-build
+
+  powershell:
+    name: Stage 7 wrapper under PowerShell 5.1 and 7 (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: analysis/requirements.lock.txt
+      - name: Install locked dependencies
+        run: python -m pip install -r analysis/requirements.lock.txt
+      - name: All six Stage 7 modes under Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP "stage7-powershell.log"
+          "python=$((Get-Command python -ErrorAction SilentlyContinue).Source)" | Tee-Object -FilePath $log
+          "entry=$(Resolve-Path .\scripts\Complete-Stage7.ps1)" | Tee-Object -FilePath $log -Append
+          "temp=$env:RUNNER_TEMP" | Tee-Object -FilePath $log -Append
+          $py = (Get-Command python).Source
+          $entry = (Resolve-Path .\scripts\Complete-Stage7.ps1).Path
+          & $py -c "import igraph, sys; print('igraph=' + igraph.__version__); print('exe=' + sys.executable)" 2>&1 | Tee-Object -FilePath $log -Append
+          $env:PYTHONPATH = (Resolve-Path .).Path
+          & $py -m analysis.stage7 preflight 2>&1 | Tee-Object -FilePath $log -Append
+          "preflight-exit=$LASTEXITCODE" | Tee-Object -FilePath $log -Append
+          $root = Join-Path $env:RUNNER_TEMP "pg7-ps51"
+          foreach ($mode in @("Preflight","Plan","SyntheticTest","Validate","Replay","Readiness")) {
+            $params = @("-Mode",$mode,"-PythonExecutable",$py)
+            if ($mode -in @("Validate","Replay")) { $params += @("-InputDir","$root\SyntheticTest") }
+            if ($mode -ne "Validate") { $params += @("-OutputDir",(Join-Path $root $mode)) }
+            & powershell -NoProfile -ExecutionPolicy Bypass -File $entry @params 2>&1 | Tee-Object -FilePath $log -Append
+            if ($LASTEXITCODE -ne 0) { throw "Stage 7 $mode failed under Windows PowerShell 5.1" }
+          }
+      - name: All six Stage 7 modes under PowerShell 7
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP "stage7-powershell.log"
+          $py = (Get-Command python).Source
+          $entry = (Resolve-Path .\scripts\Complete-Stage7.ps1).Path
+          & $py -c "import igraph, sys; print('igraph=' + igraph.__version__); print('exe=' + sys.executable)" 2>&1 | Tee-Object -FilePath $log -Append
+          $env:PYTHONPATH = (Resolve-Path .).Path
+          & $py -m analysis.stage7 preflight 2>&1 | Tee-Object -FilePath $log -Append
+          "preflight-exit=$LASTEXITCODE" | Tee-Object -FilePath $log -Append
+          $root = Join-Path $env:RUNNER_TEMP "pg7-ps7"
+          foreach ($mode in @("Preflight","Plan","SyntheticTest","Validate","Replay","Readiness")) {
+            $params = @("-Mode",$mode,"-PythonExecutable",$py)
+            if ($mode -in @("Validate","Replay")) { $params += @("-InputDir","$root\SyntheticTest") }
+            if ($mode -ne "Validate") { $params += @("-OutputDir",(Join-Path $root $mode)) }
+            & pwsh -NoProfile -ExecutionPolicy Bypass -File $entry @params 2>&1 | Tee-Object -FilePath $log -Append
+            if ($LASTEXITCODE -ne 0) { throw "Stage 7 $mode failed under PowerShell 7" }
+          }
+      - name: Upload PowerShell job output on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: powershell-job-output
+          path: ${{ runner.temp }}/stage7-powershell.log
+          if-no-files-found: ignore
+      - name: Expose failure tail as job output
+        if: failure()
+        id: expose
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP "stage7-powershell.log"
+          $tail = if (Test-Path $log) { Get-Content $log -Tail 120 } else { "log file missing" }
+          "## Stage 7 PowerShell log (tail)" | Out-File -Encoding utf8 -Append $env:GITHUB_STEP_SUMMARY
+          $tail | Out-File -Encoding utf8 -Append $env:GITHUB_STEP_SUMMARY
+          $msg = ($tail -join "`n")
+          $esc = $msg.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+          Write-Output "::error title=Stage 7 PowerShell log tail::$esc"
+
+  hygiene:
+    name: Repository hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: No generated artifacts tracked
+        run: |
+          if git ls-files | grep -Eq '(^|/)\.venv/|__pycache__|\.pyc$|(^|/)artifacts/'; then
+            echo "Generated artifacts must not be tracked by Git"
+            exit 1
+          fi
+      - name: PowerShell scripts are BOM-less ASCII (PS 5.1 safety)
+        run: |
+          python3 - << 'PYEOF'
+          from pathlib import Path
+          bad = []
+          for p in sorted(Path("scripts").glob("*.ps1")):
+              raw = p.read_bytes()
+              if raw.startswith(b"\xef\xbb\xbf") or not all(b < 128 for b in raw):
+                  bad.append(str(p))
+          if bad:
+              raise SystemExit(f"Non-ASCII or BOM-carrying PowerShell scripts: {bad}")
+          print("All PowerShell scripts are BOM-less ASCII")
+          PYEOF
+      - name: Whitespace check on the change
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch origin "${{ github.base_ref }}"
+            BASE=$(git merge-base FETCH_HEAD HEAD)
+          else
+            BASE=$(git rev-parse HEAD~1)
+          fi
+          git diff --check "$BASE" HEAD

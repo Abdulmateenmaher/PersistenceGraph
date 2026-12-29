@@ -60,6 +60,6 @@ Master's research framework: *"A Persistence-Aware Weighted Graph Framework for 
 Read [STAGE7_HANDOVER.md](STAGE7_HANDOVER.md) and [Stage 7 readiness](docs/stage7-readiness.md) first. Synthetic metrics and replay are verified. Protect both pilot trees. The Stage 6 handover below is historical.
 
 ## Next Stage
-Stage 6 formal work requires completed review, approved freeze and explicit authorization. Planning and decision-independent synthetic engineering may proceed. See `docs/stage6-engineering-plan.md`.
+Stages 6–7 engineering are complete and merged (PRs #17/#18); a final pre-experiment audit added CI, benchmarks and readiness documents. Stage 8 formal execution remains blocked until human validation completes, D1–D7 are decided, the protocol is frozen, and separate authorization plus a reviewed scoring adapter exist. See `docs/pre-experiment-readiness.md`, `docs/final-engineering-audit.md`, `docs/research-traceability-matrix.md` and `docs/stage8-execution-plan.md`. Decision-independent synthetic engineering may proceed.
 
 Use [STAGE6_HANDOVER.md](STAGE6_HANDOVER.md) for integrated engineering and verification. Keep both evidence trees unchanged.

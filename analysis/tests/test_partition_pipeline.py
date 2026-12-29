@@ -2,7 +2,7 @@
 
 Integration tests run the real Stage 3 builder (python -m analysis.build_graphs
 code path) into Stage 4 partitioning. The dotnet end-to-end test runs only when a
-.NET SDK is present and is skipped otherwise. Fresh-process reproducibility runs
+.NET SDK 10 is present and is skipped otherwise. Fresh-process reproducibility runs
 the CLI in two separate interpreter processes and compares the deterministic
 result files byte by byte.
 
@@ -28,9 +28,11 @@ from analysis.persistence_graph.partition_pipeline import parse_seed_spec, run_p
 try:
     from analysis.tests.graph_fixture import two_group_edges, write_graph_dir
     from analysis.tests.test_graph_construction import FixtureBuilder, class_id as builder_class_id
+    from analysis.tests.test_stage6_evidence import _dotnet10
 except ImportError:  # imported as top-level test modules by unittest discovery
     from graph_fixture import two_group_edges, write_graph_dir
     from test_graph_construction import FixtureBuilder, class_id as builder_class_id
+    from test_stage6_evidence import _dotnet10
 
 try:
     import igraph  # noqa: F401
@@ -296,10 +298,18 @@ class TestDotnetEndToEnd(unittest.TestCase):
         self.addCleanup(lambda: shutil.rmtree(self.root, ignore_errors=True))
 
     def test_extraction_to_partition_when_dotnet_available(self) -> None:
-        dotnet = shutil.which("dotnet")
+        dotnet = _dotnet10()
         if dotnet is None:
-            self.skipTest("no .NET SDK in this environment (extraction-to-partition is verified on the researcher machine)")
+            self.skipTest("no .NET SDK 10 in this environment (extraction-to-partition is verified on the researcher machine)")
         project = REPO_ROOT / "tests" / "Fixtures" / "EfCore" / "EfCore.App" / "EfCore.App.csproj"
+        # A clean checkout has no restored fixture assets; without restore the
+        # extractor's workspace reports dozens of compile errors (seen in CI,
+        # where obj/ from a developer machine does not exist).
+        restore = subprocess.run(
+            [dotnet, "restore", str(project)],
+            cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=600,
+        )
+        self.assertEqual(0, restore.returncode, restore.stdout[-2000:] + restore.stderr[-2000:])
         extraction = self.root / "extraction"
         result = subprocess.run(
             [dotnet, "run", "--project", str(REPO_ROOT / "src" / "PersistenceGraph.Cli"),
