@@ -62,7 +62,7 @@ formal use gated) · **PENDING_RESEARCHER** (decision D1–D7 or equivalent) ·
 | Overwrite/link/protected-path refusal | `stage7.py`: `isolated`, `validate` | `Contracts.test_protected_destinations`, `test_overwrite_and_tampering` | IMPLEMENTED_AND_TESTED |
 | PowerShell wrappers (PS 5.1 + 7, exit codes, output checks) | `scripts/Complete-Stage5/6/7.ps1` | `test_powershell_*` (static everywhere; runtime on Windows/CI) | IMPLEMENTED_AND_TESTED |
 | Performance bounds at formal scale | `analysis/benchmark_synthetic.py` | [synthetic-performance-report.md](synthetic-performance-report.md) | MEASURED (synthetic) |
-| CI on push/PR | `.github/workflows/ci.yml` | First run on this PR | IMPLEMENTED, verify on Windows jobs |
+| CI on push/PR | `.github/workflows/ci.yml` | Full run green 2026-12-29 (7 jobs incl. PS 5.1+7, .NET 10) | IMPLEMENTED_AND_TESTED |
 
 ## Known gaps carried forward
 

@@ -302,6 +302,14 @@ class TestDotnetEndToEnd(unittest.TestCase):
         if dotnet is None:
             self.skipTest("no .NET SDK 10 in this environment (extraction-to-partition is verified on the researcher machine)")
         project = REPO_ROOT / "tests" / "Fixtures" / "EfCore" / "EfCore.App" / "EfCore.App.csproj"
+        # A clean checkout has no restored fixture assets; without restore the
+        # extractor's workspace reports dozens of compile errors (seen in CI,
+        # where obj/ from a developer machine does not exist).
+        restore = subprocess.run(
+            [dotnet, "restore", str(project)],
+            cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=600,
+        )
+        self.assertEqual(0, restore.returncode, restore.stdout[-2000:] + restore.stderr[-2000:])
         extraction = self.root / "extraction"
         result = subprocess.run(
             [dotnet, "run", "--project", str(REPO_ROOT / "src" / "PersistenceGraph.Cli"),

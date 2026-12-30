@@ -21,6 +21,8 @@ during this audit cycle; both are test-harness issues, not methodology changes.
 | F1 | Medium (portability) | `analysis/stage7.py` called `Path.is_junction()` directly; absent before Python 3.12, so the Stage 7 CLI crashed on Python 3.11/Linux (PR #18) | `getattr(..., "is_junction", lambda: False)` at both sites, matching Stage 6 modules | Integration suite green on 3.11 + 3.12 |
 | F2 | Medium (CI reliability) | .NET-dependent Python tests gated on *presence* of any `dotnet`; on machines/CI images with an older default SDK they would **fail** building net10.0 projects instead of skipping | Version-aware SDK-10 gate (`_dotnet10`, `_sdk10_present`) in `test_stage6_evidence.py`, reused by `test_partition_pipeline.py` | 3 new parser tests; e2e still runs under SDK 10 on the researcher machine |
 | F3 | Low (docs) | `STAGE7_HANDOVER.md` missing while four documents linked to it; one stale pre-push clause after PR #18 merged | Handover created (PR #18), stale clause corrected in this PR | Link check by inspection |
+| F4 | Medium (CI hermeticity) | Extraction-to-partition e2e test relied on obj/ assets from a developer machine; clean CI checkout → 45 compile errors, extraction empty | Test restores the fixture project before extracting (mirrors `record_replay`) | All 4 Python CI jobs green; sole failure fixed |
+| F5 | Medium (CI portability) | PowerShell CI job invoked `& Complete-Stage7.ps1` directly; runner execution policy blocks it before any output | Invoke via child `powershell/pwsh -ExecutionPolicy Bypass -File` (as the runtime workflow tests already did) | Both-host Stage 7 wrapper job green |
 
 No other defects were confirmed. Failure-mode probes (invalid JSON evidence,
 missing payload/lock files, missing directories, stale rescoring hashes,
@@ -109,23 +111,29 @@ by 1,000-shuffle control recomputation and extrapolates to minutes, not hours.
 `.github/workflows/ci.yml` adds four jobs (Python 3.11/3.12 × Ubuntu/Windows
 with locked deps + protocol verification + full suite; .NET 10 Release
 build/test on Windows; Stage 7 wrapper under PowerShell 5.1 **and** 7;
-hygiene guards) with `contents: read` permissions. Locally simulated before
-opening the PR (unittest 481→493 tests OK here, YAML parses, hygiene guards
-pass). Windows/.NET/PowerShell jobs execute for the first time on this PR;
-treat any red job there as a defect to fix, not a formality.
+hygiene guards) with `contents: read` permissions. The first full run was
+**green on all seven jobs** (29 December 2026, after two CI-only fixes that
+the local runs could not reveal: the extraction-to-partition test now
+restores the EF Core fixture in clean checkouts — without restore the
+extractor reported 45 compile errors — and the PowerShell job invokes the
+wrapper via `-ExecutionPolicy Bypass -File`, since runner policy blocks
+direct `& script.ps1` invocation). Failures publish their tails as
+annotations because this sandbox cannot download Actions logs/artifacts
+(blob-storage egress), which remains a local-diagnostic limitation only.
 
 ## Remaining Windows verification
 
-1. First green CI run for the `dotnet` and `powershell` jobs (also closes the
-   Stage 6/7 handover gap "Linux .NET unverified" by documenting Windows CI).
+1. ✅ First green CI run for the `dotnet` and `powershell` jobs (closes the
+   Stage 6/7 handover gap "Linux .NET unverified" by documenting Windows CI;
+   Linux .NET itself remains unevaluated and is not needed by the workflow).
 2. One local Windows pass of both test suites at the merged HEAD (manifest
    hashes change with HEAD by design; compare fresh directories only).
-3. Runtime PowerShell tests inside the Python-Windows CI job (Stage 5/6/7
-   workflows) — expected to execute there for the first time in CI.
+3. ✅ Runtime PowerShell tests inside the Python-Windows CI job executed
+   green in the same run.
 
 ## Bottom line
 
-Engineering: **READY** (with the Windows CI pass above). Research execution:
+Engineering: **READY** (Windows CI pass complete). Research execution:
 **BLOCKED_BY_PROTOCOL** until human validation completes and D1–D7 are
 resolved by the researcher. See [pre-experiment-readiness.md](pre-experiment-readiness.md)
 and [stage8-execution-plan.md](stage8-execution-plan.md).

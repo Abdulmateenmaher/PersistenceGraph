@@ -6,7 +6,7 @@ Companion documents: [traceability matrix](research-traceability-matrix.md),
 [synthetic performance report](synthetic-performance-report.md),
 [Stage 8 execution plan](stage8-execution-plan.md).
 
-## Engineering: READY (pending first Windows CI pass)
+## Engineering: READY (Windows CI green)
 
 | Area | State | Evidence |
 |---|---|---|
@@ -22,7 +22,7 @@ Companion documents: [traceability matrix](research-traceability-matrix.md),
 | Paired descriptive statistics | Ready | No inferential tests by design |
 | Evidence packages & replay | Ready | Hash trees; byte-identical replay Win+Linux |
 | Formal gate | **Closed by design** | `formal` exits 1 with blocking reasons; no bypass |
-| CI (Python ×2 OS, .NET, PowerShell 5.1+7, hygiene) | Added in this PR | First run pending on GitHub (see audit) |
+| CI (Python ×2 OS, .NET, PowerShell 5.1+7, hygiene) | Ready | All 7 jobs green 2026-12-29 (see audit) |
 | Performance at formal scale | Adequate (extrapolated) | ≤0.94 s graph build @2,000 classes synthetic; minutes-scale controls |
 
 ## Research prerequisites: BLOCKED (researcher actions only)
