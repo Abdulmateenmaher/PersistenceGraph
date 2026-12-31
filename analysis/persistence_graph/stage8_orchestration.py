@@ -16,8 +16,6 @@ Package layout (all files create-only, canonical UTF-8 JSON, SHA-256 manifest):
 
 from __future__ import annotations
 
-import csv
-import io
 import json
 import os
 import subprocess
@@ -32,11 +30,10 @@ from .stage6_reporting import SYNTHETIC_BANNER, environment_details, hash_tree
 from .stage7_inputs import CASE, REVISION, SCHEMA as FIXTURE_SCHEMA, digest, encode, fixture
 from .stage8_cases import FormalExecutionBlocked, stage8_formal_gate
 from .stage8_ledger import (
-    LEDGER_COLUMNS,
+    ledger_csv_bytes as _ledger_csv_bytes,
     resume_state,
     synthetic_plan,
     validate_synthetic_plan,
-    write_ledger_csv,
 )
 from .stage8_pipeline import (
     Stage8Snapshot,
@@ -165,15 +162,6 @@ def execute_attempt(snapshot: Stage8Snapshot, extraction: dict, graphs: dict,
                 raise ValueError("size control observed metric differs from original")
             row["randomized"].append({"metric": metric, "control": summary})
     return row
-
-
-def _ledger_csv_bytes(rows: list[dict]) -> bytes:
-    output = io.StringIO(newline="")
-    writer = csv.DictWriter(output, fieldnames=LEDGER_COLUMNS, lineterminator="\n")
-    writer.writeheader()
-    for row in rows:
-        writer.writerow({col: row.get(col, "") for col in LEDGER_COLUMNS})
-    return output.getvalue().encode("utf-8")
 
 
 def markdown(summary: dict, ident: dict) -> bytes:

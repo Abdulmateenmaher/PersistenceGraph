@@ -81,7 +81,7 @@ class ReviewLockTests(unittest.TestCase):
                 op["unsupported_intent"] = "Write"
             if family == "WriteB":
                 op.update(lookup_span="1:1-1:2", assignment_spans="1:2-1:3;1:3-1:4", local_instance="x",
-                          guard_evidence="fixture", save_span="1:5-1:6")
+                          guard_evidence="fixture", save_span="1:5-1:6", source_span="1:5-1:6")
             rows.insert(i-1, op)
         return rows, timings
 

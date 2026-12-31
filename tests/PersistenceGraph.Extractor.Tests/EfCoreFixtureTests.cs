@@ -56,6 +56,26 @@ public class EfCoreFixtureTests
 
     private static async Task<ExtractionResult> ExtractEfCore() => (await Extract(EfCoreProject, "efcore")).Result;
 
+    [Fact]
+    public async Task SharedSavePreservesSeparateLocalsAndGroupsAliasChanges()
+    {
+        var project = Path.Combine(RepoRoot(), "tests", "Fixtures", "SharedSave", "SharedSave.csproj");
+        var first = (await Extract(project, "shared-save")).Result;
+        var second = (await Extract(project, "shared-save")).Result;
+        Assert.Equal(0, first.CompileErrors);
+        var writes = first.PersistenceOperations.Where(o => o.Category == OperationCategory.WriteB).ToList();
+        Assert.Equal(2, writes.Count);
+        Assert.Single(writes.Select(o => (o.Span, o.ClassId, o.EntityId, o.ContextId)).Distinct());
+        Assert.Equal(2, writes.Select(o => o.EpisodeId).Distinct().Count());
+        Assert.All(writes, op => Assert.Matches("^[a-f0-9]{64}$", op.EpisodeId!));
+        var evidence = writes.Select(op => first.TrackingEvidence.Single(e => e.Key == op.TrackingEvidenceKey))
+            .ToDictionary(e => e.LocalInstance);
+        Assert.Equal(2, evidence["debit"].ModificationLocations.Count);
+        Assert.Single(evidence["credit"].ModificationLocations);
+        Assert.Equal(writes.Select(o => o.EpisodeId),
+            second.PersistenceOperations.Where(o => o.Category == OperationCategory.WriteB).Select(o => o.EpisodeId));
+    }
+
     // ---- discovery -----------------------------------------------------------------
 
     [Fact]

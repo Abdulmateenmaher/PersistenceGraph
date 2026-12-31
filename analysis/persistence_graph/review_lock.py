@@ -61,11 +61,15 @@ def _decision(row):
     _check(str(coordinates[0]) == row["source_line"], "line and span disagree")
     if family == "WriteB":
         _check(row["local_instance"] and row["guard_evidence"], "missing tracked episode")
+        _check(row["source_span"] == row["save_span"], "direct episode must use closing save span")
         lookup, save = span_coordinates(row["lookup_span"]), span_coordinates(row["save_span"])
         for span in row["assignment_spans"].split(";"):
             change = span_coordinates(span.strip())
             _check(lookup[2:] <= change[:2] and change[2:] <= save[:2], "invalid tracked episode order")
-    return tuple(row[k] for k in ("source_span", "class_or_record", "context", "mapped_entity", "operation_family"))
+    key = tuple(row[k] for k in ("source_span", "class_or_record", "context", "mapped_entity", "operation_family"))
+    if family == "WriteB":
+        key += (row["method"], row["local_instance"], row["lookup_span"])
+    return key
 
 
 def validate_package(root: Path, mapping: dict, *, completed=False, disputed_ids=None) -> dict:

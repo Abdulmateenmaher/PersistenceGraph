@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -176,11 +177,50 @@ def span_coordinates(span):
     return coords
 
 
+def tracked_episode_id(file, owner, method, context, entity_id, local, lookup, save):
+    """Revision-scoped C# tracked-v1 key. Never use export sequence or assignment order."""
+    fields = ("tracked-v1", file.replace("\\", "/"), owner, method, context, entity_id, local, lookup, save)
+    if any(not x or not x.strip() or "\0" in x for x in fields) or local == "(unknown)":
+        raise ValueError("incomplete episode identity requires adjudication")
+    if span_coordinates(lookup)[2:] > span_coordinates(save)[:2]:
+        raise ValueError("invalid episode order")
+    return hashlib.sha256("\0".join(fields).encode("utf-8")).hexdigest()
+
+
+def verified_episode_id(op, evidence):
+    """Check the closing anchor and original lookup before accepting a shared save."""
+    file = op["File"]
+    def location_span(loc):
+        if loc["File"] != file:
+            raise ValueError("cross-file direct episode")
+        return f'{loc["StartLine"]}:{loc["StartColumn"]}-{loc["EndLine"]}:{loc["EndColumn"]}'
+    lookup = location_span(evidence["RetrievalLocation"])
+    save = location_span(evidence["SaveLocation"])
+    if (save != op["Span"] or evidence["SaveSite"] != f"{file}:{save}"
+            or evidence["RetrievalSite"] != f"{file}:{lookup}"
+            or op["EvidenceLocations"] != evidence["ModificationLocations"]):
+        raise ValueError("inconsistent tracked evidence")
+    for loc in evidence["ModificationLocations"]:
+        change = span_coordinates(location_span(loc))
+        if change[:2] < span_coordinates(lookup)[2:] or change[2:] > span_coordinates(save)[:2]:
+            raise ValueError("invalid tracked change order")
+    identity = tracked_episode_id(file, op["ClassId"], op["MethodId"], op["ContextId"],
+                                  op["EntityId"], evidence["LocalInstance"], lookup, save)
+    if identity != op.get("EpisodeId"):
+        raise ValueError("missing or inconsistent episode identity requires adjudication")
+    return identity
+
+
 def _predictions(folder, files, inputs, entities, operations, episodes):
     seen = set()
     for op in operations.values():
         rel, cid, eid, ctx, kind = (op[k] for k in ("File", "ClassId", "EntityId", "ContextId", "Category"))
         key = (rel, op["Span"], cid, ctx, eid, kind)
+        if kind == "WriteB":
+            evidence = episodes.get(op["TrackingEvidenceKey"])
+            if not evidence:
+                raise ValueError("missing tracked-write evidence")
+            key += (verified_episode_id(op, evidence),)
         if (key in seen or cid not in files[rel]["classes"] or not op["MethodId"] or not op["OperationKind"]
                 or span_coordinates(op["Span"])[0] != op["Line"]):
             raise ValueError("duplicate or inconsistent operation site")

@@ -1,5 +1,7 @@
 """Stage 8 pipeline adapter, approved-formula and safe-resume regression tests."""
 
+import csv
+import io
 from pathlib import Path
 import subprocess
 import unittest
@@ -7,6 +9,7 @@ import unittest
 from analysis.persistence_graph.stage8_cases import stage8_formal_gate
 from analysis.persistence_graph.stage8_ledger import (
     LEDGER_COLUMNS,
+    ledger_csv_bytes,
     resume_state,
     synthetic_plan,
     synthetic_run_id,
@@ -24,6 +27,26 @@ from analysis.persistence_graph.stage8_pipeline import (
 
 
 class TestStage8Ledger(unittest.TestCase):
+    def test_csv_projects_nested_metrics_and_does_not_fill_unavailable_scores(self):
+        rows = [
+            {"graph_hash": "abc", "status": "success", "metrics": {
+                "split_rate": 0.0, "crossing_rate": 0.125, "largest_share": 0.5,
+                "separation_rate": 0.25, "mixing_rate": None}},
+            {"status": "unavailable", "reason": "no layer"},
+            {"status": "failure", "reason": "exception"},
+        ]
+        first, *missing = csv.DictReader(io.StringIO(ledger_csv_bytes(rows).decode()))
+        self.assertEqual(first["graph_sha256"], "abc")
+        self.assertEqual(first["split_rate"], "0.0")
+        self.assertEqual(first["writer_separation_rate"], "0.0")
+        self.assertEqual(first["crossing_rate"], "0.125")
+        self.assertEqual(first["largest_share"], "0.5")
+        self.assertEqual(first["separation_rate"], "0.25")
+        self.assertEqual(first["mixing_rate"], "")
+        for row in missing:
+            self.assertTrue(row["reason"])
+            self.assertEqual(row["split_rate"], "")
+
     def test_plan_shape_and_ids(self):
         rows = synthetic_plan()
         self.assertEqual(len(rows), 140)

@@ -98,8 +98,8 @@ def fixture(identity):
             "MethodId": "Apply",
             "ContextId": CONTEXT,
             "EntityId": entity(i),
-            "Span": f"{line}:1-{line}:6",
-            "Line": line,
+            "Span": "8:1-8:6" if family == "WriteB" else f"{line}:1-{line}:6",
+            "Line": 8 if family == "WriteB" else line,
             "Category": family,
             "OperationKind": family,
             "SupportStatus": "Supported",
@@ -110,6 +110,7 @@ def fixture(identity):
             "EntityId": entity(1),
             "ContextId": CONTEXT,
             "LocalInstance": "payment",
+            "RetrievalSite": "5:1-5:6",
             "ModificationLocations": ["6:1-6:6", "7:1-7:6"],
             "SaveSite": "8:1-8:6",
         }
@@ -148,7 +149,8 @@ def fixture(identity):
                 unsupported_intent="Write" if family == "Unsupported" else "",
             )
             if family == "WriteB":
-                record.update(assignment_spans="6:1-6:6;7:1-7:6", lookup_span="5:1-5:6", save_span="8:1-8:6")
+                record.update(assignment_spans="6:1-6:6;7:1-7:6", lookup_span="5:1-5:6", save_span="8:1-8:6",
+                              source_span="8:1-8:6", source_line="8", local_instance="payment")
             decisions.append(record)
     modules = [
         asdict(
@@ -216,6 +218,8 @@ def load_fixture(data, identity):
                 method=row["MethodId"],
                 save_span=episode.get("SaveSite", ""),
                 changes=tuple(episode.get("ModificationLocations", [])),
+                local=episode.get("LocalInstance", ""),
+                lookup_span=episode.get("RetrievalSite", ""),
             )
         )
     for row in data["decisions"]:
@@ -239,6 +243,8 @@ def load_fixture(data, identity):
                 row["method"],
                 row.get("save_span", ""),
                 tuple(row["assignment_spans"].split(";")) if "assignment_spans" in row else (),
+                local=row.get("local_instance", ""),
+                lookup_span=row.get("lookup_span", ""),
             )
         )
     for s in predictions + refs:
