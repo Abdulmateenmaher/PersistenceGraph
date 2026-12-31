@@ -96,8 +96,9 @@ def build_readiness(protocol_dir: Path) -> dict:
         "researcher records the formal presentation seed")
     add("S8-R16", "stage5_human_validation", DEFERRED,
         "pilot 20261228_122615 / MyMeetings 91c8ef24: protected Windows checkpoint reported in "
-        "STAGE7_HANDOVER.md as files 1-2 complete, file 3 paused at 7m10s, files 4-9 unstarted; "
-        "inaccessible and therefore UNVERIFIED in this environment. A separate disposable Windows "
+        "STAGE7_HANDOVER.md as files 1-2 complete, file 3 paused at 7m10s, files 4-9 unstarted. "
+        "This synthetic check does not inspect the private review. Verify its current state "
+        "separately with Stage 5 preflight, the timer and the archived hashes. A disposable Windows "
         "review copy (PROGRESS.md 2026-12-29) had nine selected IDs, zero decisions, nine missing "
         "durations and is not evidence about the original review.",
         "researcher performs read-only baseline inspection and resumes the protected review "

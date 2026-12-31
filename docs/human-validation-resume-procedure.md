@@ -6,7 +6,18 @@ their Windows machine. No agent session has modified the checkpoint, resumed
 the timer, classified research files, generated human observations or
 invented durations.
 
-## 1. Protected checkpoint (historical record only — unverified here)
+## 1. Identify the protected checkpoint
+
+**Windows verification, 31 December 2026.** The working review is in the
+Stage 5 clone under the researcher's Documents folder. Its review files match
+both checkpoint archives. The main checkout holds the original blank forms.
+Both copies have the same selection and source commit. Using the main
+checkout's default artifact path would start from the wrong record.
+The timer shows 430 seconds for the partial third file. The disclosure flags
+conversation during timing and some confirmations outside the timer.
+Retain those limitations when deciding how to use the recorded durations.
+
+### Earlier sandbox observations
 
 Two distinct statements appear in the repository and refer to **different
 artifact copies**. They must not be combined into a single claim about the
@@ -41,22 +52,31 @@ Run these commands **before** any resumption to record the current protected
 state. They do not edit files.
 
 ```powershell
-cd <your-local-PersistenceGraph-checkout>
+# Run from the root of your local PersistenceGraph checkout.
+
+# Point the current scripts at the protected working review, even from main.
+$clone = Join-Path $env:USERPROFILE 'Documents\PersistenceGraph-Stage5-20261229'
+$artifacts = Join-Path $clone 'artifacts\pilot\MyMeetings'
+$run = Join-Path $artifacts '20261228_122615'
+$review = Join-Path $run 'manual-review'
+if (-not (Test-Path -LiteralPath "$review\pilot-timer-state.json" -PathType Leaf)) {
+    throw "Missing protected timer. Check the working review location."
+}
 
 # 1. Protocol integrity (read-only)
 .\analysis\.venv\Scripts\python.exe -m analysis.verify_protocol
 
 # 2. Non-destructive Stage 5 preflight (read-only)
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Complete-Stage5.ps1 `
-    -Mode Preflight -RunId "20261228_122615" `
+    -Mode Preflight -RunId "20261228_122615" -ArtifactsRoot $artifacts -ManualReviewDir $review `
     -SourceRoot "D:\Research\Pilot\modular-monolith-with-ddd"
 
 # 3. Timer status (if the timer tool supports status on your build)
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Start-PilotReviewTimer.ps1 `
-    -Action Status -RunId "20261228_122615"
+    -Action Status -ManualReviewDir $review
 
 # 4. Record a SHA-256 baseline of the protected review directory
-$review = "artifacts\pilot\MyMeetings\20261228_122615\manual-review"
+$baseline = Join-Path $env:TEMP ("pg5-baseline-" + [guid]::NewGuid().ToString("N") + ".json")
 Get-ChildItem -LiteralPath $review -Recurse -File |
     Sort-Object FullName |
     ForEach-Object {
@@ -64,7 +84,7 @@ Get-ChildItem -LiteralPath $review -Recurse -File |
             Path = $_.FullName.Substring((Resolve-Path $review).Path.Length + 1)
             Sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
         }
-    } | ConvertTo-Json | Set-Content -LiteralPath "$env:TEMP\pg5-checkpoint-baseline.json" -Encoding UTF8
+    } | ConvertTo-Json | Out-File -LiteralPath $baseline -NoClobber -Encoding UTF8
 ```
 
 Compare the observed state with the historical handover record (files 1–2
@@ -74,18 +94,22 @@ investigate before resuming.
 
 ## 3. Safe interactive resume (explicit researcher confirmation required)
 
+Keep the path variables from section 2 in the same PowerShell session.
+Follow the [deferred recovery steps](stage5-local-completion-guide.md#deferred-checkpoint-recovery)
+for the verified backup and status record. Confirm applicable departmental
+guidance (proposal §4.12) and document the timing limitations first.
 The researcher performs each step manually; no agent may perform them
 automatically.
 
 1. Confirm **in writing** that you want to resume the paused review and that
-   the File 3 active duration observed during the read-only inspection (the
-   handover record reports 7m10s) is valid (no unmeasured downtime).
+   the paused record belongs to File 3. Check for unmeasured downtime and
+   resolve any uncertainty before accepting the duration for workload use.
 2. Run the guided workflow, which archives a timestamped backup before each
    write and prompts for readiness before starting each file:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Complete-Stage5.ps1 `
-    -Mode Guided -RunId "20261228_122615" `
+    -Mode Guided -RunId "20261228_122615" -ArtifactsRoot $artifacts -ManualReviewDir $review `
     -SourceRoot "D:\Research\Pilot\modular-monolith-with-ddd"
 ```
 
@@ -101,26 +125,29 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Complete-Stage5.ps1 
 
 ## 4. Validation, workload and reconciliation (only after review completion)
 
+Use the same path variables as section 2. Reconciliation requires separate
+approval of the matching policy. The example below assumes D7 exact matching.
+
 ```powershell
 # Form structure check, then completed-mode validation
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Complete-Stage5.ps1 `
-    -Mode Validate -RunId "20261228_122615" -ValidateMode StructureOnly
+    -Mode Validate -RunId "20261228_122615" -ArtifactsRoot $artifacts -ManualReviewDir $review -ValidateMode StructureOnly
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Complete-Stage5.ps1 `
-    -Mode Validate -RunId "20261228_122615" -ValidateMode Completed
+    -Mode Validate -RunId "20261228_122615" -ArtifactsRoot $artifacts -ManualReviewDir $review -ValidateMode Completed
 
 # Workload statistics (feeds D4 and the Table C9 cap)
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Complete-Stage5.ps1 `
-    -Mode Workload -RunId "20261228_122615" -BudgetMinutes 900
+    -Mode Workload -RunId "20261228_122615" -ArtifactsRoot $artifacts -ManualReviewDir $review -BudgetMinutes 900
 
 # Reconciliation: only after D7 approval; exact-line primary comparison
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\reconcile-pilot-review.ps1 `
-    -RunId "20261228_122615" `
-    -ExtractionDir "artifacts\pilot\MyMeetings\20261228_122615\extraction" `
+    -RunId "20261228_122615" -ArtifactsRoot $artifacts -ManualReviewDir $review `
+    -ExtractionDir "$run\extraction" `
     -LineTolerance 0 -ApproveMatchingRules
 
 # Final readiness report
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Complete-Stage5.ps1 `
-    -Mode Readiness -RunId "20261228_122615"
+    -Mode Readiness -RunId "20261228_122615" -ArtifactsRoot $artifacts -ManualReviewDir $review
 ```
 
 The three-line window is for **manual investigation** of multiline statements

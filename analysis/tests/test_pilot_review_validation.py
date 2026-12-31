@@ -66,6 +66,21 @@ class TestStructureOnlyMode(_PackageFixture):
         self.assertEqual(report.status, "VALID")
         self.assertEqual(report.errors, [])
         self.assertEqual(report.selected_file_count, 3)
+        self.assertEqual(report.timed_files, 0)
+
+    def test_structure_only_counts_recorded_timings_in_partial_package(self) -> None:
+        first, second, _ = self._file_ids()
+        self._fill_timing([
+            {"file_id": first, "start_time": "2026-12-28 10:00:00",
+             "finish_time": "2026-12-28 10:03:00", "paused_minutes": "1",
+             "active_review_minutes": "2"},
+            {"file_id": second, "start_time": "2026-12-28 10:05:00"},
+        ])
+        report = validate_manual_review_package(self.dir, mode=MODE_STRUCTURE_ONLY)
+        self.assertEqual(report.status, "VALID")
+        self.assertEqual(report.timed_files, 1)
+        self.assertEqual(report.reviewed_files, 0)
+        self.assertEqual(validate_manual_review_package(self.dir, mode=MODE_COMPLETED).status, "INVALID")
 
     def test_completed_mode_on_blank_package_is_invalid(self) -> None:
         report = validate_manual_review_package(self.dir, mode=MODE_COMPLETED)

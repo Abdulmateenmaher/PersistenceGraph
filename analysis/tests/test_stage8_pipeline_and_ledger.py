@@ -1,5 +1,7 @@
 """Stage 8 pipeline adapter, approved-formula and safe-resume regression tests."""
 
+from pathlib import Path
+import subprocess
 import unittest
 
 from analysis.persistence_graph.stage8_cases import stage8_formal_gate
@@ -128,7 +130,12 @@ class TestStage8Pipeline(unittest.TestCase):
         self.assertTrue(self.ident["synthetic"])
         self.assertEqual(self.ident["protocol"], PROTOCOL)
         self.assertEqual(self.ident["schema"], "persistencegraph.stage8.synthetic/1")
-        self.assertEqual(ROOT.name, "PersistenceGraph")
+        checkout = Path(__file__).resolve().parents[2]
+        self.assertEqual(ROOT.resolve(), checkout)
+        head = subprocess.check_output(
+            ["git", "rev-parse", "--verify", "HEAD"], cwd=checkout, text=True
+        ).strip()
+        self.assertEqual(self.ident["framework_revision"], head)
 
 
 if __name__ == "__main__":

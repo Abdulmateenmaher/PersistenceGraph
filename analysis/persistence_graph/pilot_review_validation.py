@@ -465,7 +465,8 @@ def validate_timing_form(
                     )
                 )
 
-        if mode == MODE_COMPLETED and active is not None and start is not None and finish is not None:
+        # Report recorded timings in either mode. Only Completed requires every file.
+        if fid in identities and active is not None and start is not None and finish is not None:
             timed_files += 1
 
     # Require exactly one timing row per selected file.
