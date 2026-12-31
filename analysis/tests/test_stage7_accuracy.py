@@ -26,7 +26,37 @@ def compare(a, b, files=("f",), negatives=(), rule="T"):
     return match(a, b, files, negatives, rule=rule, policy=POLICY, investigate=True)
 
 
+def episode(name="x", file="f", lookup="1:1-1:4", changes=("3:1-3:4", "4:1-4:2")):
+    return Site(name, file, "7:1-7:5", "X", "C", "M", "WriteB", method="Edit",
+                changes=changes, save_span="7:1-7:5", local=name, lookup_span=lookup)
+
+
 class Accuracy(unittest.TestCase):
+    def test_shared_save_is_one_to_one_despite_order_and_sequence_ids(self):
+        x, y = episode(), episode("y", lookup="2:1-2:4", changes=("5:1-5:4",))
+        a, b = replace(x, id="p2"), replace(y, id="p1")
+        result = compare([x, y], [b, a])
+        self.assertEqual({"p1": ["y"], "p2": ["x"]},
+                         {r["id"]: r["candidates"] for r in result["audit"]})
+        self.assertEqual(2, len({r["episode_id"] for r in result["audit"]}))
+        self.assertEqual(x.episode_id, a.episode_id)
+        self.assertEqual(scores(1, 0, 1), compare([x, y], [a])["micro"]["WriteB"])
+        self.assertEqual(scores(0, 1, 1), compare([x], [b])["micro"]["WriteB"])
+        self.assertEqual(scores(0, 0, 0), compare([x, y], [a, b], rule="E")["micro"]["Overall"])
+        self.assertNotEqual(x.episode_id, replace(x, lookup_span="2:1-2:4").episode_id)
+
+    def test_shared_save_incomplete_or_competing_evidence_blocks_scoring(self):
+        x = episode()
+        for change in (dict(local=""), dict(save_span="9:1-9:3"), dict(changes=()),
+                       dict(changes=("8:2-8:3",)), dict(lookup_span="")):
+            with self.assertRaises(ValueError):
+                replace(x, **change)
+        duplicate = replace(x, id="duplicate")
+        for refs, preds in (([x, duplicate], [x]), ([x], [duplicate, x]),
+                            ([x], [replace(x, changes=("6:1-6:2",))])):
+            with self.assertRaisesRegex(ValueError, "adjudication"):
+                compare(refs, preds)
+
     def test_fixture_a(self):
         refs = [replace(site(i), id=f"R{i}") for i in range(1, 6)]
         result = compare(refs, refs[:3] + [replace(site(6), id="P4")])
@@ -89,14 +119,14 @@ class Accuracy(unittest.TestCase):
         self.assertEqual({"negative_agreement": 1}, compare([], [], negatives=["f"])["file_decisions"])
 
     def test_uncertain_save_preserves_read(self):
-        unknown = replace(site(1), id="u", context="", family="Unresolved")
-        s = compare([site(1), unknown], [site(1), replace(site(1, "WriteB"), id="b")])
+        unknown = replace(site(1), id="u", context="", family="Unresolved", span="7:1-7:5")
+        s = compare([site(1), unknown], [site(1), episode()])
         self.assertEqual(scores(1, 0, 0), s["micro"]["Overall"])
         self.assertEqual(2, s["counts_by_reason"]["indeterminate"])
         self.assertEqual("indeterminate", compare([], [unknown], negatives=["f"])["files"]["f"]["status"])
 
     def test_episode_and_rule_difference(self):
-        b = site(3, "WriteB", changes=("3:1-3:4", "4:1-4:2"), save_span="7:1-7:5")
+        b = episode()
         rows = [site(1), b]
         e, t = [compare(rows, rows, rule=rule) for rule in "ET"]
         self.assertEqual(1, t["micro"]["Writes"]["tp"])
@@ -150,7 +180,7 @@ class Writers(unittest.TestCase):
             site(1, "WriteA"),
             site(2, "Unsupported", intent="Write"),
             site(3, "Unsupported", owner="Y", intent="Write"),
-            site(4, "WriteB", file="g"),
+            episode(file="g"),
         ]
         s = compare(refs, [refs[0], refs[-1], replace(refs[1], intent="")], files=["f", "g"])
         self.assertEqual(2, s["micro"]["Overall"]["fn"])

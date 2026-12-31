@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from math import isfinite
 
-from .stage6_evidence import span_coordinates
+from .stage6_evidence import span_coordinates, tracked_episode_id
 
 POLICY = "synthetic-full-span-v1"
 FAMILIES = ("Read", "WriteA", "WriteB")
@@ -59,6 +59,8 @@ class Site:
     method: str = ""
     save_span: str = ""
     changes: tuple = ()
+    local: str = ""
+    lookup_span: str = ""
 
     def __post_init__(self):
         if not all((self.id, self.file, self.owner)) or self.family not in (
@@ -78,6 +80,20 @@ class Site:
             span_coordinates(self.save_span)
         for change in self.changes:
             span_coordinates(change)
+        if self.family == "WriteB":
+            if self.span != self.save_span or not self.changes or not self.episode_id:
+                raise ValueError("direct B requires closing save and assignments, adjudication required")
+            for change in self.changes:
+                coords = span_coordinates(change)
+                if coords[:2] < span_coordinates(self.lookup_span)[2:] or coords[2:] > span_coordinates(self.span)[:2]:
+                    raise ValueError("change outside tracked episode")
+
+    @property
+    def episode_id(self):
+        if self.family != "WriteB":
+            return ""
+        return tracked_episode_id(self.file, self.owner, self.method, self.context, self.entity,
+                                  self.local, self.lookup_span, self.save_span)
 
     @property
     def entity(self):
@@ -131,6 +147,8 @@ def match(reference, predictions, files, negatives, *, rule, policy, investigate
             "candidates": sorted(candidates),
         }
         audit.append(row)
+        if site.family == "WriteB":
+            row.update(episode_id=site.episode_id, assignment_spans=list(site.changes))
         if reason in ("ambiguous", "indeterminate", "unresolved_prediction"):
             file_flags[site.file].add(reason)
         return row
@@ -157,15 +175,24 @@ def match(reference, predictions, files, negatives, *, rule, policy, investigate
             elif rule == "E" and s.family == "WriteB":
                 record(side, s, "excluded", "outside_rule")
             else:
-                index[s.base + (s.family, s.intent)].append(s)
+                index[s.base + (s.family, s.intent, s.episode_id)].append(s)
                 if side == "reference" and investigate:
                     lines[s.file, s.owner, s.entity, s.family, span_coordinates(s.span)[0]].append(s.id)
 
     refs, preds = indexes
+    # A shared save is a locator, never a licence to pair by input order.
+    for key in refs.keys() | preds.keys():
+        if not key[-1]:
+            continue
+        left, right = refs.get(key, []), preds.get(key, [])
+        if len(left) > 1 or len(right) > 1:
+            raise ValueError(f"duplicate tracked episode {key[-1]} requires adjudication")
+        if left and right and set(left[0].changes).isdisjoint(right[0].changes):
+            raise ValueError(f"conflicting assignment evidence for {key[-1]} requires adjudication")
     labels = [defaultdict(list), defaultdict(list)]
     for index, lookup in zip(indexes, labels):
         for key, group in index.items():
-            lookup[key[:5]].extend(s.id for s in group)
+            lookup[key[:5]].extend(group)
 
     reserved = {s.id for k, group in refs.items() if k in preds or len(group) > 1 for s in group}
     for key in sorted(refs.keys() | preds.keys()):
@@ -178,7 +205,7 @@ def match(reference, predictions, files, negatives, *, rule, policy, investigate
         elif r and p:
             record("prediction", p[0], "tp", "exact", [r[0].id])
         elif r:
-            others = labels[1][r[0].base]
+            others = [x.id for x in labels[1][r[0].base] if x.family != r[0].family]
             record("reference", r[0], "fn", "wrong_family" if others else "omission", others)
         else:
             s = p[0]
@@ -191,7 +218,7 @@ def match(reference, predictions, files, negatives, *, rule, policy, investigate
             if unknown:
                 record("prediction", s, "excluded", "indeterminate", unknown)
                 continue
-            others = labels[0][s.base]
+            others = [x.id for x in labels[0][s.base] if x.family != s.family]
             row = record("prediction", s, "fp", "wrong_family" if others else "extra", others)
             if investigate:
                 start = span_coordinates(s.span)[0]

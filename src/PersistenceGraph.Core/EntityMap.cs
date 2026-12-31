@@ -64,6 +64,9 @@ public sealed record TrackingEvidence
 public sealed record PersistenceOperation
 {
     public required string OperationId { get; init; }
+    /// <summary>Revision-scoped identity of a direct tracked episode, independent of export order.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? EpisodeId { get; init; }
     public required string ClassId { get; init; }
     public required string MethodId { get; init; }
     public required string ContextId { get; init; }

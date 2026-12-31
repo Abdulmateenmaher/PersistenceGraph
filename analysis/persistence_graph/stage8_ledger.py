@@ -16,6 +16,7 @@ Resume is a pure, read-only function over a ledger. It enforces:
 from __future__ import annotations
 
 import csv
+import io
 from pathlib import Path
 
 from .experiment_plan import CONFIGURATION_MATRIX
@@ -153,11 +154,25 @@ def resume_state(plan_rows: list[dict], ledger_rows: list[dict]) -> dict:
     }
 
 
+def ledger_csv_bytes(rows: list[dict]) -> bytes:
+    """Project nested attempt records to the fixed CSV schema, retaining zero rates."""
+    output = io.StringIO(newline="")
+    writer = csv.DictWriter(output, fieldnames=LEDGER_COLUMNS, lineterminator="\n")
+    writer.writeheader()
+    for row in rows:
+        metrics = row.get("metrics") or {}
+        fields = {col: row.get(col, "") for col in LEDGER_COLUMNS}
+        fields["graph_sha256"] = row.get("graph_hash", fields["graph_sha256"])
+        for name in ("split_rate", "crossing_rate", "largest_share", "separation_rate", "mixing_rate"):
+            fields[name] = metrics.get(name, fields[name])
+        # Section 4.9 defines writer separation as the eligible-entity split rate.
+        fields["writer_separation_rate"] = metrics.get("split_rate", fields["writer_separation_rate"])
+        writer.writerow(fields)
+    return output.getvalue().encode("utf-8")
+
+
 def write_ledger_csv(path: Path, rows: list[dict]) -> Path:
     path = Path(path)
-    with path.open("xb", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=LEDGER_COLUMNS, lineterminator="\n")
-        writer.writeheader()
-        for row in rows:
-            writer.writerow({col: row.get(col, "") for col in LEDGER_COLUMNS})
+    with path.open("xb") as handle:
+        handle.write(ledger_csv_bytes(rows))
     return path

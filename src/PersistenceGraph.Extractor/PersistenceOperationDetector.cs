@@ -63,6 +63,15 @@ public sealed class PersistenceOperationDetector
         var distinct = new List<RawOperation>();
         foreach (var raw in _rawOperations)
         {
+            // Two tracked locals can share the same entity type and closing save.
+            // Losing either here would also discard its assignment evidence.
+            if (raw.EpisodeId is { } episodeId)
+            {
+                if (!seen.Add(episodeId))
+                    throw new InvalidOperationException($"Ambiguous tracked episode {episodeId}. Adjudication required.");
+                distinct.Add(raw);
+                continue;
+            }
             var key = string.Join("|",
                 raw.Location.File, raw.Location.StartLine, raw.Location.StartColumn,
                 raw.Location.EndLine, raw.Location.EndColumn,
@@ -99,6 +108,7 @@ public sealed class PersistenceOperationDetector
             operations.Add(new PersistenceOperation
             {
                 OperationId = $"op-{i + 1:0000}",
+                EpisodeId = raw.EpisodeId,
                 ClassId = raw.ClassId,
                 MethodId = raw.MethodId,
                 ContextId = raw.ContextId,
@@ -151,7 +161,8 @@ public sealed class PersistenceOperationDetector
         if (c != 0) return c;
         c = string.CompareOrdinal(a.EntityId, b.EntityId);
         if (c != 0) return c;
-        return string.CompareOrdinal(a.OperationKind, b.OperationKind);
+        c = string.CompareOrdinal(a.OperationKind, b.OperationKind);
+        return c != 0 ? c : string.CompareOrdinal(a.EpisodeId, b.EpisodeId);
     }
 
     private static int CompareEvidence(TrackingEvidence a, TrackingEvidence b)
@@ -355,6 +366,7 @@ public sealed class PersistenceOperationDetector
 
     private sealed class RawOperation
     {
+        public string? EpisodeId { get; set; }
         public required string ClassId { get; init; }
         public required string MethodId { get; init; }
         public required string ContextId { get; init; }
@@ -1524,6 +1536,12 @@ public sealed class PersistenceOperationDetector
                 var raw = Emit(_caller.ClassId, contextIdKey, entityIdKey, OperationCategory.WriteB,
                     "TrackedModification", save!.ApiSignature, save.Location,
                     OperationSupportStatus.Supported, "Resolved", null, $"{save.Location.File}:{SpanOf(save.Location)}");
+                // Lookup distinguishes rebindings. Aliases of one record retain its original local.
+                var identity = string.Join('\0', "tracked-v1", raw.Location.File, raw.ClassId,
+                    raw.MethodId, contextIdKey, entityIdKey, evidence.LocalInstance,
+                    SpanOf(record.RetrievalLocation), SpanOf(save.Location));
+                raw.EpisodeId = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
+                    System.Text.Encoding.UTF8.GetBytes(identity)));
                 raw.Evidence = evidence;
                 raw.EvidenceLocations.AddRange(mods.Select(m => m.Location));
             }
