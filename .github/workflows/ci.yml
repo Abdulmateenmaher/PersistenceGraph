@@ -80,7 +80,7 @@ jobs:
         run: dotnet test PersistenceGraph.sln -c Release --no-build
 
   powershell:
-    name: Stage 7 wrapper under PowerShell 5.1 and 7 (Windows)
+    name: Stage 7 and Stage 8 wrappers under PowerShell 5.1 and 7 (Windows)
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -113,6 +113,15 @@ jobs:
             & powershell -NoProfile -ExecutionPolicy Bypass -File $entry @params 2>&1 | Tee-Object -FilePath $log -Append
             if ($LASTEXITCODE -ne 0) { throw "Stage 7 $mode failed under Windows PowerShell 5.1" }
           }
+          $s8 = (Resolve-Path .\scripts\Complete-Stage8.ps1).Path
+          $root8 = Join-Path $env:RUNNER_TEMP "pg8-ps51"
+          foreach ($mode in @("Preflight","Readiness","Plan","SyntheticTest","Validate","Replay","Report")) {
+            $params = @("-Mode",$mode,"-PythonExecutable",$py)
+            if ($mode -in @("Validate","Replay","Report")) { $params += @("-InputDir","$root8\SyntheticTest") }
+            if ($mode -notin @("Preflight","Validate")) { $params += @("-OutputDir",(Join-Path $root8 $mode)) }
+            & powershell -NoProfile -ExecutionPolicy Bypass -File $s8 @params 2>&1 | Tee-Object -FilePath $log -Append
+            if ($LASTEXITCODE -ne 0) { throw "Stage 8 $mode failed under Windows PowerShell 5.1" }
+          }
       - name: All six Stage 7 modes under PowerShell 7
         shell: pwsh
         run: |
@@ -130,6 +139,15 @@ jobs:
             if ($mode -ne "Validate") { $params += @("-OutputDir",(Join-Path $root $mode)) }
             & pwsh -NoProfile -ExecutionPolicy Bypass -File $entry @params 2>&1 | Tee-Object -FilePath $log -Append
             if ($LASTEXITCODE -ne 0) { throw "Stage 7 $mode failed under PowerShell 7" }
+          }
+          $s8 = (Resolve-Path .\scripts\Complete-Stage8.ps1).Path
+          $root8 = Join-Path $env:RUNNER_TEMP "pg8-ps7"
+          foreach ($mode in @("Preflight","Readiness","Plan","SyntheticTest","Validate","Replay","Report")) {
+            $params = @("-Mode",$mode,"-PythonExecutable",$py)
+            if ($mode -in @("Validate","Replay","Report")) { $params += @("-InputDir","$root8\SyntheticTest") }
+            if ($mode -notin @("Preflight","Validate")) { $params += @("-OutputDir",(Join-Path $root8 $mode)) }
+            & pwsh -NoProfile -ExecutionPolicy Bypass -File $s8 @params 2>&1 | Tee-Object -FilePath $log -Append
+            if ($LASTEXITCODE -ne 0) { throw "Stage 8 $mode failed under PowerShell 7" }
           }
       - name: Upload PowerShell job output on failure
         if: failure()
