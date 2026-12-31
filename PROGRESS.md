@@ -862,3 +862,61 @@ Formal work remains blocked. No new human labels, timing, reconciliation, sampli
 - [x] Fixed partitions, matched rebuilds, seed and weight checks, omissions and size controls. Eleven further tests passed including fixtures D and E.
 - [x] Integrated Stage 6 projections, synthetic-only CLI, PowerShell modes, reports and fresh-process replay. Both Windows hosts passed, including refusal paths.
 - [x] Full Release checks passed, 538 tests and 19 byte-identical Stage 7 artifacts. All four protected trees matched the pre-edit baseline. No formal or pilot execution.
+
+## 31 December 2026 | Stage 8 engineering completion (synthetic only)
+
+Implemented the decision-independent Stage 8 infrastructure on
+`arena/3228ddf1-persistencegraph` (from `8277c4b`), reusing Stages 6/7
+mathematical definitions, locks, sampling, diagnostics and statistics.
+
+- New Python modules: `analysis/persistence_graph/stage8_{cases,pipeline,ledger,
+  orchestration,statistics,export,archive,readiness}.py` and `analysis/stage8.py`
+  CLI (preflight, readiness, plan, synthetic-test, resume, validate, replay,
+  report, formal). Formal execution remains blocked with 8 explicit reasons,
+  `TRUSTED_ADAPTERS = ()` and no enabling switch or bypass.
+- New Windows workflow: `scripts/Complete-Stage8.ps1` (ASCII, BOM-less,
+  PS 5.1-safe) with Preflight, Readiness, Plan, SyntheticTest, Validate,
+  Replay, Report and Resume modes; output verification and exit-code handling.
+- Synthetic pipeline: 140 rehearsal attempts on the sealed fictional fixture,
+  `dev-S8-` ledger IDs, first-success-wins safe resume, SHA-256 manifest and
+  input lock, graph identity <= 1e-12, descriptive paired statistics only.
+- Thesis export: 14 CSV/JSON/Markdown table families + 3 vector SVG charts,
+  all banner-labelled as synthetic; read-only evidence archiving.
+- New regression tests: `test_stage8_cases.py`,
+  `test_stage8_pipeline_and_ledger.py`, `test_stage8_integration.py`,
+  `test_powershell_stage8_script.py` (29 tests).
+- Documentation: `STAGE8_HANDOVER.md`, `docs/framework-architecture.md`,
+  `docs/local-execution-guide.md`, `docs/stage8-engineering-report.md`,
+  `docs/experiment-execution-checklist.md`,
+  `docs/thesis-results-export-guide.md`,
+  `docs/research-readiness-report.md`,
+  `docs/final-researcher-decision-checklist.md`,
+  `docs/human-validation-resume-procedure.md`; updated `AGENTS.md`, `README.md`
+  and `.github/workflows/ci.yml`.
+
+**Sandbox verification (CPython 3.11.2, igraph 0.11.9, Linux):**
+`python -m unittest discover -s analysis/tests` -> **Ran 522 tests, OK
+(skipped=13)** (493 baseline + 29 new). `python -m analysis.verify_protocol`
+-> `valid: true`, fingerprint
+`72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8`
+unchanged. Stage 7 synthetic-test/validate/replay/formal unchanged and green
+(70/70, VALID, IDENTICAL, exit 1). Stage 8 synthetic-test 140 attempts / 148
+files, validate VALID, replay IDENTICAL; 40-attempt interruption + resume
+reproduces the byte-identical full manifest; report 14 tables + 3 SVG charts;
+archive verified; `stage8 formal` exits 1 with 8 blocking reasons.
+
+**Not executed here:** `dotnet` Release build/tests and live Windows
+PowerShell 5.1/7 (runtimes unavailable in sandbox); CI now covers Stage 8
+safe modes on both Windows PowerShell hosts.
+
+**Protected research state unchanged — unverified in this environment:** the
+`C:`/`D:` Windows trees are inaccessible from this Linux sandbox and were not
+touched. `STAGE7_HANDOVER.md` historically reports pilot `20261228_122615` /
+`91c8ef24...` files 1–2 complete, file 3 paused at 7m10s, files 4–9 unstarted;
+the zero-decisions/nine-missing-durations counts in the 2026-12-29 Windows
+checkpoint entry refer to a **separate disposable review copy**, not the
+original protected review (`docs/human-validation-resume-procedure.md`). No
+timer resumption, annotation edits, human observations or invented durations.
+D1–D7, percentile interpolation and reviewer presentation seed remain
+PENDING_RESEARCHER; protocol remains DRAFT; no formal Todo or Jellyfin
+execution.

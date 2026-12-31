@@ -45,6 +45,7 @@ Master's research framework: *"A Persistence-Aware Weighted Graph Framework for 
 - Reconcile: `scripts\\reconcile-pilot-review.ps1 -RunId <run-id> -ExtractionDir <dir>`
 - Synthetic pipeline: `powershell -ExecutionPolicy Bypass -File scripts\\run-synthetic.ps1`
 - Pilot pipeline: `powershell -ExecutionPolicy Bypass -File scripts\\run-pilot.ps1 -WorkspaceRoot "D:\\Research\\Pilot"`
+- Stage 8 one-command workflow: `scripts\\Complete-Stage8.ps1 -Mode <Preflight|Readiness|Plan|SyntheticTest|Validate|Replay|Report|Resume> ...`; Python CLI `python -m analysis.stage8 <preflight|readiness|plan|synthetic-test|resume|validate|replay|report|formal>`
 
 ## Scientific Invariants
 - Layers `S`, `P`, `Q` normalized independently over unordered class pairs.
@@ -55,11 +56,11 @@ Master's research framework: *"A Persistence-Aware Weighted Graph Framework for 
 - Never prefill manual review forms, fabricate human timings, or classify the selected human review files automatically.
 - Do not analyze CleanArchitecture Todo or Jellyfin during Stage 5.
 
-## Stage 7 checkpoint
+## Stage 8 checkpoint
 
-Read [STAGE7_HANDOVER.md](STAGE7_HANDOVER.md) and [Stage 7 readiness](docs/stage7-readiness.md) first. Synthetic metrics and replay are verified. Protect both pilot trees. The Stage 6 handover below is historical.
+Read [STAGE8_HANDOVER.md](STAGE8_HANDOVER.md), [framework architecture](docs/framework-architecture.md), [local execution guide](docs/local-execution-guide.md), [research readiness report](docs/research-readiness-report.md) and [final researcher decision checklist](docs/final-researcher-decision-checklist.md) first. Stage 8 engineering (synthetic orchestration, sealed input, ledger/safe resume, artifact verification, replay, thesis-ready CSV/JSON/Markdown/SVG export, evidence archiving, one-command PowerShell workflow) is complete and verified on synthetic fixtures only. 522 Python tests OK (13 platform-gated skips); protocol fingerprint unchanged. `python -m analysis.stage8 formal` exits 1 with 8 blocking reasons; there is no bypass. C# Release and live PowerShell verification remain for the Windows machine.
 
 ## Next Stage
-Stages 6–7 engineering are complete and merged (PRs #17/#18); a final pre-experiment audit added CI, benchmarks and readiness documents. Stage 8 formal execution remains blocked until human validation completes, D1–D7 are decided, the protocol is frozen, and separate authorization plus a reviewed scoring adapter exist. See `docs/pre-experiment-readiness.md`, `docs/final-engineering-audit.md`, `docs/research-traceability-matrix.md` and `docs/stage8-execution-plan.md`. Decision-independent synthetic engineering may proceed.
+Stages 6–8 engineering are complete; Stage 8 formal execution remains blocked until the protected Stage 5 human validation is resumed by the researcher, D1–D7 plus percentile interpolation and reviewer presentation seed are decided, the protocol is frozen (D5), and separate Stage 8 authorization plus a reviewed trusted adapter exist. The protected Windows checkpoint is inaccessible/unverified in this sandbox (historically reported as File 3 paused at 7m10s); do not resume any timer, classify research files, generate human durations, freeze the protocol, or execute Todo/Jellyfin formal attempts. See `docs/human-validation-resume-procedure.md`, `docs/experiment-execution-checklist.md` and `docs/stage8-execution-plan.md`.
 
-Use [STAGE6_HANDOVER.md](STAGE6_HANDOVER.md) for integrated engineering and verification. Keep both evidence trees unchanged.
+Use [STAGE7_HANDOVER.md](STAGE7_HANDOVER.md) for the Stage 7 baseline. Keep both evidence trees unchanged.
