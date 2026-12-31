@@ -1,0 +1,44 @@
+# Final researcher decision checklist
+
+All outstanding researcher decisions are presented together below. **None has
+been made by an agent.** Every recommendation is advisory; no tool applies a
+default or introduces a bypass. The protocol remains
+`DRAFT — RESEARCHER REVIEW REQUIRED`, fingerprint
+`72df430c1896634359c1553e06b83d76a4c194db15beaefc188f56a41f4d73e8`.
+Stage 5 human validation is DEFERRED; the protected Windows review is
+inaccessible and therefore unverified in this environment, and no timer or
+annotation was modified. See `human-validation-resume-procedure.md` for the
+distinction between the historically reported original checkpoint and the
+separate disposable Windows review copy.
+
+## Consolidated decision table
+
+| ID / Decision | Evidence | Recommended option | Alternative option | Research implications | Required approval |
+|---|---|---|---|---|---|
+| **D1 — G0 metadata-only structural references** | 79 vs 82 synthetic structural sites explained by two property setters and `Ignore(c => c.ScratchNote)` (1 unresolved invoke + 1 resolved `propget`); current extractor includes metadata-only expressions in `S`/`G0`. `docs/stage5-researcher-decisions.md` D1, `docs/synthetic-extraction-audit.md`. | **A:** retain metadata-only expressions in `G0` and describe them as static coupling. | **B:** exclude metadata-only expressions by a documented rule. | A preserves the current baseline and fingerprint `72df430c…`. B changes the structural baseline and requires a new fingerprint, updated tests and re-verification; must not be chosen for favorable results. | Researcher (before freeze) |
+| **D2 — `Attach`/`AttachRange` correction** | Proposal Table C6: "Attach or AttachRange alone supplies no write". `protocol/extraction-signatures.json` records `attach_note`; both names absent from `WriteAMethods`; `OrderWriter.cs` AttachOnly fixture passes. Fingerprint already updated to `72df430c…`. | **Approve** the 0.5.1-draft correction. | Defer pending further proposal verification. | Approval aligns protocol, extractor, fixtures, tests and docs; no extractor semantics change. Deferral leaves protocol/extractor inconsistent. | Researcher (before freeze) |
+| **D3 — Pilot sampling distribution (Group 2)** | Applying the approved Repository/Service rule to pilot `20261228_122615` (commit `91c8ef24…`, 1062 `.cs` files) gives 32/1/793 eligible files in Groups 1/2/3 and a 4/1/4 = 9-file selection. MyMeetings uses command handlers + Dapper rather than repository classes. `docs/protocol-readiness.md`, `docs/pilot-inventory.md`. | **Accept** one Group 2 file as a dataset characteristic; keep 9 files without backfill. | Re-audit eligibility if contrary evidence appears and document any rule change. | One observation in Group 2 limits within-group generalization; alteration would be a methodological change affecting sampling finality. | Researcher (before freeze) |
+| **D4 — Workload calculation and Jellyfin nonempty sampling cells `k`** | Table C9 gives 900 minutes, cap `min(15, floor(B/(k*m)))` and total limit 60. `k` depends on formal Jellyfin predictions, which are locked out of Stage 5; workload median `m` comes from completed human pilot timing (still pending). `docs/stage5-researcher-decisions.md` D4. | **Approve the rule** now; compute `m` from real pilot durations and observe `k` during authorized Stage 6/8 extraction. Provide labelled sensitivity calculations for `k=1..4`, never actual results. | Defer the rule and the cap until both inputs exist. | No `k=4` assumption is permitted; the final cap stays pending until real `m` and `k` exist. | Researcher (rule now; observed `k` after authorized extraction) |
+| **D6 — Protocol version consistency** | `research-protocol.json` has `protocol_version: 0.5.0-draft` while change log and `AGENTS.md` describe the Attach correction as `0.5.1-draft`. SHA-256 fingerprint `72df430c…` is consistent everywhere and authoritative. | **(a)** Keep the fingerprint as authoritative identity and leave the string unchanged. | **(b)** Authorize a metadata-only version bump to `0.5.1-draft` and record a successor fingerprint everywhere. | Option b changes the protocol fingerprint and requires updating all recorded hashes and run associations; preserves identity hygiene but breaks historical string comparisons. | Researcher (before freeze) |
+| **D7 — Reconciliation and formal site matching policy** | Pilot comparator: exact file+category+line primary; three-line window only for manual multiline investigation; duplicate automated IDs rejected, missing lines unmatched, competing candidates stop matching. Proposal §4.9 requires formal agreement on file, span, class, context, entity and operation. `analysis/persistence_graph/accuracy.py` (`POLICY="synthetic-full-span-v1"`, full-key one-to-one matching), `docs/stage5-researcher-decisions.md` D7. | **Zero-line tolerance** for primary pilot comparison; unique exact file/category/line pairs; manual source inspection for nearby multiline cases; full-key one-to-one matching for formal scoring. | Approve a three-line tolerance for unique pairs in the pilot comparison. | Wider tolerance can pair unrelated adjacent calls and cannot infer statement identity. Formal scoring remains gated behind an approved matching policy. | Researcher before any reconciliation or formal scoring |
+| **Percentile interpolation convention** | `randomization._percentile` implements `rank = p*(n-1)` linear ("type 7"), declared as `"synthetic-linear"` in the sealed synthetic fixture; `robustness.controls` accepts only `None` or `"synthetic-linear"`. `docs/final-engineering-audit.md`. | Approve the declared linear (`type 7`) interpolation for formal 1,000-shuffle controls. | Declare a different convention and re-run all randomized controls under the frozen protocol. | Determines empirical 2.5th/97.5th percentile values of size-preserving controls; no inferential test or CI is implied. | Researcher (before freeze / formal controls) |
+| **Reviewer presentation seed** | Synthetic fixture uses `PRESENTATION = 771` (`stage7_inputs.py`), explicitly marked fixture-only. Formal blinded packages require an independent presentation seed recorded with the selection manifest (`review_lock.prepare_selection`). | Record a single formal presentation seed in the frozen protocol/selection record before drawing reviewers. | Defer seed selection until reviewer package creation, with an auditable record. | Guards presentation-order bias; the seed must never be chosen after viewing annotations. | Researcher (before reviewer package generation) |
+| **D5 — Protocol approval and freeze** | `status: "DRAFT — RESEARCHER REVIEW REQUIRED"`, `researcher_approval.approved: false`; `protocol/protocol-freeze-checklist.md`; D1–D4, D6, D7, interpolation and presentation seed pending. | **Retain DRAFT** until every decision above, the human validation and the freeze checklist are complete, then explicitly approve and freeze (recompute and record fingerprint). | Obtain an additional independent review before approval. | No formal attempt, acquisition or scoring may occur while DRAFT. Freezing alone does **not** authorize execution. | Researcher (and supervisor if required) |
+| **Stage 8 formal experiment authorization** | `stage8_cases.stage8_formal_gate` reports 8 blocking reasons; `TRUSTED_ADAPTERS = ()`; no enabling switch or bypass exists in `analysis/stage8.py` or `scripts/Complete-Stage8.ps1`; `docs/stage8-execution-plan.md`. | After D1–D7, human validation and protocol freeze, issue a separate written Stage 8 authorization bound to the frozen fingerprint, supply clean pinned Todo/Jellyfin checkouts, and commission a separately reviewed trusted evidence/scoring adapter. | Keep all execution disabled and continue synthetic engineering only. | Required before any Todo/Jellyfin build, extraction, sampling, annotation, Leiden attempt or scoring. The researcher's authorization record alone is insufficient until a reviewed adapter exists. | Researcher (separate from D5) |
+
+## Decision dependencies (order of resolution)
+
+1. Complete Stage 5 human validation on the protected checkpoint
+   ([safe resume procedure](human-validation-resume-procedure.md)) — supplies
+   the real workload median `m` for D4 and trusted human reference data.
+2. Resolve D1, D2, D3, D6, D7, percentile interpolation and presentation seed.
+3. Apply D4's approved rule with observed `m` and later observed `k`.
+4. Approve and freeze the protocol (D5); recompute and record the fingerprint.
+5. Issue separate Stage 8 authorization and have the trusted adapter reviewed.
+
+## Non-blocking note on nonresponse
+
+`sampling_estimates.estimate()` conservatively marks the whole weighted
+estimate `unavailable` when any nonempty cell is unsampled or nonresponding.
+Changing this to cell-level reweighting would be a methodology change requiring
+a proposal amendment and a protocol-change-log entry; no such change was made.

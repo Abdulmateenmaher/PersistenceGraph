@@ -35,14 +35,19 @@ A persistence-aware weighted graph framework for identifying microservice bounda
 
 - **Stage 7 engineering** covers extraction and writer accuracy, weighted site totals, fixed partitions, robustness, independent label checks, size controls and matched summaries. Read the [metrics guide](docs/stage7-metrics.md).
 
+- **Stage 8 engineering (Python + PowerShell)**: synthetic-only formal-case readiness layer, sealed input snapshots, extraction/graph/Leiden stage adapters, 140-attempt synthetic rehearsal ledger with safe interruption and resumption, artifact verification, descriptive aggregation, fresh-process replay, 14 thesis-ready CSV/JSON/Markdown table families, 3 vector SVG charts, read-only evidence archiving and the consolidated `scripts\Complete-Stage8.ps1` workflow (`Preflight`, `Readiness`, `Plan`, `SyntheticTest`, `Validate`, `Replay`, `Report`, `Resume`). Formal execution is blocked with 8 explicit reasons and no bypass. See the [Stage 8 handover](STAGE8_HANDOVER.md), [architecture](docs/framework-architecture.md), [local execution guide](docs/local-execution-guide.md), [engineering report](docs/stage8-engineering-report.md), [thesis export guide](docs/thesis-results-export-guide.md) and [final decision checklist](docs/final-researcher-decision-checklist.md). **Not yet**: human validation, protocol freeze, authorization, real Todo/Jellyfin analysis.
+
 ## Current engineering checkpoint
 
-Stage 7 passed 538 tests on Windows. The six modes and fresh-process replay use a built-in fictional case. Human review is **DEFERRED** and formal execution is **BLOCKED_BY_PROTOCOL**. See the [Stage 7 handover](STAGE7_HANDOVER.md), [engineering report](docs/stage7-engineering-report.md) and [complete Windows commands](docs/stage7-local-verification.md).
+Stage 8 passed 522 Python tests (13 platform-gated skips) on Linux. Stage 7 passed 538 tests on Windows. All synthetic modes and fresh-process replay use built-in fictional fixtures. Human review is **DEFERRED** and formal execution is **BLOCKED_BY_PROTOCOL**. C# Release and live Windows PowerShell verification remain for the researcher machine. See [Stage 8 handover](STAGE8_HANDOVER.md) and [research readiness report](docs/research-readiness-report.md).
 
 ```powershell
-$dest = Join-Path $env:TEMP ("pg7-" + [guid]::NewGuid().ToString("N"))
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Complete-Stage7.ps1 -Mode SyntheticTest -OutputDir "$destirst"
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Complete-Stage7.ps1 -Mode Replay -InputDir "$destirst" -OutputDir "$destgain"
+$dest = Join-Path $env:TEMP ("pg8-" + [guid]::NewGuid().ToString("N"))
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Complete-Stage8.ps1 -Mode Preflight
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Complete-Stage8.ps1 -Mode SyntheticTest -OutputDir "$dest\first"
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Complete-Stage8.ps1 -Mode Validate -InputDir "$dest\first"
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Complete-Stage8.ps1 -Mode Replay -InputDir "$dest\first" -OutputDir "$dest\replay"
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Complete-Stage8.ps1 -Mode Report -InputDir "$dest\first" -OutputDir "$dest\thesis" -ArchiveDir "$dest\archive"
 ```
 
 ### Earlier Stage 6 checkpoint
