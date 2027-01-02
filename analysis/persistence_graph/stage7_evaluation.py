@@ -149,6 +149,13 @@ def evaluate(data, identity):
     }
     groups = {r: frozen_groups(profiles[r]) for r in "ET"}
     ledger, successful = attempts(graphs, nodes)
+    return _score_partitions(data, identity, nodes, graphs, counts, profiles, groups, writers,
+                             reviewed, reads, labels, ledger, successful, metrics, checks, refs, negatives)
+
+
+def _score_partitions(data, identity, nodes, graphs, counts, profiles, groups, writers,
+                      reviewed, reads, labels, ledger, successful, metrics, checks, refs, negatives):
+    """Shared calculations on caller-validated memberships and sealed references."""
     index = {(p.config, p.seed): p for p in successful}
     fixed, rebuilt_rows, omitted, randomized = [], [], [], []
     for row in ledger:
@@ -158,7 +165,7 @@ def evaluate(data, identity):
         key = {"config": p.config, "rule": p.rule, "seed": p.seed, "attempt": p.attempt}
         rule = "E" if p.rule == "E" else "T"
         d = compute_partition_diagnostics(
-            nodes, p.membership, counts, writers[rule], reads, groups[rule], g0_edges=configs.g0
+            nodes, p.membership, counts, writers[rule], reads, groups[rule], g0_edges=graphs["G0"]
         )
         external = separation_mixing(nodes, labels.labelled, p.membership)
         external["unavailable_reasons"] = {
@@ -221,7 +228,7 @@ def evaluate(data, identity):
         e_row = dict(row, config=row["config"].removeprefix("E-"), metrics=dict(row["metrics"]))
         if row["config"] == "G0" and row["status"] == "success":
             d = compute_partition_diagnostics(
-                nodes, row["membership"], counts, writers["E"], reads, groups["E"], g0_edges=configs.g0
+                nodes, row["membership"], counts, writers["E"], reads, groups["E"], g0_edges=graphs["G0"]
             )
             row["explicit_diagnostics"] = d
             e_row["metrics"].update({k: d[k] for k in RATES if k in d})

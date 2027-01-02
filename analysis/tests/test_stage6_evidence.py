@@ -74,6 +74,52 @@ class FrameTests(unittest.TestCase):
             subprocess.run(["git", *args], cwd=self.root, check=True)
         self.rev = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=self.root, text=True).strip()
 
+    @unittest.skipUnless(_dotnet10(), "requires .NET SDK 10")
+    def test_adapter_compiles_and_seals_blinded_fixture(self):
+        from unittest.mock import patch
+        from analysis.persistence_graph import formal_adapter as adapter, formal_integrity as lock
+        from analysis.persistence_graph import formal_evidence as evidence
+        repo = "https://example.invalid/fixture/isolated"
+        lock.git("remote", "add", "origin", repo, cwd=self.root)
+        (self.root / "LICENSE").write_text("Fictional test input")
+        (self.root / "EfCore.App/SecondPattern.cs").write_text(
+            "using PersistenceGraph.Fixtures.EfCore.Domain;\n" +
+            "".join(f"class W{i} {{ public void Add(SalesDbContext c, Customer x) "
+                    "{ c.Customers.Add(x); c.SaveChanges(); } }\n" for i in (1, 2)))
+        lock.git("add", ".", cwd=self.root)
+        lock.git("-c", "user.name=Fixture", "-c", "user.email=t@example.org", "commit", "-qm", "pattern", cwd=self.root)
+        rev = lock.git("rev-parse", "HEAD", cwd=self.root)
+        lock.git("checkout", "--detach", "-q", rev, cwd=self.root)
+        case = dict(code="B", repository=repo, expected_commit=rev, name="fictional", build_project=self.project)
+        identity = dict(case="B", revision=rev, repository=repo, name=case["name"],
+                        project=self.project, adapter="isolated-fixture")
+        provenance = self.tmp / "provenance.json"
+        lock.write(provenance, dict(owner="fixture", licence_path="LICENSE", licence="fixture",
+                                    redistribution="fixture", licence_sha256=lock.sha(self.root / "LICENSE"),
+                                    workflow_evidence="fixture"))
+        screening = self.tmp / "screening.json"
+        lock.write(screening, dict(revision=rev, reviewer="R01", appendix_c_accounted=True,
+                                   exposures=[], date="2000-01-01"))
+        prior, tip = [], None
+        with patch.object(adapter, "admission", return_value=(identity, case)):
+            for phase, extra in [("build", dict(provenance=str(provenance))),
+                                 ("extract", dict(screening=str(screening))), ("draw", {})]:
+                dest = self.tmp / phase
+                request = self.tmp / (phase + ".json")
+                lock.write(request, dict(bundle="fixture", review="fixture", permission="fixture",
+                                         checkout=str(self.root), phase=phase, case="B", destination=str(dest),
+                                         predecessors=prior, tip=tip, **extra))
+                tip = adapter.run(request)
+                prior.append(str(dest))
+        lock.verify_chain(list(map(Path, prior)), identity, tip)
+        packet = self.tmp / "draw"
+        evidence.verify_packet(packet, self.tmp / "extract", "B")
+        with self.assertRaises(ValueError):
+            evidence.originals(self.tmp, packet, packet / "R01")
+        (packet / "R01/predictions.json").write_text("{}")
+        with self.assertRaises(ValueError):
+            evidence.verify_packet(packet, self.tmp / "extract", "B")
+
     def test_failed_replay_stops_and_preserves_logs(self):
         out = self.tmp / "replay"
         data = record_replay(self.root, self.project, self.rev, out,
@@ -116,6 +162,13 @@ class FrameTests(unittest.TestCase):
 
         result = frame()
         self.assertEqual(result["provenance_status"], "RECORDED")
+        from analysis.persistence_graph import formal_evidence, formal_scoring
+        self.assertTrue(list(formal_scoring.predictions(result)))
+        locks = formal_evidence.prediction_locks(result)
+        census = formal_evidence.selection(result, locks, "A")
+        self.assertEqual(len(census["paths"]), 2)
+        plan = formal_evidence.selection(result, locks, "B")
+        self.assertNotIn(prior["path"], plan["paths"])
         files = result["files"]
         self.assertEqual(len(files["Shared.cs"]["projects"]), 2)
         self.assertEqual(files["EfCore.App/First.cs"]["classes"], files["EfCore.App/Second.cs"]["classes"])
