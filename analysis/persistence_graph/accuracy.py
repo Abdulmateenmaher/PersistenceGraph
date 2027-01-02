@@ -116,6 +116,13 @@ def match(reference, predictions, files, negatives, *, rule, policy, investigate
     """
     if rule not in ("E", "T") or policy != POLICY or type(investigate) is not bool:
         raise ValueError("D7 pending, explicit synthetic policy required")
+    return _match_sites(reference, predictions, files, negatives, rule=rule, policy=policy, investigate=investigate)
+
+
+def _match_sites(reference, predictions, files, negatives, *, rule, policy, investigate=False):
+    """Shared matching kernel. Each caller validates its own evidence and policy."""
+    if rule not in ("E", "T"):
+        raise ValueError("invalid extraction rule")
     if (
         len(set(files)) != len(files)
         or not set(negatives) <= set(files)

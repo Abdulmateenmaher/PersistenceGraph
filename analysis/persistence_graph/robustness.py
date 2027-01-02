@@ -131,7 +131,7 @@ def summarize(observations, names):
 
 
 def controls(*args, interpolation, **kwargs):
-    if interpolation not in (None, "synthetic-linear"):
+    if interpolation not in (None, "synthetic-linear", "type-7"):
         raise ValueError("unknown interpolation")
     rows = partition_controls(*args, **kwargs)
     for item in rows.values():

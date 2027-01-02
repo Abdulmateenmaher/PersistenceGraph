@@ -264,6 +264,15 @@ def private_frame(root: Path, folder: Path, sidecar: Path, *, revision: str, exp
                   repository: dict | None = None) -> dict:
     """Validate the private population from a clean revision before any selection."""
     guard_revision(revision)
+    return _workspace_frame(root, folder, sidecar, revision, exposures, workflow_evidence,
+                            application_projects, repository)
+
+
+def _workspace_frame(root, folder, sidecar, revision, exposures, workflow_evidence,
+                     application_projects, repository):
+    """Shared workspace validation following the caller's revision gate."""
+    from .formal_integrity import registered_revision
+    registered_revision(revision)
     if repository is not None:
         from urllib.parse import urlsplit
         required = {"url", "owner", "licence", "redistribution"}
